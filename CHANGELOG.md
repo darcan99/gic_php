@@ -1,5 +1,24 @@
 # Cronologia
 
+## 0.5.0 — 2026-12-16
+
+Configurazione e copie di sicurezza. Dettagli e differenze dall'originale
+in `docs/ANALISI.md` §11.
+
+- **Pagina Configurazione** (solo admin): livelli dei permessi del
+  magazzino, nome dell'app, sottotitolo, nome del gruppo, quattro colori
+  (con «Colori originali»), interruttori della visibilità dei soci.
+- **Loghi**: logo dell'app (barra del menu e icona del browser) e logo delle
+  stampe; PNG fino a 2 MB, tipo controllato sul contenuto; salvati in
+  `dati/loghi/`, protetta, e serviti da `index.php?p=logo`.
+- **Copie di sicurezza**: crea e scarica, elenco delle ultime 10, scarica,
+  elimina; avviso se l'ultima ha più di 30 giorni. Formato del file uguale
+  all'originale; fuori le password e i tentativi di accesso.
+- La stampa della giacenza ha il logo del gruppo.
+- Menu: si raccoglie nel pulsante sotto i 1400 px.
+- `prove/prova-configurazione.php`: 56 verifiche via HTTP. Il browser delle
+  prove manda anche moduli con file.
+
 ## 0.4.0 — 2026-12-16
 
 Magazzino. Dettagli e differenze dall'originale in `docs/ANALISI.md` §10.

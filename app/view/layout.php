@@ -10,7 +10,7 @@ declare(strict_types=1);
  *
  *                  Il collegamento al sorgente non è un ornamento: la AGPL
  *                  chiede di offrirlo a chi usa l'applicativo in rete.
- *  Versione .....: 0.4.0
+ *  Versione .....: 0.5.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -18,6 +18,8 @@ declare(strict_types=1);
  *  0.2.0  2026-12-16  D.Candela  Prima stesura.
  *  0.3.0  2026-12-16  D.Candela  Voce Soci nel menu.
  *  0.4.0  2026-12-16  D.Candela  Voci del magazzino nel menu; menu raccolto sotto i 1200 px.
+ *  0.5.0  2026-12-16  D.Candela  Logo del gruppo nella barra e come icona; voce
+ *                                Configurazione; menu raccolto sotto i 1400 px.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -39,6 +41,7 @@ if ($utente !== null && !$utente['deve_cambiare_password']) {
     }
     if (Permessi::isAdmin()) {
         $voci['utenze'] = ['Utenze', 'bi-person-gear'];
+        $voci['configurazione'] = ['Configurazione', 'bi-gear'];
     }
 }
 $colori = [
@@ -53,6 +56,7 @@ $colori = [
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= Testo::esc($titolo . ' · ' . $nomeApp) ?></title>
+<link rel="icon" type="image/png" href="<?= Testo::esc(Configurazione::urlLogo()) ?>">
 <link rel="stylesheet" href="assets/vendor/bootstrap-5.3.8/css/bootstrap.min.css">
 <link rel="stylesheet" href="assets/vendor/bootstrap-icons-1.13.1/bootstrap-icons.min.css">
 <link rel="stylesheet" href="assets/css/gic.css?v=<?= Testo::esc(GIC_VERSIONE) ?>">
@@ -66,10 +70,12 @@ $colori = [
 } ?>}</style>
 </head>
 <body class="d-flex flex-column min-vh-100">
-<nav class="navbar navbar-expand-xl gic-barra">
+<nav class="navbar navbar-expand-xxl gic-barra">
   <div class="container">
-    <a class="navbar-brand fw-semibold" href="index.php"><?= Testo::esc($nomeApp) ?>
-      <small class="d-block gic-sottotitolo"><?= Testo::esc((string) ($gruppo['sottotitolo'] ?? '')) ?></small></a>
+    <a class="navbar-brand fw-semibold d-flex align-items-center gap-2" href="index.php">
+      <img src="<?= Testo::esc(Configurazione::urlLogo()) ?>" alt="" class="gic-logo">
+      <span><?= Testo::esc($nomeApp) ?>
+      <small class="d-block gic-sottotitolo"><?= Testo::esc((string) ($gruppo['sottotitolo'] ?? '')) ?></small></span></a>
     <?php if ($utente !== null): ?>
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#gic-menu"
             aria-controls="gic-menu" aria-expanded="false" aria-label="Menu"><span class="navbar-toggler-icon"></span></button>

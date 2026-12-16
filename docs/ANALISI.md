@@ -6,11 +6,12 @@ AGPL-3.0, © 2026 POPORNI). L'originale è React + Supabase (PostgreSQL, Auth,
 Storage, una Edge Function). Questo documento dice dove è finita ogni regola
 dell'originale, così la riscrittura si può verificare voce per voce.
 
-Stato (0.4.0): **schema** fatto e provato; **accesso, utenze e permessi**
-(§8), **soci e periodi di attività** (§9) e **magazzino** (§10) fatti e
-provati. Del resto le colonne "Destinazione PHP" qui sotto sono il progetto
-da seguire. Fatti finora: F-01…F-05, F-27, F-28, le regole R-SOCI-1…6 e
-R-MAG-1…3, le viste materiale_v e magazzinieri_v, le policy 6–17, 34–43 e 45.
+Stato (0.5.0): **schema** fatto e provato; **accesso, utenze e permessi**
+(§8), **soci e periodi di attività** (§9), **magazzino** (§10) e
+**configurazione e copie di sicurezza** (§11) fatti e provati. Del resto le
+colonne "Destinazione PHP" qui sotto sono il progetto da seguire. Fatti
+finora: F-01…F-05, F-26…F-28, le regole R-SOCI-1…6 e R-MAG-1…3, le viste
+materiale_v e magazzinieri_v, le policy 6–17 e 34–51.
 
 ---
 
@@ -458,3 +459,52 @@ per l'anteprima nel modulo; se il codice resta vuoto lo calcola il server.
   arriva dai dati importati. Si vede e si filtra.
 - **Il logo del gruppo nella stampa** manca: i loghi arriveranno con la
   pagina Configurazione.
+
+---
+
+## 11. Configurazione e copie di sicurezza (0.5.0)
+
+Classi `Configurazione` (scrittura aggiunta) e `Backup`. Pagine
+`configurazione` (solo admin), `backup-scarica` (solo admin, file JSON) e
+`logo` (senza accesso: serve il logo caricato). Prove:
+`prove/prova-configurazione.php`, 56 verifiche via HTTP.
+
+**Cosa c'è, come nell'originale:** livelli dei quattro permessi del
+magazzino; nome e quattro colori; logo dell'app e logo delle stampe (PNG,
+massimo 2 MB, la stampa usa il logo dell'app se manca il suo); i due
+interruttori della visibilità dei soci; copie di sicurezza (crea e scarica,
+elenco delle ultime 10, scarica, elimina, avviso dopo 30 giorni). Ogni
+metodo che scrive chiama `Permessi::esigiAdmin()`.
+
+**Loghi su disco (D7).** In `dati/loghi/`, con un nome scelto dal server
+(`logo-schermo-AAAAMMGGhhmmss-xxxxxxxx.png`). Alla prima scrittura nasce
+`dati/.htaccess` con `Require all denied`: i file non si aprono
+dall'indirizzo, li serve la pagina `logo`, che ricontrolla il nome letto dal
+database prima di usarlo in un percorso. Il tipo si controlla sul contenuto
+(firma PNG e `getimagesize`), non sul nome o sul tipo dichiarato. Sostituire
+o rimuovere un logo cancella il file vecchio. Senza logo si usa
+`assets/img/icona.png`, l'icona dell'originale.
+
+**Formato delle copie.** Il file scaricato è quello dell'originale
+(`formato: gestionale-speleo-backup`, `versione_app`, `creato_il`,
+`tabelle`), così la futura importazione legge le copie di tutti e due.
+
+### Differenze dall'originale, dichiarate
+
+| Cosa | Originale | GIC-PHP | Perché |
+|---|---|---|---|
+| Nome dell'app e sottotitolo | non modificabili dalla pagina | modificabili insieme al nome del gruppo | sono nella barra del menu, e l'installazione mette il nome del gruppo nel nome dell'app: senza modulo resterebbero fissi |
+| Contenuto della copia | tutte le tabelle | tutte tranne `tentativi_accesso`, e `utenti` senza `password_hash` | una copia scaricata finisce su un computer: non deve portarsi dietro le password, nemmeno cifrate. I tentativi di accesso sono un registro tecnico |
+| Colori | selettore più casella di testo #RRGGBB | solo il selettore del browser | dà sempre un valore valido senza JavaScript; il server controlla comunque il formato |
+| Testo del permesso «tipi di articolo» | «il pannello resta visibile solo agli admin» | «dalla pagina Tipologie» | in GIC-PHP la pagina segue il permesso (§10) |
+
+### Limiti noti
+
+- **L'avvio guidato** (la procedura che l'originale propone all'admin al
+  primo accesso, con il collegamento del proprio account a un socio, F-27)
+  non c'è ancora. La colonna `avvio_completato` è pronta.
+- **Il ripristino di una copia** non c'è, come nell'originale: la copia si
+  rilegge con l'importazione, ancora da fare.
+- **Su server diversi da Apache** (nginx) `dati/.htaccess` non vale: va
+  negato l'accesso a `dati/` nella configurazione del server. Lo dice il
+  README.

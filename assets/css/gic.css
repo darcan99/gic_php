@@ -5,7 +5,7 @@
  *  Descrizione ..: Stile proprio sopra Bootstrap. I quattro colori del gruppo
  *                  arrivano come variabili CSS dal layout, letti dalla
  *                  configurazione.
- *  Versione .....: 0.3.0
+ *  Versione .....: 0.5.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ============================================================================ */
@@ -28,6 +28,8 @@
 .gic-barra .navbar-toggler { border-color: rgba(255, 255, 255, .5); }
 .gic-barra .navbar-toggler-icon { filter: invert(1); }
 .gic-sottotitolo { font-size: .75rem; font-weight: 400; opacity: .8; line-height: 1; }
+.gic-logo { height: 2.25rem; width: auto; border-radius: .4rem; }
+.gic-anteprima-logo { max-height: 6rem; max-width: 100%; width: auto; align-self: flex-start; }
 
 .gic-accesso { max-width: 26rem; }
 

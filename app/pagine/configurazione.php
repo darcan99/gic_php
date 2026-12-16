@@ -1,0 +1,233 @@
+<?php
+declare(strict_types=1);
+/**
+ * ============================================================================
+ *  GIC-PHP — Gestionale per gruppi speleologici
+ * ============================================================================
+ *  File .........: app/pagine/configurazione.php
+ *  Descrizione ..: Configurazione, solo admin: permessi del magazzino, nome
+ *                  e colori, loghi, visibilità dei soci, copie di sicurezza.
+ *
+ *                  Ogni sezione ha il suo modulo e la sua «azione»; dopo il
+ *                  salvataggio si torna alla stessa sezione (ancora #…).
+ *  Versione .....: 0.5.0
+ *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
+ *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
+ * ----------------------------------------------------------------------------
+ *  CRONOLOGIA
+ *  0.5.0  2026-12-16  D.Candela  Prima stesura.
+ * ============================================================================
+ */
+defined('GIC_ROOT') or exit;
+
+Permessi::esigiAdmin();
+
+const GIC_DETTAGLI_PERMESSI = [
+    'tipi_articolo'  => 'Crea, modifica ed elimina le tipologie (corde, moschettoni…) dalla pagina Tipologie.',
+    'articoli'       => 'Crea, modifica ed elimina gli articoli del magazzino.',
+    'carico_scarico' => 'Registra, modifica ed elimina i movimenti di carico e scarico.',
+    'movimentazione' => 'Registra consegne e riconsegne di materiale su attività e progetti.',
+];
+
+$errore = '';
+$sezioneErrore = '';
+$bozza = null;
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $azione = is_string($_POST['azione'] ?? null) ? $_POST['azione'] : '';
+    $testo = static fn(string $k): string => is_string($_POST[$k] ?? null) ? $_POST[$k] : '';
+    $sezione = 'configurazione';
+    try {
+        switch ($azione) {
+            case 'livello':
+                $sezione = 'permessi';
+                Configurazione::impostaLivello($testo('chiave'), $testo('livello'));
+                Auth::messaggio('successo', 'Permesso aggiornato: vale da subito per tutti.');
+                break;
+            case 'gruppo':
+            case 'colori-originali':
+                $sezione = 'gruppo';
+                $bozza = [];
+                foreach (['nome_gruppo', 'nome_app', 'sottotitolo'] as $k) {
+                    $bozza[$k] = $testo($k);
+                }
+                foreach (Configurazione::COLORI as $k => [, , $predefinito]) {
+                    $bozza[$k] = $azione === 'colori-originali' ? $predefinito : $testo($k);
+                }
+                Configurazione::salvaGruppo($bozza);
+                Auth::messaggio('successo', $azione === 'gruppo' ? 'Nome e colori salvati.' : 'Colori originali ripristinati.');
+                break;
+            case 'carica-logo':
+                $sezione = 'loghi';
+                Configurazione::caricaLogo($testo('tipo'), is_array($_FILES['logo'] ?? null) ? $_FILES['logo'] : []);
+                Auth::messaggio('successo', 'Logo aggiornato.');
+                break;
+            case 'rimuovi-logo':
+                $sezione = 'loghi';
+                Configurazione::rimuoviLogo($testo('tipo'));
+                Auth::messaggio('successo', $testo('tipo') === 'stampa' ? 'Le stampe useranno di nuovo il logo dell\'app.' : 'Logo predefinito ripristinato.');
+                break;
+            case 'interruttore':
+                $sezione = 'soci';
+                Configurazione::impostaInterruttore($testo('chiave'), $testo('acceso') === '1');
+                Auth::messaggio('successo', 'Impostazione salvata.');
+                break;
+            case 'crea-backup':
+                // Si scarica subito, come nell'originale: la pagina resta questa.
+                $id = Backup::crea();
+                header('Location: index.php?p=backup-scarica&id=' . $id);
+                exit;
+            case 'elimina-backup':
+                $sezione = 'backup';
+                Backup::elimina((int) $testo('id'));
+                Auth::messaggio('successo', 'Copia eliminata.');
+                break;
+            default:
+                throw new RegolaEccezione('Azione non riconosciuta.');
+        }
+        header('Location: index.php?p=configurazione#' . $sezione);
+        exit;
+    } catch (RegolaEccezione $ex) {
+        $errore = $ex->getMessage();
+        $sezioneErrore = $sezione;
+    }
+}
+
+$gruppo = Configurazione::gruppo();
+$bozza ??= $gruppo;
+$livelli = Permessi::livelli();
+$copie = Backup::elenco();
+$giorni = Backup::giorniDallUltima();
+$e = static fn($v): string => Testo::esc($v === null ? null : (string) $v);
+$avviso = static fn(string $s): string => $errore !== '' && $sezioneErrore === $s
+    ? '<div class="alert alert-danger" role="alert" data-gic="errore">' . $e($errore) . '</div>' : '';
+$intestazione = static fn(string $icona, string $titolo, string $testo): string =>
+    '<h2 class="h5 mb-1"><i class="bi ' . $icona . ' me-1" aria-hidden="true"></i>' . $titolo . '</h2><p class="text-secondary small">' . $testo . '</p>';
+?>
+<h1 class="h3 mb-3">Configurazione</h1>
+<?php if ($errore !== '' && $sezioneErrore === 'configurazione'): ?><div class="alert alert-danger" role="alert" data-gic="errore"><?= $e($errore) ?></div><?php endif; ?>
+
+<section id="permessi" class="card card-body mb-4">
+  <?= $intestazione('bi-shield-check', 'Permessi del magazzino', 'Scegli chi può compiere ogni operazione. Gli admin possono sempre tutto. «Magazziniere» è un socio con il ruolo di magazziniere attivo e un\'utenza collegata. Le modifiche valgono subito per tutti.') ?>
+  <?= $avviso('permessi') ?>
+  <?php foreach (Permessi::CHIAVI as $chiave => $nome): ?>
+  <form method="post" action="index.php?p=configurazione" class="border-top pt-3 pb-2" data-permesso="<?= $e($chiave) ?>">
+    <?= Auth::campoToken() ?>
+    <input type="hidden" name="azione" value="livello"><input type="hidden" name="chiave" value="<?= $e($chiave) ?>">
+    <div class="fw-semibold"><?= $e($nome) ?></div>
+    <p class="small text-secondary mb-2"><?= $e(GIC_DETTAGLI_PERMESSI[$chiave]) ?></p>
+    <div class="btn-group flex-wrap" role="group" aria-label="<?= $e($nome) ?>">
+      <?php foreach (Configurazione::LIVELLI as $valore => $etichetta): $scelto = ($livelli[$chiave] ?? '') === $valore; ?>
+      <button type="submit" name="livello" value="<?= $valore ?>" class="btn btn-sm <?= $scelto ? 'btn-warning fw-semibold' : 'btn-outline-secondary' ?>"<?= $scelto ? ' aria-pressed="true"' : '' ?>><?= $etichetta ?></button>
+      <?php endforeach; ?>
+    </div>
+  </form>
+  <?php endforeach; ?>
+</section>
+
+<section id="gruppo" class="card card-body mb-4">
+  <?= $intestazione('bi-palette', 'Nome e colori', 'Il nome dell\'app e il sottotitolo compaiono nella barra del menu e nel titolo del browser; il nome del gruppo nelle stampe e nei nomi dei file. I colori cambiano tutta l\'app.') ?>
+  <?= $avviso('gruppo') ?>
+  <form method="post" action="index.php?p=configurazione">
+    <?= Auth::campoToken() ?>
+    <div class="row g-3">
+      <div class="col-md-4"><label class="form-label" for="nome_app">Nome dell'app</label>
+        <input class="form-control" id="nome_app" name="nome_app" maxlength="100" required value="<?= $e($bozza['nome_app'] ?? '') ?>"></div>
+      <div class="col-md-4"><label class="form-label" for="sottotitolo">Sottotitolo</label>
+        <input class="form-control" id="sottotitolo" name="sottotitolo" maxlength="200" value="<?= $e($bozza['sottotitolo'] ?? '') ?>"></div>
+      <div class="col-md-4"><label class="form-label" for="nome_gruppo">Nome del gruppo</label>
+        <input class="form-control" id="nome_gruppo" name="nome_gruppo" maxlength="200" placeholder="Es. Gruppo Speleologico…" value="<?= $e($bozza['nome_gruppo'] ?? '') ?>"></div>
+      <?php foreach (Configurazione::COLORI as $col => [$etichetta, $aiuto]): ?>
+      <div class="col-6 col-lg-3">
+        <label class="form-label" for="<?= $col ?>"><?= $etichetta ?></label>
+        <input class="form-control form-control-color w-100" type="color" id="<?= $col ?>" name="<?= $col ?>" value="<?= $e(strtolower((string) ($bozza[$col] ?? ''))) ?>">
+        <div class="form-text"><?= $aiuto ?></div>
+      </div>
+      <?php endforeach; ?>
+    </div>
+    <div class="d-flex flex-wrap gap-2 mt-3">
+      <button class="btn btn-primary" type="submit" name="azione" value="gruppo">Salva nome e colori</button>
+      <button class="btn btn-outline-secondary" type="submit" name="azione" value="colori-originali"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Colori originali</button>
+    </div>
+  </form>
+</section>
+
+<section id="loghi" class="mb-4">
+  <?= $avviso('loghi') ?>
+  <div class="row g-4">
+  <?php foreach ([
+      'schermo' => ['Logo dell\'app', 'Si vede nella barra del menu e come icona del browser.', 'Ripristina il logo predefinito'],
+      'stampa'  => ['Logo delle stampe', 'Compare nell\'intestazione delle pagine da stampare. Se non ne carichi uno, si usa il logo dell\'app.', 'Usa il logo dell\'app'],
+  ] as $tipo => [$nomeLogo, $testo, $ripristina]): $caricato = Configurazione::fileLogo($tipo) !== null; ?>
+    <div class="col-md-6"><div class="card card-body h-100" data-logo="<?= $tipo ?>">
+      <?= $intestazione('bi-image', $nomeLogo, 'File PNG, massimo 2 MB, meglio con sfondo trasparente. ' . $testo) ?>
+      <img src="<?= $e(Configurazione::urlLogo($tipo)) ?>" alt="<?= $e($nomeLogo) ?>" class="gic-anteprima-logo mb-3">
+      <form method="post" action="index.php?p=configurazione" enctype="multipart/form-data" class="d-flex flex-wrap gap-2">
+        <?= Auth::campoToken() ?>
+        <input type="hidden" name="tipo" value="<?= $tipo ?>">
+        <input class="form-control form-control-sm" style="max-width: 18rem" type="file" name="logo" accept="image/png" required aria-label="File del <?= $e(mb_strtolower($nomeLogo)) ?>">
+        <button class="btn btn-sm btn-primary" type="submit" name="azione" value="carica-logo"><i class="bi bi-upload" aria-hidden="true"></i> Carica</button>
+      </form>
+      <?php if ($caricato): ?>
+      <form method="post" action="index.php?p=configurazione" class="mt-2">
+        <?= Auth::campoToken() ?>
+        <input type="hidden" name="tipo" value="<?= $tipo ?>">
+        <button class="btn btn-sm btn-outline-danger" type="submit" name="azione" value="rimuovi-logo"><i class="bi bi-trash" aria-hidden="true"></i> <?= $ripristina ?></button>
+      </form>
+      <?php endif; ?>
+    </div></div>
+  <?php endforeach; ?>
+  </div>
+</section>
+
+<section id="soci" class="card card-body mb-4">
+  <?= $intestazione('bi-people', 'Visibilità dei soci per gli utenti semplici', 'Gli admin vedono sempre tutto. La data di nascita resta visibile solo all\'admin e al socio stesso.') ?>
+  <?= $avviso('soci') ?>
+  <?php foreach ([
+      'pagina_soci_utenti'   => ['Voce «Soci» nel menu', 'Se spenta, gli utenti semplici non vedono la pagina Soci (i nomi restano nei campi di scelta, per esempio i partecipanti). La propria scheda resta raggiungibile.'],
+      'contatti_soci_utenti' => ['Email e telefono dei soci visibili a tutti', 'Se spenta, ognuno vede solo i propri contatti. Se accesa, gli utenti semplici li vedono nella scheda di ogni socio.'],
+  ] as $chiave => [$nomeVoce, $testo]): $acceso = (bool) ($gruppo[$chiave] ?? false); ?>
+  <form method="post" action="index.php?p=configurazione" class="d-flex justify-content-between align-items-start gap-3 border-top pt-3 pb-2" data-interruttore="<?= $chiave ?>">
+    <?= Auth::campoToken() ?>
+    <input type="hidden" name="azione" value="interruttore"><input type="hidden" name="chiave" value="<?= $chiave ?>">
+    <input type="hidden" name="acceso" value="<?= $acceso ? '0' : '1' ?>">
+    <div><div class="fw-semibold"><?= $nomeVoce ?></div><p class="small text-secondary mb-0"><?= $testo ?></p></div>
+    <button type="submit" role="switch" aria-checked="<?= $acceso ? 'true' : 'false' ?>" aria-label="<?= $e($nomeVoce) ?>"
+      class="btn btn-sm text-nowrap <?= $acceso ? 'btn-success' : 'btn-outline-secondary' ?>"><?= $acceso ? 'Accesa' : 'Spenta' ?></button>
+  </form>
+  <?php endforeach; ?>
+</section>
+
+<section id="backup" class="card card-body mb-4">
+  <?= $intestazione('bi-database', 'Copie di sicurezza', 'Salva una copia di tutte le tabelle nel database (si conservano le ultime ' . Backup::CONSERVATE . ') e la scarica sul tuo computer come file. Le password non entrano nella copia. Conserva la copia anche fuori dal server: scaricane una dopo le modifiche importanti e a fine anno.') ?>
+  <?= $avviso('backup') ?>
+  <?php if ($giorni === null || $giorni > Backup::GIORNI_AVVISO): ?>
+  <div class="alert alert-warning py-2"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+    <?= $giorni === null ? 'Non è ancora stata fatta nessuna copia.' : "L'ultima copia risale a $giorni giorni fa." ?></div>
+  <?php endif; ?>
+  <form method="post" action="index.php?p=configurazione" class="mb-3">
+    <?= Auth::campoToken() ?>
+    <button class="btn btn-primary" type="submit" name="azione" value="crea-backup"><i class="bi bi-download" aria-hidden="true"></i> Crea copia e scarica</button>
+  </form>
+  <?php if ($copie !== []): ?>
+  <ul class="list-group">
+    <?php foreach ($copie as $c): ?>
+    <li class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2" data-backup="<?= (int) $c['id'] ?>">
+      <div><div><?= $e(Testo::dataOra((string) $c['creato_il'])) ?></div>
+        <div class="small text-secondary"><?= (int) $c['righe'] ?> righe<?= $c['versione_app'] ? ' · versione ' . $e($c['versione_app']) : '' ?></div></div>
+      <div class="d-flex gap-2">
+        <a class="btn btn-sm btn-outline-primary" href="index.php?p=backup-scarica&amp;id=<?= (int) $c['id'] ?>"><i class="bi bi-download" aria-hidden="true"></i> Scarica</a>
+        <details class="d-inline-block">
+          <summary class="btn btn-sm btn-outline-danger">Elimina</summary>
+          <form method="post" action="index.php?p=configurazione" class="mt-2">
+            <?= Auth::campoToken() ?>
+            <input type="hidden" name="id" value="<?= (int) $c['id'] ?>">
+            <button class="btn btn-sm btn-danger" type="submit" name="azione" value="elimina-backup">Conferma eliminazione</button>
+          </form>
+        </details>
+      </div>
+    </li>
+    <?php endforeach; ?>
+  </ul>
+  <?php endif; ?>
+</section>

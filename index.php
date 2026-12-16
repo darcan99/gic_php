@@ -11,7 +11,7 @@ declare(strict_types=1);
  *
  *                  Pagine via querystring e non URL riscritti: niente
  *                  mod_rewrite, quindi funziona su qualunque hosting.
- *  Versione .....: 0.4.0
+ *  Versione .....: 0.5.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -19,6 +19,7 @@ declare(strict_types=1);
  *  0.2.0  2026-12-16  D.Candela  Prima stesura: accesso, password, utenze.
  *  0.3.0  2026-12-16  D.Candela  Pagine dei soci; pagine «grezze» senza layout (CSV).
  *  0.4.0  2026-12-16  D.Candela  Pagine del magazzino.
+ *  0.5.0  2026-12-16  D.Candela  Configurazione, copie di sicurezza, logo.
  * ============================================================================
  */
 
@@ -59,6 +60,9 @@ $pagine = [
     'soci-csv'        => ['file' => 'soci-csv.php',        'accesso' => 'utente', 'titolo' => 'Soci', 'grezza' => true],
     'socio'           => ['file' => 'socio.php',           'accesso' => 'utente', 'titolo' => 'Socio', 'menu' => 'soci'],
     'socio-modulo'    => ['file' => 'socio-modulo.php',    'accesso' => 'admin',  'titolo' => 'Socio', 'menu' => 'soci'],
+    'configurazione'  => ['file' => 'configurazione.php',  'accesso' => 'admin',  'titolo' => 'Configurazione'],
+    'backup-scarica'  => ['file' => 'backup-scarica.php',  'accesso' => 'admin',  'titolo' => 'Copia di sicurezza', 'grezza' => true],
+    'logo'            => ['file' => 'logo.php',            'accesso' => null,     'titolo' => 'Logo', 'grezza' => true, 'libera' => true],
     'utenze'          => ['file' => 'utenze.php',          'accesso' => 'admin',  'titolo' => 'Utenze'],
 ];
 

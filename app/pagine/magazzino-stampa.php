@@ -12,12 +12,13 @@ declare(strict_types=1);
  *                  è una pagina da stampare: il browser la salva in PDF da
  *                  sé («Stampa → Salva come PDF»), senza librerie da
  *                  installare sul server. Stesse colonne e stesso ordine.
- *  Versione .....: 0.4.0
+ *  Versione .....: 0.5.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.4.0  2026-12-16  D.Candela  Prima stesura.
+ *  0.5.0  2026-12-16  D.Candela  Logo del gruppo nell'intestazione.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -38,6 +39,7 @@ $blu = preg_match('/^#[0-9A-Fa-f]{6}$/', (string) ($gruppo['colore_blu_logo'] ??
 <body>
 <div class="comandi"><button type="button" data-gic="stampa">Stampa o salva in PDF</button> <a href="index.php?p=magazzino">Torna al magazzino</a></div>
 <header>
+  <img src="<?= $e(Configurazione::urlLogo('stampa')) ?>" alt="" class="logo">
   <h1>Giacenza materiale speleo</h1>
   <p><?= $e($gruppo['nome_gruppo'] ?? '') ?> · generato il <?= date('d/m/Y') ?> · <?= count($articoli) ?> articoli</p>
 </header>

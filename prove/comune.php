@@ -37,7 +37,7 @@ function copia(string $da, string $a): void
 {
     mkdir($a, 0777, true);
     foreach (scandir($da) as $voce) {
-        if (in_array($voce, ['.', '..', '.git', 'config.php'], true)) {
+        if (in_array($voce, ['.', '..', '.git', 'config.php', 'dati'], true)) {
             continue;
         }
         is_dir("$da/$voce") ? copia("$da/$voce", "$a/$voce") : copy("$da/$voce", "$a/$voce");

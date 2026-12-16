@@ -11,8 +11,8 @@ hosting condiviso: niente servizi esterni, niente Node, niente compilazione.
 
 ## Stato
 
-**In costruzione.** Si installa, si entra, si gestiscono utenze, soci e
-magazzino. Le altre pagine di lavoro (attività, progetti, pianificazione…)
+**In costruzione.** Si installa, si entra, si gestiscono utenze, soci,
+magazzino e configurazione, con le copie di sicurezza. Le altre pagine di lavoro (attività, progetti, pianificazione…)
 arriveranno nelle prossime versioni.
 
 | Parte | Stato |
@@ -25,7 +25,8 @@ arriveranno nelle prossime versioni.
 | Attività, progetti, pianificazione | da fare |
 | Magazzino: articoli, carichi e scarichi, tipologie, magazzinieri | fatto, 84 prove via HTTP |
 | Movimentazione del materiale su attività e progetti | da fare |
-| Configurazione del gruppo (nome, colori, loghi, permessi) | da fare |
+| Configurazione del gruppo (nome, colori, loghi, permessi) e copie di sicurezza | fatto, 56 prove via HTTP |
+| Avvio guidato del primo accesso | da fare |
 | Rendiconto ed esportazioni | da fare |
 | Importazione da un'installazione Supabase | da fare |
 
@@ -35,7 +36,9 @@ arriveranno nelle prossime versioni.
 - MySQL 8.0.16+ oppure MariaDB 10.4+
 - Apache con `.htaccess` attivo (su altri server vanno riprodotti i divieti
   di accesso alle cartelle `app/`, `database/`, `strumenti/`, `prove/`,
-  `docs/` e al file `config.php`)
+  `docs/`, `dati/` e al file `config.php`)
+- La cartella `dati/` (la crea l'applicativo) dev'essere scrivibile dal
+  server web: ci vanno i loghi caricati
 
 Il database usa solo tabelle, chiavi e vincoli: niente trigger, viste o
 procedure. Si installa quindi anche dove l'hosting non dà quei privilegi.
@@ -61,6 +64,7 @@ php strumenti/prova_schema.php 127.0.0.1 3306 root
 php prove/prova-accesso.php C:/xampp/htdocs http://localhost 127.0.0.1 3306 root
 php prove/prova-soci.php C:/xampp/htdocs http://localhost 127.0.0.1 3306 root
 php prove/prova-magazzino.php C:/xampp/htdocs http://localhost 127.0.0.1 3306 root
+php prove/prova-configurazione.php C:/xampp/htdocs http://localhost 127.0.0.1 3306 root
 ```
 
 Le prove in `prove/` copiano l'applicativo in una cartella usa e getta
