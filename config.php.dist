@@ -1,0 +1,24 @@
+<?php
+// Esempio di configurazione di GIC-PHP.
+// Di solito config.php lo scrive installa.php. Per farlo a mano: copiare
+// questo file in config.php e riempire i valori.
+return [
+    'db' => [
+        'host'     => 'localhost',
+        'porta'    => 3306,
+        'nome'     => 'gic',
+        'utente'   => 'gic',
+        'password' => '',
+    ],
+    'sistema' => [
+        // true mostra il dettaglio degli errori: solo in prova, mai in produzione.
+        'debug'      => false,
+        'fusoOrario' => 'Europe/Rome',
+    ],
+    'sicurezza' => [
+        'durataSessioneMinuti' => 120,
+        // Stringa casuale lunga, diversa per ogni installazione: firma
+        // l'impronta della password tenuta in sessione.
+        'segreto' => 'CAMBIARE-CON-UNA-STRINGA-CASUALE',
+    ],
+];

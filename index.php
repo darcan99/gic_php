@@ -1,0 +1,116 @@
+<?php
+declare(strict_types=1);
+/**
+ * ============================================================================
+ *  GIC-PHP — Gestionale per gruppi speleologici
+ * ============================================================================
+ *  File .........: index.php
+ *  Descrizione ..: Front controller, unico punto d'ingresso: sceglie la
+ *                  pagina da ?p=, controlla accesso e permesso, la esegue e
+ *                  la mette nel layout.
+ *
+ *                  Pagine via querystring e non URL riscritti: niente
+ *                  mod_rewrite, quindi funziona su qualunque hosting.
+ *  Versione .....: 0.2.0
+ *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
+ *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
+ * ----------------------------------------------------------------------------
+ *  CRONOLOGIA
+ *  0.2.0  2026-12-16  D.Candela  Prima stesura: accesso, password, utenze.
+ * ============================================================================
+ */
+
+require_once __DIR__ . '/app/bootstrap.php';
+
+if (!Config::caricata()) {
+    header('Location: installa.php');
+    exit;
+}
+
+/**
+ * Le pagine ammesse. Il parametro ?p= non diventa mai un percorso: si sceglie
+ * solo fra queste chiavi.
+ *
+ * accesso = null      pagina pubblica
+ *           'utente'  serve una sessione
+ *           'admin'   serve una sessione da amministratore
+ * libera  = raggiungibile anche da chi deve ancora cambiare la password
+ */
+$pagine = [
+    'login'           => ['file' => 'login.php',           'accesso' => null,     'titolo' => 'Accesso'],
+    'esci'            => ['file' => 'esci.php',            'accesso' => null,     'titolo' => 'Uscita'],
+    'cambia-password' => ['file' => 'cambia-password.php', 'accesso' => 'utente', 'titolo' => 'Cambia password', 'libera' => true],
+    'home'            => ['file' => 'home.php',            'accesso' => 'utente', 'titolo' => 'Pagina iniziale'],
+    'utenze'          => ['file' => 'utenze.php',          'accesso' => 'admin',  'titolo' => 'Utenze'],
+];
+
+$richiesta = isset($_GET['p']) && is_string($_GET['p']) ? $_GET['p'] : 'home';
+if (!isset($pagine[$richiesta])) {
+    $richiesta = 'home';
+}
+$pagina = $pagine[$richiesta];
+$utente = Auth::utente();
+
+// --------------------------------------------------------------- controlli
+
+if ($pagina['accesso'] !== null && $utente === null) {
+    header('Location: index.php?p=login');
+    exit;
+}
+
+/*
+ * Chi è entrato con una password temporanea la deve cambiare prima di
+ * fare qualunque altra cosa, come nell'originale (must_change_password).
+ * Uscire resta possibile.
+ */
+if ($utente !== null && $utente['deve_cambiare_password'] && empty($pagina['libera']) && $richiesta !== 'esci') {
+    header('Location: index.php?p=cambia-password');
+    exit;
+}
+
+if ($richiesta === 'login' && $utente !== null) {
+    header('Location: index.php');
+    exit;
+}
+
+$titolo = $pagina['titolo'];
+$paginaAttiva = $richiesta;
+
+// --------------------------------------------------------------- esecuzione
+
+try {
+    if ($pagina['accesso'] === 'admin') {
+        Permessi::esigiAdmin();
+    }
+    // Ogni POST porta il gettone, login compreso: un modulo di accesso
+    // inviato da un altro sito farebbe entrare l'utente nell'utenza di altri.
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        Auth::esigiToken();
+    }
+    ob_start();
+    require __DIR__ . '/app/pagine/' . $pagina['file'];
+    $contenuto = (string) ob_get_clean();
+} catch (AuthEccezione $e) {
+    ob_end_clean();
+    http_response_code(403);
+    $titolo = 'Operazione non consentita';
+    $contenuto = gicErrore($titolo, $e->getMessage());
+} catch (Throwable $e) {
+    ob_end_clean();
+    http_response_code(500);
+    error_log('GIC-PHP: ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());
+    $titolo = 'Errore';
+    $contenuto = gicErrore('Si è verificato un errore', Config::booleano('sistema.debug')
+        ? $e->getMessage() . ' (' . basename($e->getFile()) . ':' . $e->getLine() . ')'
+        : 'L\'errore è stato registrato nel log del server. Per vedere il dettaglio attiva il debug in config.php.');
+}
+
+require __DIR__ . '/app/view/layout.php';
+
+/** Riquadro d'errore. Sta qui perché deve funzionare anche se una classe non si carica. */
+function gicErrore(string $titolo, string $messaggio): string
+{
+    return '<div class="alert alert-danger"><h1 class="h5">' . Testo::esc($titolo) . '</h1>'
+         . '<p class="mb-2">' . Testo::esc($messaggio) . '</p>'
+         . '<a href="index.php" class="alert-link">Torna alla pagina iniziale</a></div>';
+}

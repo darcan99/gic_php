@@ -1,0 +1,19 @@
+# ============================================================================
+#  GIC-PHP - Gestionale per gruppi speleologici
+# ============================================================================
+#  File .........: strumenti/.htaccess
+#  Descrizione ..: Niente di questa cartella si serve via web: sono script
+#                  da riga di comando, schema e documenti di sviluppo.
+#  Versione .....: 0.2.0
+#  Sviluppatore .: Dario Candela <darcan99@gmail.com>
+#  Licenza ......: GNU AGPL v3.0 - vedi LICENSE
+# ============================================================================
+
+<IfModule mod_authz_core.c>
+    Require all denied
+</IfModule>
+
+<IfModule !mod_authz_core.c>
+    Order deny,allow
+    Deny from all
+</IfModule>

@@ -1,0 +1,41 @@
+/* ============================================================================
+ *  GIC-PHP — Gestionale per gruppi speleologici
+ * ============================================================================
+ *  File .........: assets/css/gic.css
+ *  Descrizione ..: Stile proprio sopra Bootstrap. I quattro colori del gruppo
+ *                  arrivano come variabili CSS dal layout, letti dalla
+ *                  configurazione.
+ *  Versione .....: 0.2.0
+ *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
+ *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
+ * ============================================================================ */
+
+:root {
+  --gic-blu: #1F3A5F;
+  --gic-blu-sfondo: #BBD6F2;
+  --gic-giallo: #F5C400;
+  --gic-giallo-sfondo: #FFF1A8;
+}
+
+.gic-barra {
+  background: var(--gic-blu);
+  border-bottom: 4px solid var(--gic-giallo);
+}
+.gic-barra .navbar-brand,
+.gic-barra .nav-link { color: #fff; }
+.gic-barra .nav-link:hover,
+.gic-barra .nav-link.active { color: var(--gic-giallo); }
+.gic-barra .navbar-toggler { border-color: rgba(255, 255, 255, .5); }
+.gic-barra .navbar-toggler-icon { filter: invert(1); }
+.gic-sottotitolo { font-size: .75rem; font-weight: 400; opacity: .8; line-height: 1; }
+
+.gic-accesso { max-width: 26rem; }
+
+/* La password temporanea si copia a mano: carattere a spaziatura fissa e
+   grande, perché 0/O e 1/l li ha già tolti l'alfabeto ma il resto va letto. */
+.gic-password-temporanea {
+  font-family: var(--bs-font-monospace);
+  font-size: 1.4rem;
+  letter-spacing: .08em;
+  user-select: all;
+}

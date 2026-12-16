@@ -11,16 +11,18 @@ hosting condiviso: niente servizi esterni, niente Node, niente compilazione.
 
 ## Stato
 
-**In costruzione.** Per ora c'è lo schema del database, provato su MariaDB
-10.4. L'applicativo PHP verrà dopo.
+**In costruzione.** Si installa, si entra, si gestiscono le utenze. Le pagine
+di lavoro (soci, attività, magazzino…) arriveranno nelle prossime versioni.
 
 | Parte | Stato |
 | --- | --- |
-| Schema MySQL (`database/001_installazione.sql`) | fatto, 60 prove superate |
+| Schema MySQL (`database/001_installazione.sql`) | fatto, 60 prove |
 | Mappa delle regole dell'originale (`docs/ANALISI.md`) | fatta |
-| Accesso, utenti e permessi | da fare |
+| Installazione dal browser | fatta |
+| Accesso, utenze e permessi | fatto, 70 prove via HTTP |
 | Soci, attività, progetti, pianificazione | da fare |
 | Magazzino e movimentazione | da fare |
+| Configurazione del gruppo (nome, colori, loghi, permessi) | da fare |
 | Rendiconto ed esportazioni | da fare |
 | Importazione da un'installazione Supabase | da fare |
 
@@ -28,37 +30,50 @@ hosting condiviso: niente servizi esterni, niente Node, niente compilazione.
 
 - PHP 8.1 o successivo con PDO MySQL
 - MySQL 8.0.16+ oppure MariaDB 10.4+
+- Apache con `.htaccess` attivo (su altri server vanno riprodotti i divieti
+  di accesso alle cartelle `app/`, `database/`, `strumenti/`, `prove/`,
+  `docs/` e al file `config.php`)
 
 Il database usa solo tabelle, chiavi e vincoli: niente trigger, viste o
 procedure. Si installa quindi anche dove l'hosting non dà quei privilegi.
 
-## Installare lo schema
+## Installare
 
-Su un database vuoto in utf8mb4, da phpMyAdmin (Importa) oppure:
+1. Crea dal pannello dell'hosting un database MySQL **vuoto** e un utente.
+2. Carica i file sul sito.
+3. Apri il sito nel browser: si apre `installa.php`. Scrivi i dati del
+   database e quelli del primo amministratore.
+4. Entra con l'email e la password appena scelte, apri **Utenze** e collega
+   il tuo account al tuo socio.
 
-```
-mysql -u UTENTE -p NOME_DATABASE < database/001_installazione.sql
-```
+L'installazione scrive `config.php`, che contiene la password del database.
+A installazione fatta `installa.php` rifiuta di ripartire.
 
-L'ultima riga deve dire `OK: installazione completata` con 23 tabelle.
+## Prove
 
-## Provare lo schema
-
-Lo script crea un database usa e getta, ci installa lo schema, verifica che i
-vincoli respingano i dati sbagliati e poi lo elimina. Non usarlo su un server
-di produzione.
+Non usarle su un server di produzione: creano e cancellano database.
 
 ```
 php strumenti/prova_schema.php 127.0.0.1 3306 root
+php prove/prova-accesso.php C:/xampp/htdocs http://localhost 127.0.0.1 3306 root
 ```
+
+La seconda copia l'applicativo in una cartella usa e getta sotto la radice
+web, lo installa dal browser e lo usa via HTTP. Alla fine cancella copia e
+database.
 
 ## Struttura
 
 | Cartella | Contenuto |
 | --- | --- |
-| `database/` | Script di installazione dello schema |
+| `index.php` | Unico punto d'ingresso, pagine scelte con `?p=` |
+| `installa.php` | Installazione dal browser |
+| `app/lib/` | Una classe per file |
+| `app/pagine/`, `app/view/` | Pagine e layout |
+| `assets/` | CSS, Bootstrap e icone serviti dal sito (niente CDN) |
+| `database/` | Schema |
 | `docs/` | Analisi: decisioni e mappa di ogni regola dell'originale |
-| `strumenti/` | Script da riga di comando (prove) |
+| `prove/`, `strumenti/` | Prove e script da riga di comando |
 
 ## Licenza
 
@@ -66,7 +81,12 @@ GIC-PHP è un'opera derivata da Gestionale Speleo (GIC),
 Copyright (C) 2026 POPORNI, e ne mantiene la licenza:
 **GNU Affero General Public License v3.0** (AGPL-3.0). Chi pubblica una
 versione modificata, anche solo come sito web, deve rendere disponibile agli
-utenti il codice sorgente della propria versione con la stessa licenza. Il
-testo completo è in [LICENSE](LICENSE).
+utenti il codice sorgente della propria versione con la stessa licenza. Ogni
+pagina ha nel piede il collegamento al sorgente: se pubblichi una tua
+versione, cambia `GIC_SORGENTE` in `app/bootstrap.php`. Il testo completo
+della licenza è in [LICENSE](LICENSE).
+
+Bootstrap e Bootstrap Icons (`assets/vendor/`) sono distribuiti con licenza
+MIT.
 
 Riscrittura in PHP: Dario Candela.

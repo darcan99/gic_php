@@ -6,9 +6,10 @@ AGPL-3.0, © 2026 POPORNI). L'originale è React + Supabase (PostgreSQL, Auth,
 Storage, una Edge Function). Questo documento dice dove è finita ogni regola
 dell'originale, così la riscrittura si può verificare voce per voce.
 
-Stato: **schema fatto e provato** (`database/001_installazione.sql`,
-`strumenti/prova_schema.php`). Il codice PHP ancora non c'è: le colonne
-"Destinazione PHP" qui sotto sono il progetto da seguire.
+Stato (0.2.0): **schema** fatto e provato; **accesso, utenze e permessi**
+fatti e provati (§8). Del resto le colonne "Destinazione PHP" qui sotto sono
+il progetto da seguire. Fatti finora: F-01…F-04, F-27, F-28 e le policy 42,
+43 e 45.
 
 ---
 
@@ -275,3 +276,66 @@ Da fare dopo il PHP di base. Fonte: una copia di `backup_dati.contenuto`
    accesso). Si mantiene.
 3. **`soci` leggibile a tutti gli utenti** anche quando la pagina Soci è
    nascosta (nota ¹ in §3). Si mantiene.
+
+---
+
+## 8. Accesso, utenze e permessi (0.2.0)
+
+Classi: `Auth` (sessione, accesso, cambio password, gettone anti-CSRF),
+`Freno` (tentativi falliti), `Password`, `Permessi` (F-01…F-04), `Utenti`
+(F-27, F-28). Pagine: `login`, `esci`, `cambia-password`, `home`, `utenze`.
+Installazione dal browser: `installa.php`. Prove: `prove/prova-accesso.php`,
+70 verifiche via HTTP.
+
+**Come funziona la sessione.** In sessione stanno solo l'id dell'utente e
+un'impronta (HMAC) del suo hash di password. Ruolo e socio collegato si
+rileggono dal database a ogni richiesta. Quindi:
+
+- un'utenza revocata è fuori alla richiesta successiva;
+- una promozione ad admin vale subito, senza rientrare;
+- una password cambiata o reimpostata fa decadere tutte le altre sessioni
+  aperte con la password vecchia.
+
+**I permessi si controllano nel punto di scrittura.** Ogni metodo di `Utenti`
+chiama `Permessi::esigiAdmin()` da sé: la pagina che mostra i pulsanti non è
+l'unica strada per arrivare al dato. Le prove lo verificano con una POST
+diretta di un utente non admin.
+
+### Differenze dall'originale, dichiarate
+
+Equivalenti nella sostanza, ma da sapere:
+
+| Cosa | Originale | GIC-PHP | Perché |
+|---|---|---|---|
+| Accesso | Supabase Auth | `password_hash()` + sessioni PHP | D6 |
+| Tentativi falliti | li frena Supabase | 5 per email e 30 per IP in 15 minuti (`Freno`) | senza, la password si indovina per forza bruta |
+| Gestione utenze | nella scheda del socio | pagina `p=utenze` | la pagina Soci non esiste ancora; i metodi sono gli stessi |
+| Primo admin | utente creato a mano su Supabase + `002_primo_admin.sql` | `installa.php` | nessuna console SQL necessaria |
+| Password oltre 72 byte | accettata | rifiutata | bcrypt ignora tutto dopo il 72° byte |
+
+### Aggiunte rispetto all'originale
+
+Vanno oltre D8 ("nessuna aggiunta"). Le ho tenute perché chiudono buchi di
+sicurezza o di blocco, non cambiano chi può fare cosa:
+
+1. **Un admin non può revocare la propria utenza.** Nell'originale poteva, e
+   l'ultimo admin che lo facesse lasciava il gruppo senza nessuno capace di
+   creare utenze.
+2. **Il cambio facoltativo della password chiede quella attuale.** Il cambio
+   obbligatorio dopo una temporanea no, come prima.
+3. **La reimpostazione da parte dell'admin toglie anche il blocco** dei
+   tentativi falliti su quell'email.
+4. **Uscire richiede una POST con gettone**, non un collegamento: un'uscita
+   via GET si potrebbe provocare da un'immagine su un altro sito.
+
+### Limiti noti
+
+- Le utenze **non collegate a un socio** (per esempio il primo admin prima
+  di collegarsi) si vedono nella pagina Utenze ma non si possono
+  reimpostare né revocare da lì: i metodi lavorano per socio, come la Edge
+  Function originale.
+- **Non provati in automatico:** la scadenza della sessione per inattività
+  (vorrebbe un'attesa di minuti), il freno per IP (30 tentativi), e la
+  parità dei tempi di risposta fra email esistente e inesistente.
+  Quest'ultima è garantita dalla costruzione (si esegue sempre un
+  `password_verify()` su un hash bcrypt vero), ma non è misurata.

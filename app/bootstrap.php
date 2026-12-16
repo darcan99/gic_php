@@ -1,0 +1,93 @@
+<?php
+declare(strict_types=1);
+/**
+ * ============================================================================
+ *  GIC-PHP — Gestionale per gruppi speleologici
+ * ============================================================================
+ *  File .........: app/bootstrap.php
+ *  Descrizione ..: Avvio comune a index.php e installa.php: costanti,
+ *                  caricamento delle classi, errori, configurazione, fuso
+ *                  orario, intestazioni di sicurezza e sessione.
+ *  Versione .....: 0.2.0
+ *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
+ *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
+ * ----------------------------------------------------------------------------
+ *  CRONOLOGIA
+ *  0.2.0  2026-12-16  D.Candela  Prima stesura.
+ * ============================================================================
+ */
+
+/** Cartella che contiene index.php. */
+define('GIC_ROOT', str_replace('\\', '/', dirname(__DIR__)));
+
+/** Versione dell'applicativo: unica fonte per l'interfaccia. */
+define('GIC_VERSIONE', '0.2.0');
+
+/** Indirizzo del codice sorgente: la AGPL chiede di offrirlo a chi usa il sito. */
+define('GIC_SORGENTE', 'https://github.com/darcan99/gic_php');
+
+/*
+ * Percorso della configurazione. La variabile d'ambiente serve solo alle
+ * prove, che installano un'istanza usa e getta senza toccare config.php: su
+ * un hosting la può impostare solo chi amministra il server.
+ */
+define('GIC_CONFIG', (string) (getenv('GIC_CONFIG') ?: GIC_ROOT . '/config.php'));
+
+// ------------------------------------------------------------------- classi
+
+/** Una classe per file in app/lib, senza namespace e senza Composer. */
+spl_autoload_register(static function (string $classe): void {
+    // Un nome inatteso non diventa mai un percorso.
+    if (!preg_match('/^[A-Za-z][A-Za-z0-9_]*$/', $classe)) {
+        return;
+    }
+    $file = GIC_ROOT . '/app/lib/' . $classe . '.php';
+    if (is_file($file)) {
+        require_once $file;
+    }
+});
+
+// -------------------------------------------------------------------- errori
+
+error_reporting(E_ALL);
+ini_set('display_errors', '0');
+ini_set('log_errors', '1');
+
+/** Ogni avviso PHP diventa un'eccezione: un solo punto in cui gestirli. */
+set_error_handler(static function (int $severita, string $messaggio, string $file = '', int $riga = 0): bool {
+    if (!(error_reporting() & $severita)) {
+        return false;
+    }
+    throw new ErrorException($messaggio, 0, $severita, $file, $riga);
+});
+
+// ------------------------------------------------------------ configurazione
+
+Config::carica(GIC_CONFIG);
+
+if (Config::booleano('sistema.debug')) {
+    ini_set('display_errors', '1');
+}
+
+// Il fuso di php.ini sugli hosting condivisi è spesso di un altro paese.
+$gicFuso = Config::testo('sistema.fusoOrario', 'Europe/Rome');
+date_default_timezone_set(in_array($gicFuso, timezone_identifiers_list(), true) ? $gicFuso : 'Europe/Rome');
+
+// --------------------------------------------------------------- intestazioni
+
+if (!headers_sent()) {
+    header('X-Content-Type-Options: nosniff');
+    header('X-Frame-Options: DENY');
+    header('Referrer-Policy: same-origin');
+    header('X-Robots-Tag: noindex, nofollow');
+    /*
+     * Nessuno script inline e nessuna origine esterna: tutto quello che la
+     * pagina carica lo serve il sito stesso. style-src ammette gli stili
+     * inline perché i colori del gruppo arrivano dal database.
+     */
+    header("Content-Security-Policy: default-src 'self'; script-src 'self'; "
+         . "style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+         . "frame-ancestors 'none'; form-action 'self'; base-uri 'self'");
+}
+
+Auth::avviaSessione();
