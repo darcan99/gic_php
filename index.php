@@ -11,12 +11,13 @@ declare(strict_types=1);
  *
  *                  Pagine via querystring e non URL riscritti: niente
  *                  mod_rewrite, quindi funziona su qualunque hosting.
- *  Versione .....: 0.2.0
+ *  Versione .....: 0.3.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.2.0  2026-12-16  D.Candela  Prima stesura: accesso, password, utenze.
+ *  0.3.0  2026-12-16  D.Candela  Pagine dei soci; pagine «grezze» senza layout (CSV).
  * ============================================================================
  */
 
@@ -35,12 +36,18 @@ if (!Config::caricata()) {
  *           'utente'  serve una sessione
  *           'admin'   serve una sessione da amministratore
  * libera  = raggiungibile anche da chi deve ancora cambiare la password
+ * menu    = la voce del menu da evidenziare, se non è la pagina stessa
+ * grezza  = la pagina manda da sé la risposta (un file da scaricare), senza layout
  */
 $pagine = [
     'login'           => ['file' => 'login.php',           'accesso' => null,     'titolo' => 'Accesso'],
     'esci'            => ['file' => 'esci.php',            'accesso' => null,     'titolo' => 'Uscita'],
     'cambia-password' => ['file' => 'cambia-password.php', 'accesso' => 'utente', 'titolo' => 'Cambia password', 'libera' => true],
     'home'            => ['file' => 'home.php',            'accesso' => 'utente', 'titolo' => 'Pagina iniziale'],
+    'soci'            => ['file' => 'soci.php',            'accesso' => 'utente', 'titolo' => 'Soci'],
+    'soci-csv'        => ['file' => 'soci-csv.php',        'accesso' => 'utente', 'titolo' => 'Soci', 'grezza' => true],
+    'socio'           => ['file' => 'socio.php',           'accesso' => 'utente', 'titolo' => 'Socio', 'menu' => 'soci'],
+    'socio-modulo'    => ['file' => 'socio-modulo.php',    'accesso' => 'admin',  'titolo' => 'Socio', 'menu' => 'soci'],
     'utenze'          => ['file' => 'utenze.php',          'accesso' => 'admin',  'titolo' => 'Utenze'],
 ];
 
@@ -74,7 +81,7 @@ if ($richiesta === 'login' && $utente !== null) {
 }
 
 $titolo = $pagina['titolo'];
-$paginaAttiva = $richiesta;
+$paginaAttiva = $pagina['menu'] ?? $richiesta;
 
 // --------------------------------------------------------------- esecuzione
 
@@ -89,6 +96,10 @@ try {
     }
     ob_start();
     require __DIR__ . '/app/pagine/' . $pagina['file'];
+    if (!empty($pagina['grezza'])) {
+        ob_end_flush();
+        exit;
+    }
     $contenuto = (string) ob_get_clean();
 } catch (AuthEccezione $e) {
     ob_end_clean();

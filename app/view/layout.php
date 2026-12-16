@@ -10,12 +10,13 @@ declare(strict_types=1);
  *
  *                  Il collegamento al sorgente non è un ornamento: la AGPL
  *                  chiede di offrirlo a chi usa l'applicativo in rete.
- *  Versione .....: 0.2.0
+ *  Versione .....: 0.3.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.2.0  2026-12-16  D.Candela  Prima stesura.
+ *  0.3.0  2026-12-16  D.Candela  Voce Soci nel menu.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -26,6 +27,9 @@ $nomeApp = (string) ($gruppo['nome_app'] ?? 'Gestionale');
 $voci = [];
 if ($utente !== null && !$utente['deve_cambiare_password']) {
     $voci['home'] = ['Pagina iniziale', 'bi-house'];
+    if (Soci::paginaVisibile()) {
+        $voci['soci'] = ['Soci', 'bi-people'];
+    }
     if (Permessi::isAdmin()) {
         $voci['utenze'] = ['Utenze', 'bi-person-gear'];
     }

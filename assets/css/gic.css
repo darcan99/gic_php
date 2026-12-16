@@ -5,7 +5,7 @@
  *  Descrizione ..: Stile proprio sopra Bootstrap. I quattro colori del gruppo
  *                  arrivano come variabili CSS dal layout, letti dalla
  *                  configurazione.
- *  Versione .....: 0.2.0
+ *  Versione .....: 0.3.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ============================================================================ */
@@ -39,3 +39,7 @@
   letter-spacing: .08em;
   user-select: all;
 }
+
+/* Periodo di attività in modifica: il modulo va a capo sotto gli anni,
+   invece di schiacciarsi accanto. */
+.gic-periodo > details[open] { flex-basis: 100%; margin-left: 0 !important; }

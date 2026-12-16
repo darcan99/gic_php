@@ -1,5 +1,29 @@
 # Cronologia
 
+## 0.3.0 — 2026-12-16
+
+Soci e periodi di attività. Dettagli e aggiunte rispetto all'originale in
+`docs/ANALISI.md` §9.
+
+- **Elenco dei soci** con ricerca e filtri (attivi / non attivi / tutti,
+  anno di associazione) nell'indirizzo, ed **esportazione CSV** con gli
+  stessi filtri e le stesse colonne dell'originale.
+- **Scheda del socio**: contatti, anni di attività, progetti, storico di
+  attività e uscite con ruolo (organizzatore, partecipante) e filtri.
+- **Nuovo socio e modifica** (solo admin), dati riservati compresi.
+- **Regole R-SOCI-1…6** in PHP: socio senza anno nasce non attivo; i
+  periodi si aprono e chiudono da soli al cambio di «Attivo»; anno di
+  associazione e periodi coerenti; magazziniere disattivato col socio;
+  socio partecipante non eliminabile, con l'invito a segnarlo non attivo.
+- **Periodi di attività** modificabili a mano dagli admin, senza
+  sovrapposizioni; avviso se «Attivo» e periodi non tornano.
+- **Chi vede i contatti** (policy 40/41, F-05): admin e socio stesso tutto;
+  gli altri email e telefono solo se il gruppo li condivide, mai la data di
+  nascita. Il socio corregge i propri dati dalla sua scheda.
+- La pagina Soci si nasconde agli utenti se la configurazione lo chiede.
+- `prove/prova-soci.php`: 85 verifiche via HTTP; funzioni comuni delle
+  prove in `prove/comune.php`.
+
 ## 0.2.0 — 2026-12-16
 
 Accesso, utenze e permessi. Dettagli e differenze dall'originale in

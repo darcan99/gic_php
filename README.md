@@ -11,8 +11,9 @@ hosting condiviso: niente servizi esterni, niente Node, niente compilazione.
 
 ## Stato
 
-**In costruzione.** Si installa, si entra, si gestiscono le utenze. Le pagine
-di lavoro (soci, attività, magazzino…) arriveranno nelle prossime versioni.
+**In costruzione.** Si installa, si entra, si gestiscono utenze e soci. Le
+altre pagine di lavoro (attività, progetti, magazzino…) arriveranno nelle
+prossime versioni.
 
 | Parte | Stato |
 | --- | --- |
@@ -20,7 +21,8 @@ di lavoro (soci, attività, magazzino…) arriveranno nelle prossime versioni.
 | Mappa delle regole dell'originale (`docs/ANALISI.md`) | fatta |
 | Installazione dal browser | fatta |
 | Accesso, utenze e permessi | fatto, 70 prove via HTTP |
-| Soci, attività, progetti, pianificazione | da fare |
+| Soci e periodi di attività | fatto, 85 prove via HTTP |
+| Attività, progetti, pianificazione | da fare |
 | Magazzino e movimentazione | da fare |
 | Configurazione del gruppo (nome, colori, loghi, permessi) | da fare |
 | Rendiconto ed esportazioni | da fare |
@@ -56,11 +58,12 @@ Non usarle su un server di produzione: creano e cancellano database.
 ```
 php strumenti/prova_schema.php 127.0.0.1 3306 root
 php prove/prova-accesso.php C:/xampp/htdocs http://localhost 127.0.0.1 3306 root
+php prove/prova-soci.php C:/xampp/htdocs http://localhost 127.0.0.1 3306 root
 ```
 
-La seconda copia l'applicativo in una cartella usa e getta sotto la radice
-web, lo installa dal browser e lo usa via HTTP. Alla fine cancella copia e
-database.
+Le prove in `prove/` copiano l'applicativo in una cartella usa e getta
+sotto la radice web, lo installano dal browser e lo usano via HTTP. Alla fine
+cancellano copia e database.
 
 ## Struttura
 

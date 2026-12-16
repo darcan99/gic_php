@@ -6,10 +6,11 @@ AGPL-3.0, © 2026 POPORNI). L'originale è React + Supabase (PostgreSQL, Auth,
 Storage, una Edge Function). Questo documento dice dove è finita ogni regola
 dell'originale, così la riscrittura si può verificare voce per voce.
 
-Stato (0.2.0): **schema** fatto e provato; **accesso, utenze e permessi**
-fatti e provati (§8). Del resto le colonne "Destinazione PHP" qui sotto sono
-il progetto da seguire. Fatti finora: F-01…F-04, F-27, F-28 e le policy 42,
-43 e 45.
+Stato (0.3.0): **schema** fatto e provato; **accesso, utenze e permessi**
+fatti e provati (§8); **soci e periodi di attività** fatti e provati (§9).
+Del resto le colonne "Destinazione PHP" qui sotto sono il progetto da
+seguire. Fatti finora: F-01…F-05, F-27, F-28, le regole R-SOCI-1…6 e le
+policy 36–43 e 45.
 
 ---
 
@@ -339,3 +340,63 @@ sicurezza o di blocco, non cambiano chi può fare cosa:
   parità dei tempi di risposta fra email esistente e inesistente.
   Quest'ultima è garantita dalla costruzione (si esegue sempre un
   `password_verify()` su un hash bcrypt vero), ma non è misurata.
+
+---
+
+## 9. Soci e periodi di attività (0.3.0)
+
+Classe `Soci`; pagine `soci` (elenco), `soci-csv`, `socio` (scheda con
+contatti, periodi, progetti e storico), `socio-modulo` (nuovo e modifica).
+Prove: `prove/prova-soci.php`, 85 verifiche via HTTP.
+
+Le regole che nell'originale erano trigger stanno in `Soci::salva()`,
+`::segnaNonAttivo()`, `::salvaPeriodo()` ed `::elimina()`, ciascuna con il
+suo codice R-SOCI nel commento. Le scritture su più tabelle (socio,
+periodi, magazziniere, dati riservati) sono in una sola transazione.
+
+**Chi vede cosa** (policy 36, 40, 41 e F-05), tutto in `Soci::riservati()`:
+
+| Chi guarda | Email e telefono | Data di nascita |
+|---|---|---|
+| admin, o il socio stesso | sì | sì |
+| gli altri, con `contatti_soci_utenti` attivo | sì | no |
+| gli altri, altrimenti | no | no |
+
+Nell'elenco la ricerca su email e telefono c'è solo per gli admin: se ci
+fosse per tutti, un utente potrebbe scoprire di chi è un numero cercandolo,
+anche senza vederlo.
+
+**Organizzatore e partecipante.** Nello storico della scheda, come
+nell'originale, «organizzatore» è il campo di testo `organizzatore`
+confrontato col nome del socio, senza maiuscole e spazi ai bordi:
+`id_socio` di attività, uscite e progetti è il compilatore, non chi
+organizza. «Partecipante» invece viene dalla tabella `partecipanti`.
+
+### Aggiunte rispetto all'originale
+
+1. **Un admin non può eliminare il socio collegato alla propria utenza.**
+   Con la chiave esterna in SET NULL resterebbe un admin senza socio.
+2. **Email e data di nascita si controllano.** L'originale salvava
+   qualunque testo; qui un'email malformata o il 30 febbraio sono rifiutati.
+3. **Il controllo dei periodi sovrapposti sta nel server.** Nell'originale
+   lo faceva solo il componente React; ora vale anche per una POST diretta.
+4. **Riattivare un socio che ha già un periodo aperto non dà errore.** Con
+   dati incoerenti (per esempio importati) l'originale avrebbe urtato
+   l'indice «un solo periodo aperto»; qui il periodo aperto resta com'è.
+5. **La propria scheda si apre sempre**, anche quando la pagina Soci è
+   nascosta agli utenti: è l'unico posto dove un socio corregge i propri
+   contatti.
+6. **L'avviso sul magazziniere** compare solo se il socio era davvero
+   magazziniere, non a ogni salvataggio di un socio non attivo.
+
+### Limiti noti
+
+- La scheda non ha i pulsanti «precedente / successivo» dell'originale, né
+  l'esportazione CSV dello storico di attività e uscite. L'elenco dei soci
+  si esporta.
+- Dopo un nuovo socio l'originale apriva una finestra per creargli
+  l'utenza; qui c'è un messaggio e il pulsante «Crea utenza» nella scheda,
+  che porta alla pagina Utenze.
+- Lo storico e i progetti della scheda sono provati con righe inserite
+  direttamente nel database: le pagine di attività e progetti non ci sono
+  ancora.

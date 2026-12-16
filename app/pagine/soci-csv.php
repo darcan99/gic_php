@@ -1,0 +1,42 @@
+<?php
+declare(strict_types=1);
+/**
+ * ============================================================================
+ *  GIC-PHP — Gestionale per gruppi speleologici
+ * ============================================================================
+ *  File .........: app/pagine/soci-csv.php
+ *  Descrizione ..: L'elenco dei soci in CSV, con gli stessi filtri della
+ *                  pagina e le stesse colonne dell'originale. I dati
+ *                  riservati entrano solo se scarica un amministratore:
+ *                  li decide Soci::elenco(), non questa pagina.
+ *  Versione .....: 0.3.0
+ *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
+ *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
+ * ----------------------------------------------------------------------------
+ *  CRONOLOGIA
+ *  0.3.0  2026-12-16  D.Candela  Prima stesura.
+ * ============================================================================
+ */
+defined('GIC_ROOT') or exit;
+
+$filtri = [
+    'testo' => is_string($_GET['testo'] ?? null) ? $_GET['testo'] : '',
+    'stato' => is_string($_GET['stato'] ?? null) && isset(Soci::STATI[$_GET['stato']]) ? $_GET['stato'] : 'attivi',
+    'anno'  => is_string($_GET['anno'] ?? null) ? $_GET['anno'] : '',
+];
+$soci = Soci::elenco($filtri);
+$admin = Permessi::isAdmin();
+
+$intestazioni = ['Cognome', 'Nome', 'Anno di associazione', 'Attivo'];
+if ($admin) {
+    array_push($intestazioni, 'Email', 'Telefono', 'Data di nascita');
+}
+$righe = [];
+foreach ($soci as $s) {
+    $r = [$s['cognome'], $s['nome'], $s['anno_di_associazione'], (bool) $s['attivo']];
+    if ($admin) {
+        array_push($r, $s['email'], $s['numero_telefono'], Csv::data($s['data_di_nascita']));
+    }
+    $righe[] = $r;
+}
+Csv::invia('soci', $intestazioni, $righe);

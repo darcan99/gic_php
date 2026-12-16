@@ -9,19 +9,19 @@ declare(strict_types=1);
  *                  password, revoca, e collega il proprio account a un socio.
  *
  *                  Nell'originale stava dentro la scheda del socio. Qui ha
- *                  una pagina sua perché la pagina Soci non esiste ancora;
- *                  quando arriverà, i pulsanti si potranno ripetere lì
- *                  chiamando gli stessi metodi di Utenti.
+ *                  una pagina sua, tutta in un colpo d'occhio; la scheda del
+ *                  socio rimanda qui con un'ancora (#socio-ID).
  *
  *                  La password temporanea si mostra nella risposta al POST
  *                  e non passa da un messaggio in sessione: così non resta
  *                  scritta nei file di sessione del server.
- *  Versione .....: 0.2.0
+ *  Versione .....: 0.3.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.2.0  2026-12-16  D.Candela  Prima stesura.
+ *  0.3.0  2026-12-16  D.Candela  Ancora #socio-ID per arrivarci dalla scheda del socio.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -106,7 +106,7 @@ $nomi = array_column($soci, 'label_socio', 'id_socio');
   <thead><tr><th>Socio</th><th>Utenza</th><th>Ultimo accesso</th><th class="text-end">Azioni</th></tr></thead>
   <tbody>
   <?php foreach ($soci as $s): $id = (int) $s['id_socio']; ?>
-    <tr data-socio="<?= $id ?>">
+    <tr id="socio-<?= $id ?>" data-socio="<?= $id ?>">
       <td><?= Testo::esc($s['label_socio']) ?><?= $s['attivo'] ? '' : ' <span class="badge text-bg-secondary">non attivo</span>' ?></td>
       <?php if ($s['id_utente'] === null): ?>
       <td class="text-body-secondary">nessuna</td>

@@ -37,49 +37,13 @@ if ($dbUtente === '') {
 }
 
 require __DIR__ . '/Browser.php';
+require __DIR__ . '/comune.php';
 require dirname(__DIR__) . '/app/lib/Freno.php';   // solo per leggere la soglia
 
 $sigla = 'gic_prova_' . bin2hex(random_bytes(3));
 $cartella = rtrim(str_replace('\\', '/', $radiceWeb), '/') . '/' . $sigla;
 $base = rtrim($urlRadice, '/') . '/' . $sigla . '/';
 $esito = ['ok' => 0, 'ko' => 0];
-
-function verifica(bool $condizione, string $titolo, array &$esito, string $dettaglio = ''): void
-{
-    if ($condizione) {
-        $esito['ok']++;
-        echo "  ok    $titolo\n";
-    } else {
-        $esito['ko']++;
-        echo "  FALLITA  $titolo" . ($dettaglio !== '' ? "\n          $dettaglio" : '') . "\n";
-    }
-}
-
-/** Copia l'applicativo, senza .git e senza un eventuale config.php locale. */
-function copia(string $da, string $a): void
-{
-    mkdir($a, 0777, true);
-    foreach (scandir($da) as $voce) {
-        if (in_array($voce, ['.', '..', '.git', 'config.php'], true)) {
-            continue;
-        }
-        is_dir("$da/$voce") ? copia("$da/$voce", "$a/$voce") : copy("$da/$voce", "$a/$voce");
-    }
-}
-
-function elimina(string $percorso): void
-{
-    if (is_dir($percorso)) {
-        foreach (scandir($percorso) as $voce) {
-            if ($voce !== '.' && $voce !== '..') {
-                elimina("$percorso/$voce");
-            }
-        }
-        rmdir($percorso);
-    } elseif (is_file($percorso)) {
-        unlink($percorso);
-    }
-}
 
 $server = new PDO("mysql:host=$dbHost;port=$dbPorta;charset=utf8mb4", $dbUtente, $dbPassword,
     [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
