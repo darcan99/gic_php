@@ -5,7 +5,7 @@
  *  Descrizione ..: Stile proprio sopra Bootstrap. I quattro colori del gruppo
  *                  arrivano come variabili CSS dal layout, letti dalla
  *                  configurazione.
- *  Versione .....: 0.5.0
+ *  Versione .....: 0.6.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ============================================================================ */
@@ -45,3 +45,10 @@
 /* Periodo di attività in modifica: il modulo va a capo sotto gli anni,
    invece di schiacciarsi accanto. */
 .gic-periodo > details[open] { flex-basis: 100%; margin-left: 0 !important; }
+
+/* 0.6.0 — partecipanti: l'elenco dei soci scorre invece di allungare il modulo;
+   gli ospiti esterni si distinguono dai soci. */
+.gic-scelta-soci { max-height: 14rem; overflow-y: auto; columns: 16rem auto; }
+.gic-scelta-soci .form-check { break-inside: avoid; }
+.gic-ospite { font-style: italic; }
+.gic-ospite::after { content: " (ospite)"; font-size: .8em; color: var(--bs-secondary-color); font-style: normal; }

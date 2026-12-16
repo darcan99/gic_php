@@ -1,5 +1,30 @@
 # Cronologia
 
+## 0.6.0 — 2026-12-16
+
+Attività, progetti, uscite e movimentazione del materiale. Dettagli e
+differenze dall'originale in `docs/ANALISI.md` §12.
+
+- **Attività**: elenco con ricerca e filtri per anno e tipo, CSV, scheda
+  con frecce precedente / successiva, nuova, modifica, clona, elimina.
+- **Progetti**: elenco (di serie gli aperti) con filtri e CSV; scheda con
+  Dati, Uscite e Materiale; clona; un progetto con uscite o materiale non
+  si elimina ma si propone di chiuderlo.
+- **Uscite di progetto**: partono con referente e partecipanti del
+  progetto; chi partecipa entra nel progetto; chi non è più in nessuna
+  uscita si propone per la rimozione, con conferma.
+- **Partecipanti**: caselle per i soci e un campo per gli ospiti esterni;
+  un ospite scritto col nome di un socio diventa quel socio.
+- **Materiale su attività e progetti**: trasferimenti, consegne e
+  riconsegne, riepilogo per articolo, CSV; consegne entro la disponibilità,
+  riconsegne entro quanto il socio ha in giro, saldi mai negativi.
+  Permesso «movimentazione».
+- **Trasforma in uscita di progetto**: un'attività passa a un progetto
+  nuovo o esistente, con partecipanti e materiale.
+- La scheda dell'articolo dice dove è in giro e mostra i movimenti su
+  attività e progetti; la scheda del socio porta alle sue schede.
+- `prove/prova-attivita-progetti.php`: 73 verifiche via HTTP.
+
 ## 0.5.0 — 2026-12-16
 
 Configurazione e copie di sicurezza. Dettagli e differenze dall'originale

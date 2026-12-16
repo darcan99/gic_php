@@ -1,0 +1,312 @@
+<?php
+declare(strict_types=1);
+/**
+ * ============================================================================
+ *  GIC-PHP — Gestionale per gruppi speleologici
+ * ============================================================================
+ *  File .........: prove/prova-attivita-progetti.php
+ *  Descrizione ..: Prova via HTTP di attività, progetti, uscite, partecipanti
+ *                  (R-PART-2, R-USC-1/2), compilatore (R-COMP-1),
+ *                  movimentazione del materiale (R-MOV-1/2, R-GIRO-1/2),
+ *                  trasformazione in uscita (R-TRAS-1), CSV e permessi.
+ *
+ *                  Uso:
+ *                    php prove/prova-attivita-progetti.php RADICE_WEB URL_RADICE DB_HOST DB_PORTA DB_UTENTE [DB_PASSWORD]
+ *  Versione .....: 0.6.0
+ *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
+ *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
+ * ----------------------------------------------------------------------------
+ *  CRONOLOGIA
+ *  0.6.0  2026-12-16  D.Candela  Prima stesura.
+ * ============================================================================
+ */
+
+require __DIR__ . '/comune.php';
+require __DIR__ . '/Browser.php';
+
+[$radiceWeb, $urlRadice, $dbHost, $dbPorta, $dbUtente, $dbPassword] = array_pad(array_slice($argv, 1), 6, '');
+if ($dbUtente === '') {
+    exit("Uso: php prove/prova-attivita-progetti.php RADICE_WEB URL_RADICE DB_HOST DB_PORTA DB_UTENTE [DB_PASSWORD]\n");
+}
+
+$sigla = 'gic_prova_' . bin2hex(random_bytes(3));
+$cartella = rtrim(str_replace('\\', '/', $radiceWeb), '/') . '/' . $sigla;
+$base = rtrim($urlRadice, '/') . '/' . $sigla . '/';
+$esito = ['ok' => 0, 'ko' => 0];
+
+function testo(array $r): string
+{
+    return html_entity_decode(strip_tags($r['corpo']), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+}
+
+/** Il valore di un parametro nell'indirizzo del reindirizzamento. */
+function daLocation(array $r, string $nome): string
+{
+    return preg_match('/[?&]' . preg_quote($nome, '/') . '=([^&#]+)/', $r['location'], $m) ? rawurldecode($m[1]) : '';
+}
+
+$server = new PDO("mysql:host=$dbHost;port=$dbPorta;charset=utf8mb4", $dbUtente, $dbPassword,
+    [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+$server->exec("CREATE DATABASE `$sigla` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+
+try {
+    copia(dirname(__DIR__), $cartella);
+    $admin = new Browser($base);
+    $admin->get('installa.php');
+    $r = $admin->post('installa.php', ['host' => $dbHost, 'porta' => $dbPorta, 'nome' => $sigla, 'utente' => $dbUtente,
+        'password_db' => $dbPassword, 'nome_gruppo' => 'Gruppo Grotte Prova', 'email' => 'admin@prova.it',
+        'password' => 'Admin-Prova-1', 'conferma' => 'Admin-Prova-1']);
+    if (!str_contains($r['corpo'], 'Installazione completata')) {
+        throw new RuntimeException('Installazione non riuscita');
+    }
+    $db = new PDO("mysql:host=$dbHost;port=$dbPorta;dbname=$sigla;charset=utf8mb4", $dbUtente, $dbPassword,
+        [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
+    $uno = static fn(string $sql) => $db->query($sql)->fetchColumn();
+    $db->exec("INSERT INTO soci (id_socio, nome, cognome, anno_di_associazione, attivo) VALUES
+               (1, 'Mario', 'Rossi', 2001, 1), (2, 'Anna', 'Bianchi', 2010, 1), (3, 'Luca', 'Verdi', 2015, 0), (4, 'Sara', 'Neri', 2018, 1)");
+    $db->exec("UPDATE utenti SET id_socio = 1 WHERE email = 'admin@prova.it'");
+    $db->exec("INSERT INTO magazzinieri (id_magazziniere, id_socio) VALUES (50, 1)");
+    $db->exec("INSERT INTO materiale (codice_articolo, codice_tipologia, marca, anno_fabbricazione) VALUES
+               ('CASCO-01', 'DPICSC', 'Kong', 2022), ('CASCO-02', 'DPICSC', 'Petzl', 2021)");
+    $db->exec("INSERT INTO carico_scarico_magazzino (id_carico_scarico_materiale, codice_articolo, carico_scarico, pezzi_nuovi, data_carico)
+               VALUES ('c1', 'CASCO-01', 'Carico', 5, '2026-01-10'), ('c2', 'CASCO-02', 'Carico', 1, '2026-01-10')");
+    $admin->get('index.php?p=login');
+    $admin->post('index.php?p=login', ['email' => 'admin@prova.it', 'password' => 'Admin-Prova-1']);
+    $admin->get('index.php?p=attivita');
+    echo "Istanza di prova: $base\n";
+
+    // ------------------------------------------------------------------
+    echo "\n1. Attività e partecipanti (R-COMP-1, R-PART-2)\n";
+    $att = ['data_attivita' => '2026-03-14', 'tipo_attivita' => 'Rilievo', 'topos_attivita' => 'Grotta Grande - Monte Prova',
+            'descrizione_attivita' => 'Rilievo del ramo nord', 'organizzatore' => 'Bianchi, Anna', 'note' => '',
+            'link_allegati' => 'esempio.it/foto', 'partecipanti' => ['2', '4'], 'ospiti' => "Paolo Esterno\n  rossi, mario \nPaolo esterno\n"];
+    $r = $admin->post('index.php?p=attivita-modulo', ['data_attivita' => ''] + $att);
+    verifica(str_contains(testo($r), "La data dell'attività è obbligatoria"), 'data vuota: rifiutata', $esito);
+    verifica(str_contains($r['corpo'], 'Grotta Grande - Monte Prova') && str_contains($r['corpo'], 'value="4" id="part-4" checked'), '...e il modulo conserva quanto scritto', $esito);
+    $r = $admin->post('index.php?p=attivita-modulo', ['data_attivita' => '2026-02-30'] + $att);
+    verifica(str_contains(testo($r), 'obbligatoria'), 'data inesistente (30 febbraio): rifiutata', $esito);
+    $r = $admin->post('index.php?p=attivita-modulo', $att);
+    $a1 = daLocation($r, 'id');
+    verifica($r['stato'] === 302 && $a1 !== '', 'attività registrata', $esito, (string) $r['stato']);
+    verifica((int) $uno("SELECT id_socio FROM attivita WHERE id_attivita = '$a1'") === 1, 'R-COMP-1: compilatore = socio dell\'utente', $esito);
+    verifica($uno("SELECT link_allegati FROM attivita WHERE id_attivita = '$a1'") === 'https://esempio.it/foto', 'link senza https://: aggiunto', $esito);
+    $part = $db->query("SELECT id_socio, nome_ospite FROM partecipanti WHERE id_attivita = '$a1' ORDER BY posizione")->fetchAll();
+    verifica(array_column($part, 'id_socio') === [2, 4, 1, null] && $part[3]['nome_ospite'] === 'Paolo Esterno',
+        'R-PART-2: soci, poi «rossi, mario» diventa il socio 1, ospite doppio tolto', $esito, json_encode($part));
+    $r = $admin->get('index.php?p=attivita-scheda&id=' . $a1);
+    verifica($r['stato'] === 200 && str_contains(testo($r), '2026/03/14 Rilievo Grotta Grande - Monte Prova'), 'scheda con l\'etichetta dell\'originale', $esito);
+    verifica(str_contains($r['corpo'], 'class="gic-ospite"') && str_contains($r['corpo'], 'href="https://esempio.it/foto"'), '...ospite segnato e link agli allegati', $esito);
+    $r = $admin->post('index.php?p=attivita-modulo', ['partecipanti' => ['999']] + $att);
+    verifica(str_contains(testo($r), 'non esiste più'), 'socio inesistente fra i partecipanti: rifiutato', $esito);
+
+    $db->exec("UPDATE utenti SET id_socio = 2 WHERE email = 'admin@prova.it'");
+    $admin->get('index.php?p=attivita-modulo&id=' . $a1);
+    $r = $admin->post('index.php?p=attivita-modulo&id=' . $a1, ['descrizione_attivita' => 'Rilievo del ramo nord, secondo giorno', 'link_allegati' => '', 'ospiti' => ''] + $att);
+    verifica($r['stato'] === 302 && (int) $uno("SELECT id_socio FROM attivita WHERE id_attivita = '$a1'") === 1,
+        'R-COMP-1: in modifica il compilatore non cambia, anche se cambia chi scrive', $esito);
+    verifica($uno("SELECT link_allegati FROM attivita WHERE id_attivita = '$a1'") === null
+          && (int) $uno("SELECT COUNT(*) FROM partecipanti WHERE id_attivita = '$a1'") === 2, 'link vuoto → nessun link; partecipanti riscritti', $esito);
+    $db->exec("UPDATE utenti SET id_socio = 1 WHERE email = 'admin@prova.it'");
+
+    $r = $admin->get('index.php?p=attivita-modulo&clona=' . $a1);
+    verifica(str_contains($r['corpo'], 'value="' . date('Y-m-d') . '"') && str_contains($r['corpo'], 'Clona attività'), 'clona: data di oggi', $esito);
+    $r = $admin->post('index.php?p=attivita-modulo&clona=' . $a1, ['data_attivita' => '2025-07-01', 'tipo_attivita' => 'Palestra',
+        'topos_attivita' => 'Palestra di roccia', 'ospiti' => '', 'partecipanti' => ['4']] + $att);
+    $a2 = daLocation($r, 'id');
+    verifica($a2 !== '' && $a2 !== $a1 && (int) $uno('SELECT COUNT(*) FROM attivita') === 2, '...e la copia è un\'attività nuova', $esito);
+
+    $r = $admin->get('index.php?p=attivita');
+    verifica(preg_match_all('/data-attivita="/', $r['corpo']) === 2 && strpos($r['corpo'], $a1) < strpos($r['corpo'], $a2), 'elenco dalla più recente', $esito);
+    $r = $admin->get('index.php?p=attivita&anno=2025');
+    verifica(preg_match_all('/data-attivita="/', $r['corpo']) === 1 && str_contains($r['corpo'], $a2), 'filtro per anno', $esito);
+    $r = $admin->get('index.php?p=attivita&testo=secondo+giorno');
+    verifica(preg_match_all('/data-attivita="/', $r['corpo']) === 1 && str_contains($r['corpo'], $a1), 'ricerca nella descrizione', $esito);
+    $r = $admin->get('index.php?p=attivita&testo=Neri');
+    verifica(preg_match_all('/data-attivita="/', $r['corpo']) === 0, '...la ricerca non guarda i partecipanti, come nell\'originale', $esito);
+    $r = $admin->get('index.php?p=attivita-csv&tipo=Rilievo');
+    verifica(str_contains($r['corpo'], 'Attività;Data;Tipo;Luogo;Descrizione;Compilatore;Organizzatore;Partecipanti;Note;Link ad allegati')
+          && str_contains($r['corpo'], '14/03/2026;Rilievo') && str_contains($r['corpo'], 'Bianchi, Anna; Neri, Sara') && !str_contains($r['corpo'], 'Palestra'),
+        'CSV filtrato con le colonne dell\'originale', $esito);
+    $r = $admin->get('index.php?p=attivita-scheda&id=' . $a2);
+    verifica(str_contains($r['corpo'], 'p=attivita-scheda&amp;id=' . $a1) && str_contains(testo($r), 'Successiva'), 'frecce: dalla più vecchia si va alla successiva', $esito);
+
+    // ------------------------------------------------------------------
+    echo "\n2. Movimentazione su un'attività (R-MOV-1/2, R-GIRO)\n";
+    $r = $admin->post('index.php?p=trasferimento&tipo=attivita&dest=' . $a1, ['id_socio' => '', 'id_magazziniere' => '50']);
+    verifica(str_contains(testo($r), 'socio che preleva è obbligatorio'), 'trasferimento senza socio: rifiutato', $esito);
+    $r = $admin->post('index.php?p=trasferimento&tipo=attivita&dest=' . $a1, ['id_socio' => '4', 'id_magazziniere' => '50']);
+    $t1 = daLocation($r, 'trasf');
+    verifica($t1 !== '' && str_contains($r['location'], 'p=riga-materiale'), 'trasferimento creato, si apre la prima consegna', $esito, $r['location']);
+    $r = $admin->get('index.php?p=riga-materiale&tipo=attivita&trasf=' . $t1);
+    verifica(str_contains(testo($r), 'CASCO-01 (disponibili: 5)'), 'il modulo mostra la disponibilità', $esito);
+    $cons = ['codice_articolo' => 'CASCO-01', 'pezzi' => '6', 'data' => '2026-03-14'];
+    $r = $admin->post('index.php?p=riga-materiale&tipo=attivita&trasf=' . $t1, $cons);
+    verifica(str_contains(testo($r), 'al massimo 5 pezzi'), 'R-MOV-1: oltre la disponibilità: rifiutata', $esito);
+    $r = $admin->post('index.php?p=riga-materiale&tipo=attivita&trasf=' . $t1, ['pezzi' => '0'] + $cons);
+    verifica(str_contains(testo($r), 'intero maggiore di 0'), 'zero pezzi: rifiutato', $esito);
+    $r = $admin->post('index.php?p=riga-materiale&tipo=attivita&trasf=' . $t1, ['pezzi' => '3'] + $cons);
+    verifica($r['stato'] === 302 && (int) $uno("SELECT disponibilita FROM (SELECT 5 - COALESCE(SUM(numero_per_in_giro),0) AS disponibilita FROM dettaglio_trasferimento_attivita WHERE codice_articolo='CASCO-01') x") === 2,
+        'consegna di 3 caschi: disponibilità 2', $esito);
+    $r = $admin->get('index.php?p=articolo&codice=CASCO-01');
+    verifica(str_contains(testo($r), 'In giro: 3') && str_contains(testo($r), 'Disponibilità: 2'), 'la scheda articolo vede l\'in giro', $esito);
+    verifica(str_contains($r['corpo'], 'data-gic="attivita-progetti"') && str_contains(testo($r), 'Neri, Sara: 3'), '...e la sezione «Attività e progetti» dice dove e chi', $esito);
+    $db->exec("UPDATE materiale SET rottamato = 1 WHERE codice_articolo = 'CASCO-02'");
+    $r = $admin->post('index.php?p=riga-materiale&tipo=attivita&trasf=' . $t1, ['codice_articolo' => 'CASCO-02', 'pezzi' => '1', 'data' => '2026-03-14']);
+    verifica(str_contains(testo($r), 'rottamato'), 'articolo rottamato: non si consegna', $esito);
+    $db->exec("UPDATE materiale SET rottamato = 0 WHERE codice_articolo = 'CASCO-02'");
+
+    $ric = ['codice_articolo' => 'CASCO-01', 'pezzi' => '4', 'data' => '2026-03-15', 'id_magazziniere' => '50'];
+    $r = $admin->post('index.php?p=riga-materiale&tipo=attivita&trasf=' . $t1 . '&riconsegna=1', $ric);
+    verifica(str_contains(testo($r), 'al massimo 3 pezzi'), 'R-MOV-2: riconsegna oltre l\'in giro del socio: rifiutata', $esito);
+    $r = $admin->post('index.php?p=riga-materiale&tipo=attivita&trasf=' . $t1 . '&riconsegna=1', ['pezzi' => '2'] + $ric);
+    verifica($r['stato'] === 302 && (int) $uno("SELECT SUM(numero_per_in_giro) FROM dettaglio_trasferimento_attivita") === 1, 'riconsegna di 2: in giro 1', $esito);
+    $r = $admin->post('index.php?p=trasferimento&tipo=attivita&dest=' . $a1, ['id_socio' => '2', 'id_magazziniere' => '50']);
+    $t2 = daLocation($r, 'trasf');
+    $r = $admin->post('index.php?p=riga-materiale&tipo=attivita&trasf=' . $t2 . '&riconsegna=1', ['pezzi' => '1'] + $ric);
+    verifica(str_contains(testo($r), 'non ha pezzi di questo articolo da riconsegnare'), 'un altro socio non riconsegna il materiale di Neri', $esito);
+    $ric2 = ['id_magazziniere' => ''] + $ric;
+    $r = $admin->post('index.php?p=riga-materiale&tipo=attivita&trasf=' . $t1 . '&riconsegna=1', ['pezzi' => '1'] + $ric2);
+    verifica((int) $uno("SELECT COUNT(*) FROM trasferimento_materiale_attivita WHERE id_attivita = '$a1' AND id_socio = 4") === 2,
+        'riconsegna a un altro magazziniere (nessuno): nuovo trasferimento per lo stesso socio', $esito);
+    $consegna = (string) $uno("SELECT id_dettaglio_attivita FROM dettaglio_trasferimento_attivita WHERE ingresso_uscita = 'Consegna'");
+    $r = $admin->post('index.php?p=riga-materiale&tipo=attivita&id=' . $consegna, ['azione' => 'elimina']);
+    verifica(str_contains(testo($r), 'Non puoi eliminare questa consegna') && (int) $uno("SELECT COUNT(*) FROM dettaglio_trasferimento_attivita") === 3,
+        'R-GIRO: la consegna già riconsegnata non si elimina', $esito);
+    $r = $admin->post('index.php?p=riga-materiale&tipo=attivita&id=' . $consegna, ['codice_articolo' => 'CASCO-01', 'pezzi' => '2', 'data' => '2026-03-14']);
+    verifica(str_contains(testo($r), 'Non puoi modificare questa consegna'), '...e non si riduce sotto le riconsegne', $esito);
+    $r = $admin->post('index.php?p=riga-materiale&tipo=attivita&id=' . $consegna, ['codice_articolo' => 'CASCO-01', 'pezzi' => '5', 'data' => '2026-03-14']);
+    verifica($r['stato'] === 302 && (int) $uno("SELECT pezzi_consegnati FROM dettaglio_trasferimento_attivita WHERE id_dettaglio_attivita = '$consegna'") === 5,
+        'in modifica i pezzi della riga tornano disponibili: 5 su 5', $esito);
+    $r = $admin->post('index.php?p=trasferimento&tipo=attivita&id=' . $t1, ['azione' => 'elimina']);
+    verifica(str_contains(testo($r), 'Impossibile eliminare il trasferimento') && (int) $uno('SELECT COUNT(*) FROM trasferimento_materiale_attivita') === 3,
+        'R-GIRO: il trasferimento con le consegne non si elimina se restano riconsegne', $esito);
+    $r = $admin->get('index.php?p=attivita-scheda&id=' . $a1);
+    verifica(str_contains($r['corpo'], 'data-riepilogo="CASCO-01"') && preg_match('/data-riepilogo="CASCO-01".*?<td class="text-center">5<\/td><td class="text-center">3<\/td>.*?>2</s', $r['corpo']) === 1,
+        'riepilogo: consegnati 5, riconsegnati 3, in giro 2', $esito);
+    $r = $admin->get('index.php?p=materiale-csv&tipo=attivita&id=' . $a1);
+    verifica(str_contains($r['corpo'], 'Data;Tipo;Articolo;Codice;Pezzi;Nr pezzi consegnati;Nr pezzi riconsegnati;Socio che preleva;Magazziniere')
+          && substr_count($r['corpo'], 'CASCO-01') === 3, 'CSV del materiale', $esito);
+
+    // ------------------------------------------------------------------
+    echo "\n3. Progetti\n";
+    $prog = ['descrizione_progetto' => 'Campagna Monte Prova', 'tipo_progetto' => 'Esplorazione/scavo', 'topos_progetto' => 'Monte Prova',
+             'organizzatore' => 'Rossi, Mario', 'data_inizio_progetto' => '2026-04-01', 'data_fine_progetto' => '', 'chiuso' => '0', 'note' => '',
+             'partecipanti' => ['1'], 'ospiti' => ''];
+    $r = $admin->post('index.php?p=progetto-modulo', ['descrizione_progetto' => ' '] + $prog);
+    verifica(str_contains(testo($r), 'titolo del progetto è obbligatorio'), 'titolo vuoto: rifiutato', $esito);
+    $r = $admin->post('index.php?p=progetto-modulo', ['data_fine_progetto' => '2026-03-01'] + $prog);
+    verifica(str_contains(testo($r), 'non può essere anteriore'), 'fine prima dell\'inizio: rifiutata', $esito);
+    $r = $admin->post('index.php?p=progetto-modulo', $prog);
+    $p1 = daLocation($r, 'id');
+    verifica($p1 !== '' && (int) $uno("SELECT anno_progetto FROM progetti WHERE id_progetto = '$p1'") === 2026, 'progetto creato, anno calcolato', $esito);
+    $r = $admin->post('index.php?p=progetto-modulo', ['descrizione_progetto' => 'Corso 2024', 'chiuso' => '1', 'data_inizio_progetto' => '2024-09-01'] + $prog);
+    $p2 = daLocation($r, 'id');
+    $r = $admin->get('index.php?p=progetti');
+    verifica(str_contains($r['corpo'], $p1) && !str_contains($r['corpo'], $p2), 'elenco: di serie solo gli aperti', $esito);
+    $r = $admin->get('index.php?p=progetti&stato=tutti');
+    verifica(str_contains($r['corpo'], $p1) && str_contains($r['corpo'], $p2), '...«Tutti» mostra anche i chiusi', $esito);
+    $r = $admin->get('index.php?p=progetti-csv&stato=tutti');
+    verifica(str_contains($r['corpo'], 'Progetto;Titolo;Compilatore;Referente;Partecipanti;Inizio;Fine;Chiuso') && str_contains($r['corpo'], 'Corso 2024;Rossi, Mario;Rossi, Mario;Rossi, Mario;01/09/2024;;Sì'),
+        'CSV dei progetti', $esito);
+    $r = $admin->get('index.php?p=progetto-modulo&clona=' . $p2);
+    verifica(str_contains($r['corpo'], 'value="Corso 2024 (copia)"') && str_contains($r['corpo'], '<option value="0">No</option><option value="1">Sì'), 'clona: titolo « (copia)», aperto', $esito);
+
+    // ------------------------------------------------------------------
+    echo "\n4. Uscite (R-USC-1/2)\n";
+    $r = $admin->get('index.php?p=uscita&progetto=' . $p1 . '&modifica=1');
+    verifica(str_contains($r['corpo'], 'value="Rossi, Mario"') && str_contains($r['corpo'], 'value="1" id="part-1" checked'), 'nuova uscita: parte con referente e partecipanti del progetto', $esito);
+    $usc = ['data_uscita' => '2026-04-10', 'tipo_uscita' => 'Esplorazione/scavo', 'topos_uscita' => 'Abisso Prova', 'descrizione_uscita' => '',
+            'organizzatore' => 'Rossi, Mario', 'note' => '', 'link_allegati' => 'http://album.it/1', 'partecipanti' => ['1', '2'], 'ospiti' => 'Guida Locale'];
+    $r = $admin->post('index.php?p=uscita&progetto=' . $p1 . '&modifica=1', $usc);
+    $u1 = (string) $uno("SELECT id_uscita FROM uscite_di_progetto WHERE progetto_padre = '$p1'");
+    $r = $admin->get('index.php?p=progetto&id=' . $p1 . '&scheda=uscite');
+    verifica(str_contains(testo($r), 'Aggiunti ai partecipanti del progetto: Bianchi, Anna; Guida Locale'), 'R-USC-1: i nuovi entrano nel progetto, e lo si dice', $esito);
+    verifica((int) $uno("SELECT COUNT(*) FROM partecipanti WHERE id_progetto = '$p1'") === 3, '...3 partecipanti nel progetto', $esito);
+    $r = $admin->post('index.php?p=uscita&progetto=' . $p1 . '&modifica=1', ['data_uscita' => '2026-04-20', 'partecipanti' => ['2'], 'ospiti' => ''] + $usc);
+    $u2 = (string) $uno("SELECT id_uscita FROM uscite_di_progetto WHERE progetto_padre = '$p1' AND data_uscita = '2026-04-20'");
+    $admin->get('index.php?p=uscita&id=' . $u1 . '&modifica=1');
+    $r = $admin->post('index.php?p=uscita&id=' . $u1 . '&modifica=1', ['partecipanti' => ['1'], 'ospiti' => ''] + $usc);
+    $r = $admin->get('index.php?p=progetto&id=' . $p1 . '&scheda=uscite');
+    verifica(str_contains($r['corpo'], 'data-gic="proposte"') && str_contains(testo($r), 'Guida Locale') && !preg_match('/data-gic="proposte".*Bianchi, Anna.*<\/form>/sU', $r['corpo']),
+        'R-USC-2: si propone di togliere l\'ospite, non Anna che è in un\'altra uscita', $esito);
+    $r = $admin->post('index.php?p=progetto&id=' . $p1, ['azione' => 'togli-partecipanti', 'chiavi' => ['o:guida locale']]);
+    verifica((int) $uno("SELECT COUNT(*) FROM partecipanti WHERE id_progetto = '$p1' AND nome_ospite IS NOT NULL") === 0
+          && (int) $uno("SELECT COUNT(*) FROM partecipanti WHERE id_progetto = '$p1'") === 2, '...confermata: l\'ospite esce dal progetto', $esito);
+    $r = $admin->get('index.php?p=progetto&id=' . $p1);
+    verifica(!str_contains($r['corpo'], 'data-gic="proposte"') && str_contains($r['corpo'], 'href="http://album.it/1"'), 'proposta chiusa; allegati delle uscite nella scheda', $esito);
+    $r = $admin->get('index.php?p=uscita&id=' . $u1);
+    verifica(str_contains($r['corpo'], 'p=uscita&amp;id=' . $u2) && str_contains(testo($r), 'Successiva'), 'uscita: freccia verso la successiva', $esito);
+    $r = $admin->post('index.php?p=uscita&id=' . $u2, ['azione' => 'elimina']);
+    $r = $admin->get('index.php?p=progetto&id=' . $p1 . '&scheda=uscite');
+    verifica((int) $uno("SELECT COUNT(*) FROM uscite_di_progetto WHERE progetto_padre = '$p1'") === 1 && str_contains(testo($r), 'Bianchi, Anna'),
+        'eliminata l\'uscita di Anna: si propone di toglierla dal progetto', $esito);
+    $admin->post('index.php?p=progetto&id=' . $p1, ['azione' => 'tieni-partecipanti']);
+    verifica((int) $uno("SELECT COUNT(*) FROM partecipanti WHERE id_progetto = '$p1' AND id_socio = 2") === 1, '«Lascia tutto com\'è»: Anna resta', $esito);
+    $r = $admin->get('index.php?p=progetti-csv&uscite=' . $p1);
+    verifica(str_contains($r['corpo'], 'Data;Tipo;Luogo;Descrizione;Compilatore;Organizzatore;Partecipanti;Note;Link ad allegati') && str_contains($r['corpo'], '10/04/2026;Esplorazione/scavo;Abisso Prova'),
+        'CSV delle uscite', $esito);
+
+    // ------------------------------------------------------------------
+    echo "\n5. Trasforma in uscita (R-TRAS-1)\n";
+    $r = $admin->post('index.php?p=attivita-scheda&id=' . $a1, ['azione' => 'trasforma', 'verso' => 'esistente', 'id_progetto' => '']);
+    verifica(str_contains(testo($r), 'Scegli il progetto'), 'verso un progetto esistente senza sceglierlo: rifiutato', $esito);
+    $r = $admin->post('index.php?p=attivita-scheda&id=' . $a1, ['azione' => 'trasforma', 'verso' => 'esistente', 'id_progetto' => $p1]);
+    verifica($r['stato'] === 302 && daLocation($r, 'id') === $p1, 'trasformata: si apre il progetto', $esito, $r['location']);
+    verifica((int) $uno("SELECT COUNT(*) FROM attivita WHERE id_attivita = '$a1'") === 0, 'l\'attività non c\'è più', $esito);
+    $nuova = $db->query("SELECT * FROM uscite_di_progetto WHERE progetto_padre = '$p1' AND data_uscita = '2026-03-14'")->fetch();
+    verifica($nuova !== false && $nuova['topos_uscita'] === 'Grotta Grande - Monte Prova' && (int) $nuova['id_socio'] === 1 && $nuova['tipo_uscita'] === 'Rilievo',
+        'l\'uscita ha i dati e il compilatore dell\'attività', $esito);
+    verifica((int) $uno("SELECT COUNT(*) FROM partecipanti WHERE id_progetto = '$p1' AND id_socio = 4") === 1
+          && (int) $uno("SELECT COUNT(*) FROM partecipanti WHERE id_uscita = '{$nuova['id_uscita']}'") === 2, 'partecipanti aggiunti al progetto e all\'uscita', $esito);
+    verifica((int) $uno("SELECT COUNT(*) FROM trasferimento_materiale_progetto WHERE id_progetto = '$p1'") === 3
+          && (int) $uno('SELECT COUNT(*) FROM dettaglio_trasferimento_progetti') === 3 && (int) $uno('SELECT COUNT(*) FROM trasferimento_materiale_attivita') === 0,
+        'il materiale è passato al progetto', $esito);
+    $r = $admin->get('index.php?p=articolo&codice=CASCO-01');
+    verifica(str_contains(testo($r), 'In giro: 2') && str_contains(testo($r), 'Campagna') === false && str_contains(testo($r), 'Esplorazione/scavo Monte Prova'),
+        'l\'articolo ora risulta in giro nel progetto', $esito);
+    $r = $admin->post('index.php?p=attivita-scheda&id=' . $a2, ['azione' => 'trasforma', 'verso' => 'nuovo', 'titolo' => '', 'tipo_progetto' => '']);
+    verifica(str_contains(testo($r), 'titolo del nuovo progetto è obbligatorio'), 'progetto nuovo senza titolo: rifiutato', $esito);
+    $r = $admin->post('index.php?p=attivita-scheda&id=' . $a2, ['azione' => 'trasforma', 'verso' => 'nuovo', 'titolo' => 'Palestra 2025', 'tipo_progetto' => 'Palestra']);
+    $p3 = daLocation($r, 'id');
+    verifica($p3 !== '' && $uno("SELECT CONCAT(descrizione_progetto, '|', tipo_progetto, '|', data_inizio_progetto, '|', chiuso) FROM progetti WHERE id_progetto = '$p3'") === 'Palestra 2025|Palestra|2025-07-01|0',
+        'verso un progetto nuovo: titolo, tipo, inizio = data dell\'attività, aperto', $esito);
+
+    // ------------------------------------------------------------------
+    echo "\n6. Eliminazioni protette\n";
+    $r = $admin->post('index.php?p=progetto&id=' . $p1, ['azione' => 'elimina']);
+    verifica(str_contains(testo($r), 'eliminali prima, oppure segna il progetto come chiuso') && str_contains($r['corpo'], 'value="chiudi"'),
+        'progetto con uscite: non si elimina, si propone di chiuderlo', $esito);
+    $admin->post('index.php?p=progetto&id=' . $p1, ['azione' => 'chiudi']);
+    verifica((int) $uno("SELECT chiuso FROM progetti WHERE id_progetto = '$p1'") === 1, '...e si chiude', $esito);
+    $admin->get('index.php?p=progetto&id=' . $p2);
+    $r = $admin->post('index.php?p=progetto&id=' . $p2, ['azione' => 'elimina']);
+    verifica($r['stato'] === 302 && (int) $uno("SELECT COUNT(*) FROM progetti WHERE id_progetto = '$p2'") === 0
+          && (int) $uno("SELECT COUNT(*) FROM partecipanti WHERE id_progetto = '$p2'") === 0, 'progetto vuoto: eliminato con i suoi partecipanti', $esito);
+
+    // ------------------------------------------------------------------
+    echo "\n7. Permessi\n";
+    $r = $admin->post('index.php?p=utenze', ['azione' => 'crea', 'id_socio' => '4', 'email' => 'sara@prova.it', 'ruolo' => 'utente']);
+    $sara = new Browser($base);
+    $sara->get('index.php?p=login');
+    $sara->post('index.php?p=login', ['email' => 'sara@prova.it', 'password' => Browser::passwordTemporanea($r['corpo'])]);
+    $sara->get('index.php?p=cambia-password');
+    $sara->post('index.php?p=cambia-password', ['nuova' => 'Sara-Nuova-1', 'conferma' => 'Sara-Nuova-1']);
+    $r = $sara->get('index.php?p=progetto&id=' . $p1 . '&scheda=materiale');
+    verifica($r['stato'] === 200 && !str_contains($r['corpo'], 'Nuovo trasferimento') && str_contains($r['corpo'], 'data-riepilogo="CASCO-01"'),
+        'un utente vede il materiale ma senza pulsanti', $esito);
+    $r = $sara->post('index.php?p=trasferimento&tipo=progetto&dest=' . $p1, ['id_socio' => '4', 'id_magazziniere' => '']);
+    verifica($r['stato'] === 403 && (int) $uno('SELECT COUNT(*) FROM trasferimento_materiale_progetto') === 3, 'POST di un trasferimento: 403', $esito);
+    $sara->get('index.php?p=attivita-modulo');
+    $r = $sara->post('index.php?p=attivita-modulo', $att);
+    verifica($r['stato'] === 302 && (int) $uno("SELECT COUNT(*) FROM attivita WHERE id_socio = 4") === 1, 'policy 1: ogni utente crea attività, con sé come compilatore', $esito);
+    $r = $sara->get('index.php?p=home');
+    verifica(str_contains($r['corpo'], 'href="index.php?p=attivita"') && str_contains($r['corpo'], 'href="index.php?p=progetti"'), 'Attività e Progetti nel menu', $esito);
+    $r = $sara->get('index.php?p=socio&id=4');
+    verifica(str_contains($r['corpo'], 'p=progetto&amp;id=' . $p1) && str_contains($r['corpo'], 'p=uscita&amp;id='), 'la scheda del socio porta a progetti e uscite', $esito);
+} finally {
+    $server->exec("DROP DATABASE IF EXISTS `$sigla`");
+    elimina($cartella);
+}
+
+echo "\n{$esito['ok']} verifiche riuscite, {$esito['ko']} fallite\n";
+exit($esito['ko'] === 0 ? 0 : 1);

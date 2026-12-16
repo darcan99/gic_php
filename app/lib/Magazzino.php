@@ -18,12 +18,13 @@ declare(strict_types=1);
  *                  stesso, con un avviso, come nell'originale: chi rottama
  *                  il materiale lo sta guardando, il conteggio può essere
  *                  quello sbagliato.
- *  Versione .....: 0.4.0
+ *  Versione .....: 0.6.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.4.0  2026-12-16  D.Candela  Prima stesura.
+ *  0.6.0  2026-12-16  D.Candela  sqlArticoli() per la movimentazione.
  * ============================================================================
  */
 
@@ -72,6 +73,12 @@ final class Magazzino
                        SELECT codice_articolo, numero_per_in_giro FROM dettaglio_trasferimento_attivita) x
                       GROUP BY codice_articolo) ig
                  ON ig.codice_articolo = m.codice_articolo";
+
+    /** materiale_v come sottoquery, per chi deve unire le etichette (movimentazione). */
+    public static function sqlArticoli(): string
+    {
+        return self::SQL_ARTICOLI;
+    }
 
     // ------------------------------------------------------------ articoli
 

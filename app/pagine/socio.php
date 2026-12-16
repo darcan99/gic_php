@@ -17,12 +17,13 @@ declare(strict_types=1);
  *                  Niente finestre modali: i piccoli moduli si aprono con
  *                  <details>, che funziona senza JavaScript e con la CSP
  *                  che vieta gli script nella pagina.
- *  Versione .....: 0.3.0
+ *  Versione .....: 0.6.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.3.0  2026-12-16  D.Candela  Prima stesura.
+ *  0.6.0  2026-12-16  D.Candela  Progetti, attività e uscite portano alle loro schede.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -252,7 +253,7 @@ $e = static fn($v): string => Testo::esc($v === null ? null : (string) $v);
         <thead><tr><th>Progetto</th><th>Tipo</th><th>Anno</th><th>Ruolo</th><th>Stato</th></tr></thead>
         <tbody>
         <?php foreach ($progetti as $p): ?>
-          <tr><td><?= $e($p['descrizione_progetto'] ?: $p['label_progetto']) ?></td><td><?= $e($p['tipo_progetto']) ?></td>
+          <tr><td><a href="index.php?p=progetto&amp;id=<?= $e(rawurlencode((string) $p['id_progetto'])) ?>"><?= $e($p['descrizione_progetto'] ?: $p['label_progetto']) ?></a></td><td><?= $e($p['tipo_progetto']) ?></td>
               <td><?= $e($p['anno_progetto']) ?></td><td><?= $e($p['ruolo']) ?></td><td><?= $p['chiuso'] ? 'Chiuso' : 'Aperto' ?></td></tr>
         <?php endforeach; ?>
         </tbody>
@@ -287,7 +288,7 @@ $e = static fn($v): string => Testo::esc($v === null ? null : (string) $v);
         <thead><tr><th>Data</th><th>Voce</th><th>Tipo</th><th>Luogo</th><th>Progetto</th><th>Ruolo</th></tr></thead>
         <tbody>
         <?php foreach ($storico as $p): ?>
-          <tr><td class="text-nowrap"><?= $e(Csv::data($p['data'])) ?></td><td><?= $e($p['origine']) ?></td><td><?= $e($p['tipo']) ?></td>
+          <tr><td class="text-nowrap"><a href="index.php?p=<?= $p['origine'] === 'Attività' ? 'attivita-scheda' : 'uscita' ?>&amp;id=<?= $e(rawurlencode((string) $p['id'])) ?>"><?= $e(Csv::data($p['data'])) ?></a></td><td><?= $e($p['origine']) ?></td><td><?= $e($p['tipo']) ?></td>
               <td><?= $e($p['luogo']) ?></td><td><?= $e($p['progetto']) ?></td><td><?= $e($p['ruolo']) ?></td></tr>
         <?php endforeach; ?>
         </tbody>

@@ -450,7 +450,7 @@ per l'anteprima nel modulo; se il codice resta vuoto lo calcola il server.
 ### Limiti noti
 
 - **La movimentazione** (consegne e riconsegne su attività e progetti,
-  R-GIRO-1/2, permesso `movimentazione`) arriverà con attività e progetti.
+  R-GIRO-1/2, permesso `movimentazione`) è arrivata con la 0.6.0 (§12).
   Il numero «in giro» c'è già: è calcolato sui trasferimenti, provato con
   righe inserite direttamente nel database.
 - **La scheda dell'articolo non ha ancora la sezione «Attività e progetti»**
@@ -508,3 +508,75 @@ o rimuovere un logo cancella il file vecchio. Senza logo si usa
 - **Su server diversi da Apache** (nginx) `dati/.htaccess` non vale: va
   negato l'accesso a `dati/` nella configurazione del server. Lo dice il
   README.
+
+## 12. Attività, progetti, uscite e movimentazione (0.6.0)
+
+Classi `Partecipanti`, `Attivita`, `Progetti` (con le uscite),
+`Movimentazione`, più `Campi` (controlli comuni ai campi delle schede) e
+`Viste` (pezzi di pagina condivisi). Pagine `attivita`, `attivita-scheda`,
+`attivita-modulo`, `attivita-csv`, `progetti`, `progetto` (schede Dati,
+Uscite, Materiale), `progetto-modulo`, `progetti-csv` (anche le uscite di un
+progetto), `uscita` (scheda e modulo), `trasferimento`, `riga-materiale`,
+`materiale-csv`. La scheda dell'articolo ha la sezione «Attività e
+progetti»; la scheda del socio porta a progetti, attività e uscite. Prove:
+`prove/prova-attivita-progetti.php`, 73 verifiche via HTTP.
+
+**Cosa c'è, come nell'originale.** Elenchi con ricerca e filtri (anno,
+tipo; per i progetti anche lo stato, di serie gli aperti), dalla scheda più
+recente; CSV con le colonne dell'originale; Clona (attività: data di oggi,
+link vuoto; progetti: « (copia)», inizio oggi, aperto); frecce precedente /
+successiva in ordine cronologico; link ad allegati con `https://` aggiunto se
+manca; tipi proposti ma testo libero; compilatore fisso (R-COMP-1). Ogni
+utente collegato crea, modifica ed elimina attività, progetti e uscite
+(policy 1, 4, 5); la movimentazione richiede il permesso `movimentazione`
+(di serie admin e magazzinieri).
+
+**Uscite (R-USC-1/2).** Erano regole della pagina React; qui stanno nella
+classe, dentro la transazione del salvataggio. Una nuova uscita parte con
+organizzatore e partecipanti del progetto. Chi partecipa a un'uscita entra
+nel progetto, e la pagina dice chi è stato aggiunto. Chi viene tolto da
+un'uscita, o perde l'uscita eliminata, e non è in nessun'altra uscita del
+progetto viene *proposto* per la rimozione dal progetto: la conferma si dà
+nella pagina del progetto, con una casella per persona.
+
+**Movimentazione.** Un trasferimento è la coppia socio che preleva +
+magazziniere (di serie quello dell'utente); dopo averlo creato si apre la
+prima consegna. Regole controllate nel server, non solo nel modulo:
+
+| Regola | Cosa |
+|---|---|
+| R-MOV-1 | Si consegna al massimo la disponibilità, e non un articolo rottamato. In modifica i pezzi della riga stessa tornano disponibili. |
+| R-MOV-2 | Si riconsegna al massimo quanto quel socio ha ancora in giro in quella destinazione (sommato su tutti i suoi trasferimenti) e non oltre l'in giro della destinazione. La riga va nel trasferimento (socio, magazziniere che riceve), creato se manca. |
+| R-GIRO-1/2 | Dopo ogni scrittura nessun articolo della destinazione resta con saldo negativo: così una consegna già riconsegnata non si elimina né si riduce, e un trasferimento non si elimina se le sue consegne coprono riconsegne di altri. |
+
+Ogni operazione blocca la scheda di destinazione (`SELECT … FOR UPDATE`)
+per tutta la transazione: due movimenti contemporanei sulla stessa attività
+si mettono in fila e il controllo dei saldi vede i dati giusti.
+
+**Trasforma in uscita (R-TRAS-1).** Come la funzione SQL dell'originale:
+progetto nuovo (titolo obbligatorio, proposto dal luogo; tipo; inizio = data
+dell'attività; compilatore e referente dell'attività) o esistente (i
+partecipanti si aggiungono); l'uscita prende tutti i campi e il compilatore
+dell'attività; i trasferimenti passano al progetto con le loro righe;
+l'attività si elimina; alla fine si apre il progetto.
+
+### Differenze dall'originale, dichiarate
+
+| Cosa | Originale | GIC-PHP | Perché |
+|---|---|---|---|
+| Scelta dei partecipanti | menu con ricerca (JavaScript) | caselle per i soci attivi (più quelli già scelti, segnati «non attivo») e un campo «ospiti, uno per riga» | funziona senza JavaScript; R-PART-2 trasforma comunque in socio un ospite scritto col nome di un socio |
+| Organizzatore e referente | menu dei soci o testo libero | campo di testo con i soci attivi proposti | stesso risultato (è testo libero anche nell'originale) senza script |
+| Scelta del progetto in «Trasforma» | filtro Aperti / Chiusi / Tutti | un elenco con i gruppi «Aperti» e «Chiusi» | stessa scelta in un solo controllo |
+| Elenco dei partecipanti nelle schede | separati da virgola | separati da punto e virgola, ospiti in corsivo con «(ospite)» | l'etichetta del socio è «Cognome, Nome»: con la virgola non si capisce dove finisce una persona |
+| Proposta di rimozione (R-USC-2) | finestra di conferma | riquadro nella pagina del progetto | la pagina dell'uscita si chiude col salvataggio; la proposta viaggia in sessione |
+| Elimina progetto con uscite o materiale | errore della chiave esterna, tradotto | controllo prima di eliminare, col numero di uscite e trasferimenti e il pulsante «Segna come chiuso» | messaggio più preciso |
+
+### Limiti noti
+
+- **Restano fuori** la pianificazione, il rendiconto e la pagina «Materiale
+  in giro», le scorciatoie del menu e la procedura «Movimenta» lanciata
+  dalla scheda dell'articolo.
+- **Un trasferimento non cambia destinazione**: non c'è un modulo per
+  spostarlo, quindi R-GIRO controlla sempre una sola attività o un solo
+  progetto.
+- **Ricerca**: come nell'originale non guarda i nomi dei partecipanti.

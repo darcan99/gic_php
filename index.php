@@ -11,7 +11,7 @@ declare(strict_types=1);
  *
  *                  Pagine via querystring e non URL riscritti: niente
  *                  mod_rewrite, quindi funziona su qualunque hosting.
- *  Versione .....: 0.5.0
+ *  Versione .....: 0.6.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -20,6 +20,7 @@ declare(strict_types=1);
  *  0.3.0  2026-12-16  D.Candela  Pagine dei soci; pagine «grezze» senza layout (CSV).
  *  0.4.0  2026-12-16  D.Candela  Pagine del magazzino.
  *  0.5.0  2026-12-16  D.Candela  Configurazione, copie di sicurezza, logo.
+ *  0.6.0  2026-12-16  D.Candela  Pagine di attività, progetti, uscite e movimentazione.
  * ============================================================================
  */
 
@@ -56,6 +57,18 @@ $pagine = [
     'movimento'       => ['file' => 'movimento.php',       'accesso' => 'utente', 'titolo' => 'Movimento', 'menu' => 'carico-scarico'],
     'magazzinieri'    => ['file' => 'magazzinieri.php',    'accesso' => 'utente', 'titolo' => 'Magazzinieri'],
     'tipologie'       => ['file' => 'tipologie.php',       'accesso' => 'utente', 'titolo' => 'Tipologie articoli'],
+    'attivita'        => ['file' => 'attivita.php',        'accesso' => 'utente', 'titolo' => 'Attività'],
+    'attivita-csv'    => ['file' => 'attivita-csv.php',    'accesso' => 'utente', 'titolo' => 'Attività', 'grezza' => true],
+    'attivita-scheda' => ['file' => 'attivita-scheda.php', 'accesso' => 'utente', 'titolo' => 'Attività', 'menu' => 'attivita'],
+    'attivita-modulo' => ['file' => 'attivita-modulo.php', 'accesso' => 'utente', 'titolo' => 'Attività', 'menu' => 'attivita'],
+    'progetti'        => ['file' => 'progetti.php',        'accesso' => 'utente', 'titolo' => 'Progetti'],
+    'progetti-csv'    => ['file' => 'progetti-csv.php',    'accesso' => 'utente', 'titolo' => 'Progetti', 'grezza' => true],
+    'progetto'        => ['file' => 'progetto.php',        'accesso' => 'utente', 'titolo' => 'Progetto', 'menu' => 'progetti'],
+    'progetto-modulo' => ['file' => 'progetto-modulo.php', 'accesso' => 'utente', 'titolo' => 'Progetto', 'menu' => 'progetti'],
+    'uscita'          => ['file' => 'uscita.php',          'accesso' => 'utente', 'titolo' => 'Uscita di progetto', 'menu' => 'progetti'],
+    'trasferimento'   => ['file' => 'trasferimento.php',   'accesso' => 'utente', 'titolo' => 'Trasferimento di materiale'],
+    'riga-materiale'  => ['file' => 'riga-materiale.php',  'accesso' => 'utente', 'titolo' => 'Movimento di materiale'],
+    'materiale-csv'   => ['file' => 'materiale-csv.php',   'accesso' => 'utente', 'titolo' => 'Materiale', 'grezza' => true],
     'soci'            => ['file' => 'soci.php',            'accesso' => 'utente', 'titolo' => 'Soci'],
     'soci-csv'        => ['file' => 'soci-csv.php',        'accesso' => 'utente', 'titolo' => 'Soci', 'grezza' => true],
     'socio'           => ['file' => 'socio.php',           'accesso' => 'utente', 'titolo' => 'Socio', 'menu' => 'soci'],

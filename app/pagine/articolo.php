@@ -9,15 +9,16 @@ declare(strict_types=1);
  *                  disponibilità e i suoi carichi e scarichi. Come
  *                  ArticoloDetail dell'originale.
  *
- *                  La scheda «Attività e progetti» (dove è in giro
- *                  l'articolo) arriverà con la movimentazione; il numero
- *                  «in giro» c'è già, calcolato sui trasferimenti.
- *  Versione .....: 0.4.0
+ *                  Dalla 0.6.0 anche la sezione «Attività e progetti»:
+ *                  dove è in giro l'articolo e tutti i suoi movimenti su
+ *                  attività e progetti (MaterialeArticoloTab).
+ *  Versione .....: 0.6.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.4.0  2026-12-16  D.Candela  Prima stesura.
+ *  0.6.0  2026-12-16  D.Candela  Sezione «Attività e progetti».
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -54,6 +55,7 @@ if ($a === null) {
     return;
 }
 $movimenti = Magazzino::movimenti(['codice' => $codice]);
+$giro = Movimentazione::perArticolo($codice);
 $puoArticoli = Permessi::ha('articoli');
 $puoMovimenti = Permessi::ha('carico_scarico');
 $e = static fn($v): string => Testo::esc($v === null ? null : (string) $v);
@@ -104,6 +106,34 @@ $c = rawurlencode($codice);
     <span class="badge fs-6 <?= $a['disponibilita'] > 0 ? 'text-bg-success' : 'text-bg-danger' ?>">Disponibilità: <?= (int) $a['disponibilita'] ?></span>
   </div>
 </div>
+
+<section class="mb-4" data-gic="attivita-progetti">
+<h2 class="h5">Attività e progetti</h2>
+<?php if ($giro['movimenti'] === []): ?>
+<p class="text-body-secondary small">L'articolo non è mai uscito per un'attività o un progetto.</p>
+<?php else: ?>
+<?php if ($giro['in_giro'] !== []): ?>
+<h3 class="h6">In giro per destinazione</h3>
+<ul class="small">
+  <?php foreach ($giro['in_giro'] as $g): ?>
+  <li><a href="<?= $e(Viste::urlDestinazione($g['tipo'], $g['id_dest'])) ?>"><?= $e($g['destinazione']) ?></a> · <?= $e($g['socio'] ?? '—') ?>: <strong><?= (int) $g['pezzi'] ?></strong></li>
+  <?php endforeach; ?>
+</ul>
+<?php endif; ?>
+<div class="table-responsive"><table class="table table-sm align-middle">
+  <thead><tr><th>Data</th><th>Destinazione</th><th>Tipo</th><th class="text-center">Pezzi</th><th>Socio che preleva</th><th>Magazziniere</th></tr></thead>
+  <tbody>
+  <?php foreach ($giro['movimenti'] as $m): ?>
+    <tr><td class="text-nowrap"><?= $e(Csv::data($m['data'])) ?></td>
+      <td><a href="<?= $e(Viste::urlDestinazione($m['tipo'], $m['id_dest'])) ?>"><?= $e($m['destinazione']) ?></a> <span class="small text-body-secondary"><?= $m['tipo'] === 'attivita' ? 'attività' : 'progetto' ?></span></td>
+      <td><?= $e($m['ingresso_uscita']) ?></td>
+      <td class="text-center"><?= (int) $m['numero_per_in_giro'] > 0 ? '+' : '' ?><?= (int) $m['numero_per_in_giro'] ?></td>
+      <td><?= $e($m['socio']) ?: '—' ?></td><td><?= $e($m['magazziniere']) ?: '—' ?></td></tr>
+  <?php endforeach; ?>
+  </tbody>
+</table></div>
+<?php endif; ?>
+</section>
 
 <h2 class="h5">Carichi e scarichi</h2>
 <?php if ($movimenti === []): ?>

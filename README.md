@@ -12,8 +12,9 @@ hosting condiviso: niente servizi esterni, niente Node, niente compilazione.
 ## Stato
 
 **In costruzione.** Si installa, si entra, si gestiscono utenze, soci,
-magazzino e configurazione, con le copie di sicurezza. Le altre pagine di lavoro (attività, progetti, pianificazione…)
-arriveranno nelle prossime versioni.
+magazzino, configurazione con le copie di sicurezza, attività, progetti con le
+loro uscite e movimentazione del materiale. Pianificazione, rendiconto e
+importazione arriveranno nelle prossime versioni.
 
 | Parte | Stato |
 | --- | --- |
@@ -22,13 +23,15 @@ arriveranno nelle prossime versioni.
 | Installazione dal browser | fatta |
 | Accesso, utenze e permessi | fatto, 70 prove via HTTP |
 | Soci e periodi di attività | fatto, 85 prove via HTTP |
-| Attività, progetti, pianificazione | da fare |
+| Attività, progetti e uscite, con i partecipanti | fatto, 73 prove via HTTP (con la movimentazione) |
+| Pianificazione delle uscite | da fare |
 | Magazzino: articoli, carichi e scarichi, tipologie, magazzinieri | fatto, 84 prove via HTTP |
-| Movimentazione del materiale su attività e progetti | da fare |
+| Movimentazione del materiale su attività e progetti | fatta |
 | Configurazione del gruppo (nome, colori, loghi, permessi) e copie di sicurezza | fatto, 56 prove via HTTP |
 | Avvio guidato del primo accesso | da fare |
 | Rendiconto ed esportazioni | da fare |
 | Importazione da un'installazione Supabase | da fare |
+| Contabilità per APS (entrate e uscite) ed emissione di ricevute | da fare, dopo la conversione: non c'è nell'originale |
 
 ## Requisiti
 
