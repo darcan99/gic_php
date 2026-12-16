@@ -503,11 +503,8 @@ o rimuovere un logo cancella il file vecchio. Senza logo si usa
 
 ### Limiti noti
 
-- **L'avvio guidato** (la procedura che l'originale propone all'admin al
-  primo accesso, con il collegamento del proprio account a un socio, F-27)
-  non c'è ancora. La colonna `avvio_completato` è pronta.
-- **Il ripristino di una copia** non c'è, come nell'originale: la copia si
-  rilegge con l'importazione, ancora da fare.
+- ~~L'avvio guidato non c'è ancora~~: fatto nella 0.8.0 (§14).
+- **Il ripristino di una copia** si fa con l'importazione (0.7.0, §13).
 - **Su server diversi da Apache** (nginx) `dati/.htaccess` non vale: va
   negato l'accesso a `dati/` nella configurazione del server. Lo dice il
   README.
@@ -648,3 +645,36 @@ colori validi, interruttori dei soci e livelli dei permessi validi.
 - **Loghi e utenze** non viaggiano nelle copie: si rimettono a mano.
 - Le tabelle del file che GIC-PHP non conosce restano fuori (le elenca
   l'anteprima).
+
+---
+
+## 14. Avvio guidato (0.8.0)
+
+Riproduce `AvvioGuidato.tsx` con gli stessi dieci passi: benvenuto, nome e
+colori, loghi, permessi del magazzino, tipologie, soci, collegamento del
+proprio account a un socio (F-27, `Utenti::collegaMioAccount()`),
+magazzinieri, utenze, fine.
+
+- **Quando**: dopo l'accesso, se `configurazione_gruppo.avvio_completato`
+  è 0, la pagina iniziale di un admin porta a `index.php?p=avvio`. Una sola
+  volta per accesso: «Più tardi» lo rimanda al prossimo, «Concludi» lo
+  segna come completato. Si riapre sempre da Configurazione.
+- **Passi che si spuntano da soli**: nome del gruppo, logo per lo schermo,
+  almeno una tipologia, un socio, un magazziniere, l'account collegato,
+  più di un'utenza. I passi solo informativi si spuntano quando sono stati
+  visti in questo accesso.
+- **«Apri …»** porta alla pagina (o alla sezione di Configurazione) del
+  passo e lascia in tutte le pagine il pulsante fisso «Torna all'avvio
+  guidato · passo N».
+- Lo stato della procedura (proposta, ridotta a pulsante, passi visti) sta
+  nella sessione: `app/lib/Avvio.php`.
+
+### Differenze dall'originale, dichiarate
+
+| Cosa | Originale | GIC-PHP | Perché |
+|---|---|---|---|
+| Presentazione | finestra sopra la pagina | pagina a sé, con i pallini dei passi come link | funziona senza JavaScript |
+| Scelta del socio da collegare | tutti i soci | solo i soci senza utenza | gli altri sarebbero rifiutati comunque da F-27 |
+| Passo «Utenze» | dalla scheda del socio | dalla pagina Utenze | in GIC-PHP le utenze si creano lì (§8) |
+| Promemoria finali | pausa di Supabase, `integrita_dati.sql` | copie dell'hosting (i loghi in `dati/` non sono nelle copie dell'app) | su un hosting PHP i rischi sono altri |
+| Benvenuto | — | segnala l'importazione da Gestionale Speleo su Supabase | chi arriva dall'originale parte da lì |

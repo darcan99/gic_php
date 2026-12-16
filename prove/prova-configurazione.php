@@ -13,13 +13,14 @@ declare(strict_types=1);
  *
  *                  Uso:
  *                    php prove/prova-configurazione.php RADICE_WEB URL_RADICE DB_HOST DB_PORTA DB_UTENTE [DB_PASSWORD]
- *  Versione .....: 0.7.0
+ *  Versione .....: 0.8.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.5.0  2026-12-16  D.Candela  Prima stesura.
  *  0.7.0  2026-12-16  D.Candela  La versione attesa si legge da bootstrap.php.
+ *  0.8.0  2026-12-16  D.Candela  L'avvio guidato si dà per concluso (ha la sua prova).
  * ============================================================================
  */
 
@@ -71,6 +72,9 @@ try {
     }
     $admin->get('index.php?p=login');
     $admin->post('index.php?p=login', ['email' => 'admin@prova.it', 'password' => 'Admin-Prova-1']);
+    // L'avvio guidato, che dopo l'accesso prenderebbe il posto della pagina
+    // iniziale, ha la sua prova (prova-avvio.php): qui lo si dà per concluso.
+    $server->exec("UPDATE `$sigla`.configurazione_gruppo SET avvio_completato = 1");
     $db = new PDO("mysql:host=$dbHost;port=$dbPorta;dbname=$sigla;charset=utf8mb4", $dbUtente, $dbPassword,
         [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
     $uno = static fn(string $sql) => $db->query($sql)->fetchColumn();

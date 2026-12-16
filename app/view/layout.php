@@ -10,7 +10,7 @@ declare(strict_types=1);
  *
  *                  Il collegamento al sorgente non è un ornamento: la AGPL
  *                  chiede di offrirlo a chi usa l'applicativo in rete.
- *  Versione .....: 0.7.0
+ *  Versione .....: 0.8.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -22,6 +22,7 @@ declare(strict_types=1);
  *                                Configurazione; menu raccolto sotto i 1400 px.
  *  0.6.0  2026-12-16  D.Candela  Voci Attività e Progetti nel menu.
  *  0.7.0  2026-12-16  D.Candela  Voce Rendiconto nel menu.
+ *  0.8.0  2026-12-16  D.Candela  Pulsante «Torna all'avvio guidato».
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -113,6 +114,9 @@ $colori = [
   <?php endforeach; ?>
   <?= $contenuto ?>
 </main>
+<?php if ($utente !== null && ($avvioPasso = Avvio::ridotto()) !== null && ($_GET['p'] ?? '') !== 'avvio'): ?>
+<a class="btn gic-torna-avvio shadow" href="index.php?p=avvio&amp;passo=<?= $avvioPasso ?>" data-gic="torna-avvio"><i class="bi bi-compass" aria-hidden="true"></i> Torna all'avvio guidato · passo <?= $avvioPasso + 1 ?></a>
+<?php endif; ?>
 
 <footer class="py-3 border-top small text-body-secondary">
   <div class="container d-flex flex-wrap justify-content-between gap-2">

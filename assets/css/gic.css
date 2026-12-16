@@ -5,7 +5,7 @@
  *  Descrizione ..: Stile proprio sopra Bootstrap. I quattro colori del gruppo
  *                  arrivano come variabili CSS dal layout, letti dalla
  *                  configurazione.
- *  Versione .....: 0.7.0
+ *  Versione .....: 0.8.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ============================================================================ */
@@ -74,3 +74,14 @@
 .gic-calendario td { height: 3.2rem; width: 14.28%; vertical-align: top; font-size: .8rem; }
 .gic-calendario td.gic-oggi { outline: 2px solid var(--gic-blu); outline-offset: -2px; }
 @media (max-width: 576px) { .gic-nome-barra { flex-basis: 7rem; } }
+
+/* 0.8.0 — avvio guidato: pallini dei passi e pulsante per tornarci. */
+.gic-blu { color: var(--gic-blu); }
+.gic-passo { flex: 0 0 auto; width: 1.9rem; height: 1.9rem; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+  font-size: .8rem; font-weight: 600; text-decoration: none; background: var(--bs-secondary-bg); color: var(--bs-secondary-color); }
+.gic-passo:hover { background: var(--bs-tertiary-bg); }
+.gic-passo-fatto { background: #d1e7dd; color: #0f5132; }
+.gic-passo-corrente { background: var(--gic-blu); color: #fff; }
+.gic-torna-avvio { position: fixed; right: 1rem; bottom: 1rem; z-index: 1030; border-radius: 2rem; padding: .6rem 1rem; font-weight: 600;
+  background: var(--gic-giallo); color: var(--gic-blu); }
+.gic-torna-avvio:hover { filter: brightness(.95); background: var(--gic-giallo); color: var(--gic-blu); }

@@ -15,7 +15,8 @@ hosting condiviso: niente servizi esterni, niente Node, niente compilazione.
 magazzino, configurazione con le copie di sicurezza, attività, progetti con le
 loro uscite e movimentazione del materiale, rendiconto con CSV e stampa,
 importazione delle copie di sicurezza (anche dall'originale su Supabase).
-Pianificazione e avvio guidato arriveranno nelle prossime versioni.
+Avvio guidato del primo accesso per l'admin. La pianificazione delle uscite
+arriverà nella prossima versione.
 
 | Parte | Stato |
 | --- | --- |
@@ -29,7 +30,7 @@ Pianificazione e avvio guidato arriveranno nelle prossime versioni.
 | Magazzino: articoli, carichi e scarichi, tipologie, magazzinieri | fatto, 84 prove via HTTP |
 | Movimentazione del materiale su attività e progetti | fatta |
 | Configurazione del gruppo (nome, colori, loghi, permessi) e copie di sicurezza | fatto, 56 prove via HTTP |
-| Avvio guidato del primo accesso | da fare |
+| Avvio guidato del primo accesso | fatto, 36 prove via HTTP |
 | Rendiconto ed esportazioni (CSV, stampa) | fatto, 55 prove via HTTP (con l'importazione) |
 | Importazione da un'installazione Supabase o da una copia di GIC-PHP | fatta |
 | Contabilità per APS (entrate e uscite) ed emissione di ricevute | da fare, dopo la conversione: non c'è nell'originale |

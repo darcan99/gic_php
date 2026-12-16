@@ -1,5 +1,17 @@
 # Cronologia
 
+## 0.8.0 — 2026-12-16
+
+Avvio guidato. Dettagli e differenze dall'originale in `docs/ANALISI.md` §14.
+
+- Dopo l'accesso, finché non è concluso, l'admin trova i dieci passi
+  dell'originale: nome e colori, loghi, permessi, tipologie, soci,
+  collegamento del proprio account a un socio, magazzinieri, utenze.
+- I passi si spuntano da soli quando sono fatti; «Apri …» porta alla pagina
+  giusta e lascia il pulsante «Torna all'avvio guidato».
+- «Più tardi» lo ripropone al prossimo accesso, «Concludi» lo nasconde; si
+  riapre da Configurazione.
+
 ## 0.7.0 — 2026-12-16
 
 Rendiconto e importazione. Dettagli e differenze dall'originale in

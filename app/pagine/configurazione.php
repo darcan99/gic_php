@@ -10,13 +10,14 @@ declare(strict_types=1);
  *
  *                  Ogni sezione ha il suo modulo e la sua «azione»; dopo il
  *                  salvataggio si torna alla stessa sezione (ancora #…).
- *  Versione .....: 0.7.0
+ *  Versione .....: 0.8.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.5.0  2026-12-16  D.Candela  Prima stesura.
  *  0.7.0  2026-12-16  D.Candela  Pulsante per importare una copia.
+ *  0.8.0  2026-12-16  D.Candela  Pulsante «Avvio guidato».
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -105,7 +106,10 @@ $avviso = static fn(string $s): string => $errore !== '' && $sezioneErrore === $
 $intestazione = static fn(string $icona, string $titolo, string $testo): string =>
     '<h2 class="h5 mb-1"><i class="bi ' . $icona . ' me-1" aria-hidden="true"></i>' . $titolo . '</h2><p class="text-secondary small">' . $testo . '</p>';
 ?>
-<h1 class="h3 mb-3">Configurazione</h1>
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+  <h1 class="h3 mb-0">Configurazione</h1>
+  <a class="btn btn-sm btn-outline-secondary ms-auto" href="index.php?p=avvio" data-gic="apri-avvio"><i class="bi bi-compass" aria-hidden="true"></i> Avvio guidato</a>
+</div>
 <?php if ($errore !== '' && $sezioneErrore === 'configurazione'): ?><div class="alert alert-danger" role="alert" data-gic="errore"><?= $e($errore) ?></div><?php endif; ?>
 
 <section id="permessi" class="card card-body mb-4">

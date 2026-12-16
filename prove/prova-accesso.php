@@ -18,12 +18,13 @@ declare(strict_types=1);
  *
  *                  Alla fine cancella la copia e il database, anche se una
  *                  prova fallisce. Mai contro un server di produzione.
- *  Versione .....: 0.2.0
+ *  Versione .....: 0.8.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.2.0  2026-12-16  D.Candela  Prima stesura.
+ *  0.8.0  2026-12-16  D.Candela  L'avvio guidato si dà per concluso (ha la sua prova).
  * ============================================================================
  */
 
@@ -76,6 +77,9 @@ try {
     $r = $admin->post('installa.php', $campi);
     verifica(str_contains($r['corpo'], 'Installazione completata'), 'installazione riuscita', $esito, substr(strip_tags($r['corpo']), 0, 300));
     verifica(is_file("$cartella/config.php"), 'config.php scritto', $esito);
+    // L'avvio guidato, che dopo l'accesso prenderebbe il posto della pagina
+    // iniziale, ha la sua prova (prova-avvio.php): qui lo si dà per concluso.
+    $server->exec("UPDATE `$sigla`.configurazione_gruppo SET avvio_completato = 1");
 
     $r = $admin->get('installa.php');
     verifica($r['stato'] === 403, 'a installazione fatta, installa.php rifiuta', $esito, "stato {$r['stato']}");

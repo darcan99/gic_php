@@ -11,7 +11,7 @@ declare(strict_types=1);
  *
  *                  Pagine via querystring e non URL riscritti: niente
  *                  mod_rewrite, quindi funziona su qualunque hosting.
- *  Versione .....: 0.7.0
+ *  Versione .....: 0.8.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -22,6 +22,7 @@ declare(strict_types=1);
  *  0.5.0  2026-12-16  D.Candela  Configurazione, copie di sicurezza, logo.
  *  0.6.0  2026-12-16  D.Candela  Pagine di attività, progetti, uscite e movimentazione.
  *  0.7.0  2026-12-16  D.Candela  Rotte di rendiconto, CSV, stampa e importazione.
+ *  0.8.0  2026-12-16  D.Candela  Rotta dell'avvio guidato; lo si propone all'admin dopo l'accesso.
  * ============================================================================
  */
 
@@ -81,6 +82,7 @@ $pagine = [
     'configurazione'  => ['file' => 'configurazione.php',  'accesso' => 'admin',  'titolo' => 'Configurazione'],
     'backup-scarica'  => ['file' => 'backup-scarica.php',  'accesso' => 'admin',  'titolo' => 'Copia di sicurezza', 'grezza' => true],
     'logo'            => ['file' => 'logo.php',            'accesso' => null,     'titolo' => 'Logo', 'grezza' => true, 'libera' => true],
+    'avvio'           => ['file' => 'avvio.php',           'accesso' => 'admin',  'titolo' => 'Avvio guidato', 'menu' => 'configurazione'],
     'utenze'          => ['file' => 'utenze.php',          'accesso' => 'admin',  'titolo' => 'Utenze'],
 ];
 
@@ -110,6 +112,15 @@ if ($utente !== null && $utente['deve_cambiare_password'] && empty($pagina['libe
 
 if ($richiesta === 'login' && $utente !== null) {
     header('Location: index.php');
+    exit;
+}
+
+/*
+ * Avvio guidato: dopo l'accesso si propone all'admin, una volta per
+ * accesso, finché non è concluso (come App.tsx dell'originale).
+ */
+if ($utente !== null && $richiesta === 'home' && $_SERVER['REQUEST_METHOD'] === 'GET' && Avvio::daProporre()) {
+    header('Location: index.php?p=avvio');
     exit;
 }
 
