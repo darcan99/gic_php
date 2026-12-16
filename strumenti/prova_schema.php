@@ -1,0 +1,210 @@
+<?php
+declare(strict_types=1);
+/**
+ * ============================================================================
+ *  GIC-PHP — Gestionale per gruppi speleologici
+ * ============================================================================
+ *  File .........: strumenti/prova_schema.php
+ *  Descrizione ..: Prova da riga di comando che lo schema di
+ *                  database/001_installazione.sql respinga i dati sbagliati
+ *                  e accetti quelli giusti. Crea un database usa e getta,
+ *                  ci installa lo schema, esegue le prove e lo elimina.
+ *
+ *                  Uso (mai su un database di produzione):
+ *                    php strumenti/prova_schema.php HOST PORTA UTENTE [PASSWORD]
+ *                  L'utente deve poter creare ed eliminare database.
+ *  Versione .....: 0.1.0
+ *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
+ *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
+ * ============================================================================
+ */
+
+if (PHP_SAPI !== 'cli') {
+    http_response_code(403);
+    exit("Solo da riga di comando.\n");
+}
+
+[$host, $porta, $utente, $password] = array_pad(array_slice($argv, 1), 4, '');
+if ($host === '' || $porta === '' || $utente === '') {
+    exit("Uso: php strumenti/prova_schema.php HOST PORTA UTENTE [PASSWORD]\n");
+}
+
+$nomeDb = 'gic_prova_schema_' . bin2hex(random_bytes(4));
+$pdo = new PDO("mysql:host=$host;port=$porta;charset=utf8mb4", $utente, $password, [
+    PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+]);
+$pdo->exec("CREATE DATABASE `$nomeDb` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+$pdo->exec("USE `$nomeDb`");
+
+$esito = ['ok' => 0, 'ko' => 0];
+
+/** Esegue SQL che deve riuscire. */
+function deve_riuscire(PDO $pdo, string $titolo, string $sql, array &$esito): void
+{
+    try {
+        $pdo->exec($sql);
+        $esito['ok']++;
+        echo "  ok    $titolo\n";
+    } catch (PDOException $e) {
+        $esito['ko']++;
+        echo "  FALLITA  $titolo\n          doveva riuscire: {$e->getMessage()}\n";
+    }
+}
+
+/** Esegue SQL che deve essere respinto dal database. */
+function deve_fallire(PDO $pdo, string $titolo, string $sql, array &$esito): void
+{
+    try {
+        $pdo->exec($sql);
+        $esito['ko']++;
+        echo "  FALLITA  $titolo\n          il database l'ha accettato\n";
+    } catch (PDOException $e) {
+        $esito['ok']++;
+        echo "  ok    $titolo (respinto)\n";
+    }
+}
+
+/** Confronta il risultato di una query a un solo valore. */
+function deve_valere(PDO $pdo, string $titolo, string $sql, $atteso, array &$esito): void
+{
+    $valore = $pdo->query($sql)->fetchColumn();
+    if ((string) $valore === (string) $atteso) {
+        $esito['ok']++;
+        echo "  ok    $titolo\n";
+    } else {
+        $esito['ko']++;
+        echo "  FALLITA  $titolo\n          atteso «{$atteso}», trovato «{$valore}»\n";
+    }
+}
+
+try {
+    echo "Installazione dello schema in $nomeDb\n";
+    $schema = file_get_contents(__DIR__ . '/../database/001_installazione.sql');
+    $schema = preg_replace('/^\s*--.*$/m', '', $schema);
+    foreach (array_filter(array_map('trim', explode(";\n", $schema))) as $istruzione) {
+        // il SELECT di verifica in fondo allo schema restituisce righe: vanno lette
+        $pdo->query($istruzione)->fetchAll();
+    }
+    deve_valere($pdo, '23 tabelle create',
+        "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()", 23, $esito);
+    deve_valere($pdo, '19 tipologie iniziali', 'SELECT COUNT(*) FROM tipologia_materiale', 19, $esito);
+
+    echo "\nSoci\n";
+    deve_riuscire($pdo, 'socio valido',
+        "INSERT INTO soci (id_socio, nome, cognome, anno_di_associazione) VALUES (1, 'Mario', 'Rossi', 2001)", $esito);
+    deve_valere($pdo, 'label_socio = "Cognome, Nome"', 'SELECT label_socio FROM soci WHERE id_socio = 1', 'Rossi, Mario', $esito);
+    deve_fallire($pdo, 'doppione che differisce solo per maiuscole e spazi',
+        "INSERT INTO soci (nome, cognome) VALUES ('mario ', ' ROSSI')", $esito);
+    deve_fallire($pdo, 'anno di associazione prima del 1950',
+        "INSERT INTO soci (nome, cognome, anno_di_associazione) VALUES ('A', 'B', 1949)", $esito);
+    deve_riuscire($pdo, 'secondo socio',
+        "INSERT INTO soci (id_socio, nome, cognome, anno_di_associazione) VALUES (2, 'Anna', 'Bianchi', 2010)", $esito);
+    deve_riuscire($pdo, 'periodo aperto',
+        "INSERT INTO soci_periodi_attivita (id_socio, anno_inizio) VALUES (1, 2001)", $esito);
+    deve_fallire($pdo, 'secondo periodo aperto per lo stesso socio',
+        "INSERT INTO soci_periodi_attivita (id_socio, anno_inizio) VALUES (1, 2005)", $esito);
+    deve_riuscire($pdo, 'più periodi chiusi per lo stesso socio',
+        "INSERT INTO soci_periodi_attivita (id_socio, anno_inizio, anno_fine) VALUES (1, 1990, 1995), (1, 1996, 1999)", $esito);
+    deve_fallire($pdo, 'periodo che finisce prima di iniziare',
+        "INSERT INTO soci_periodi_attivita (id_socio, anno_inizio, anno_fine) VALUES (2, 2012, 2011)", $esito);
+
+    echo "\nUtenti\n";
+    deve_riuscire($pdo, 'utente collegato a un socio',
+        "INSERT INTO utenti (id_utente, email, password_hash, ruolo, id_socio) VALUES (UUID(), 'a@esempio.it', 'x', 'admin', 1)", $esito);
+    deve_fallire($pdo, 'stessa email con maiuscole diverse',
+        "INSERT INTO utenti (id_utente, email, password_hash) VALUES (UUID(), 'A@Esempio.IT', 'x')", $esito);
+    deve_fallire($pdo, 'secondo utente sullo stesso socio',
+        "INSERT INTO utenti (id_utente, email, password_hash, id_socio) VALUES (UUID(), 'b@esempio.it', 'x', 1)", $esito);
+    deve_fallire($pdo, 'ruolo inesistente',
+        "INSERT INTO utenti (id_utente, email, password_hash, ruolo) VALUES (UUID(), 'c@esempio.it', 'x', 'capo')", $esito);
+
+    echo "\nConfigurazione\n";
+    deve_fallire($pdo, 'seconda riga di configurazione', 'INSERT INTO configurazione_gruppo (id) VALUES (2)', $esito);
+    deve_fallire($pdo, 'colore non esadecimale',
+        "UPDATE configurazione_gruppo SET colore_blu_logo = 'blu' WHERE id = 1", $esito);
+    deve_riuscire($pdo, 'colore esadecimale minuscolo',
+        "UPDATE configurazione_gruppo SET colore_blu_logo = '#a1b2c3' WHERE id = 1", $esito);
+    deve_fallire($pdo, 'livello di permesso inesistente',
+        "UPDATE configurazione_permessi SET livello = 'chiunque' WHERE chiave = 'articoli'", $esito);
+
+    echo "\nMagazzino\n";
+    deve_fallire($pdo, 'codice tipologia con cifre', "INSERT INTO tipologia_materiale VALUES ('CRD123', 'x')", $esito);
+    deve_fallire($pdo, 'codice tipologia di 5 lettere', "INSERT INTO tipologia_materiale VALUES ('CRDXX', 'x')", $esito);
+    deve_riuscire($pdo, 'corda',
+        "INSERT INTO materiale (codice_articolo, codice_tipologia, anno_fabbricazione, lunghezza_corda) VALUES ('CRD-01', 'CRDSTT', 2020, 40)", $esito);
+    deve_fallire($pdo, 'codice articolo doppione con maiuscole diverse',
+        "INSERT INTO materiale (codice_articolo, codice_tipologia) VALUES ('crd-01', 'CRDSTT')", $esito);
+    deve_riuscire($pdo, 'moschettone con forma in maiuscolo',
+        "INSERT INTO materiale (codice_articolo, codice_tipologia, forma_moschettone, sicura_moschettone) VALUES ('MSC-01', 'MSCALL', 'HMS (pera)', 1)", $esito);
+    deve_fallire($pdo, 'forma di moschettone inesistente',
+        "INSERT INTO materiale (codice_articolo, codice_tipologia, forma_moschettone) VALUES ('MSC-02', 'MSCALL', 'tondo')", $esito);
+    deve_fallire($pdo, 'tipo di ancoraggio inesistente',
+        "INSERT INTO materiale (codice_articolo, codice_tipologia, tipo_ancoraggio) VALUES ('NCR-01', 'NCRACC', 'chiodo')", $esito);
+    deve_fallire($pdo, 'lunghezza negativa',
+        "INSERT INTO materiale (codice_articolo, codice_tipologia, lunghezza_corda) VALUES ('CRD-02', 'CRDSTT', -1)", $esito);
+    deve_riuscire($pdo, 'carico di 10 pezzi',
+        "INSERT INTO carico_scarico_magazzino (id_carico_scarico_materiale, carico_scarico, codice_articolo, pezzi_nuovi) VALUES (UUID(), 'Carico', 'CRD-01', 10)", $esito);
+    deve_riuscire($pdo, 'scarico di 3 pezzi',
+        "INSERT INTO carico_scarico_magazzino (id_carico_scarico_materiale, carico_scarico, codice_articolo, pezzi_rottamati) VALUES (UUID(), 'Scarico', 'CRD-01', 3)", $esito);
+    deve_valere($pdo, 'giacenza calcolata = 7',
+        "SELECT SUM(numero_per_giacenza) FROM carico_scarico_magazzino WHERE codice_articolo = 'CRD-01'", 7, $esito);
+    deve_fallire($pdo, 'tipologia in uso non eliminabile', "DELETE FROM tipologia_materiale WHERE codice_tipologia = 'CRDSTT'", $esito);
+    deve_fallire($pdo, 'articolo con movimenti non eliminabile', "DELETE FROM materiale WHERE codice_articolo = 'CRD-01'", $esito);
+    deve_riuscire($pdo, 'il codice articolo si rinomina in cascata',
+        "UPDATE materiale SET codice_articolo = 'CRD-001' WHERE codice_articolo = 'CRD-01'", $esito);
+    deve_valere($pdo, 'i movimenti seguono il nuovo codice',
+        "SELECT COUNT(*) FROM carico_scarico_magazzino WHERE codice_articolo = 'CRD-001'", 2, $esito);
+
+    echo "\nAttività, progetti, partecipanti\n";
+    deve_riuscire($pdo, 'progetto', "INSERT INTO progetti (id_progetto, data_inizio_progetto, id_socio) VALUES ('p1', '2024-05-01', 1)", $esito);
+    deve_valere($pdo, 'anno_progetto calcolato', "SELECT anno_progetto FROM progetti WHERE id_progetto = 'p1'", 2024, $esito);
+    deve_riuscire($pdo, 'attività', "INSERT INTO attivita (id_attivita, data_attivita, id_socio) VALUES ('a1', '2024-06-01', 1)", $esito);
+    deve_riuscire($pdo, 'socio e ospite partecipanti',
+        "INSERT INTO partecipanti (id_attivita, posizione, id_socio, nome_ospite) VALUES ('a1', 0, 2, NULL), ('a1', 1, NULL, 'Luca Verdi')", $esito);
+    deve_fallire($pdo, 'stesso socio due volte nella stessa attività',
+        "INSERT INTO partecipanti (id_attivita, id_socio) VALUES ('a1', 2)", $esito);
+    deve_fallire($pdo, 'stesso ospite con maiuscole diverse',
+        "INSERT INTO partecipanti (id_attivita, nome_ospite) VALUES ('a1', 'LUCA VERDI')", $esito);
+    deve_fallire($pdo, 'riga che è socio e ospite insieme',
+        "INSERT INTO partecipanti (id_progetto, id_socio, nome_ospite) VALUES ('p1', 1, 'X')", $esito);
+    deve_fallire($pdo, 'riga che non è né socio né ospite',
+        "INSERT INTO partecipanti (id_progetto) VALUES ('p1')", $esito);
+    deve_riuscire($pdo, 'lo stesso socio partecipa anche al progetto',
+        "INSERT INTO partecipanti (id_progetto, id_socio) VALUES ('p1', 2)", $esito);
+    deve_fallire($pdo, 'socio partecipante non eliminabile', 'DELETE FROM soci WHERE id_socio = 2', $esito);
+    deve_riuscire($pdo, 'uscita di progetto', "INSERT INTO uscite_di_progetto (id_uscita, progetto_padre) VALUES ('u1', 'p1')", $esito);
+    deve_fallire($pdo, 'progetto con uscite non eliminabile', "DELETE FROM progetti WHERE id_progetto = 'p1'", $esito);
+
+    echo "\nMovimentazione\n";
+    deve_riuscire($pdo, 'magazziniere', 'INSERT INTO magazzinieri (id_magazziniere, id_socio) VALUES (1, 1)', $esito);
+    deve_riuscire($pdo, 'trasferimento su attività',
+        "INSERT INTO trasferimento_materiale_attivita VALUES ('t1', 'a1', 1, 2)", $esito);
+    deve_riuscire($pdo, 'consegna 4 e riconsegna 1',
+        "INSERT INTO dettaglio_trasferimento_attivita (id_dettaglio_attivita, id_trasferimento_materiale_attivita, ingresso_uscita, codice_articolo, pezzi_consegnati, pezzi_restituiti) VALUES ('d1', 't1', 'Consegna', 'CRD-001', 4, 0), ('d2', 't1', 'Riconsegna', 'CRD-001', 0, 1)", $esito);
+    deve_valere($pdo, 'in giro calcolato = 3',
+        "SELECT SUM(numero_per_in_giro) FROM dettaglio_trasferimento_attivita WHERE id_trasferimento_materiale_attivita = 't1'", 3, $esito);
+    deve_fallire($pdo, 'verso di movimento inesistente',
+        "INSERT INTO dettaglio_trasferimento_attivita (id_dettaglio_attivita, id_trasferimento_materiale_attivita, ingresso_uscita) VALUES ('d3', 't1', 'Prestito')", $esito);
+    deve_fallire($pdo, 'magazziniere con movimenti non eliminabile', 'DELETE FROM magazzinieri WHERE id_magazziniere = 1', $esito);
+    deve_riuscire($pdo, "eliminare l'attività", "DELETE FROM attivita WHERE id_attivita = 'a1'", $esito);
+    deve_valere($pdo, '...elimina in cascata trasferimenti e righe',
+        "SELECT (SELECT COUNT(*) FROM trasferimento_materiale_attivita) + (SELECT COUNT(*) FROM dettaglio_trasferimento_attivita)", 0, $esito);
+    deve_valere($pdo, '...e i suoi partecipanti', "SELECT COUNT(*) FROM partecipanti WHERE id_attivita = 'a1'", 0, $esito);
+
+    echo "\nPianificazione\n";
+    deve_fallire($pdo, 'data fine prima della data inizio',
+        "INSERT INTO pianificazione (id_pianificazione, data_inizio, data_fine) VALUES ('x1', '2025-02-02', '2025-02-01')", $esito);
+    deve_fallire($pdo, 'stato inesistente',
+        "INSERT INTO pianificazione (id_pianificazione, stato) VALUES ('x2', 'rimandata')", $esito);
+    deve_riuscire($pdo, 'pianificazione legata al progetto',
+        "INSERT INTO pianificazione (id_pianificazione, id_progetto) VALUES ('x3', 'p1')", $esito);
+    deve_fallire($pdo, 'quantità zero di materiale',
+        "INSERT INTO pianificazione_materiale VALUES ('r1', 'x3', 'CRD-001', 0)", $esito);
+    deve_fallire($pdo, 'backup con contenuto non JSON',
+        "INSERT INTO backup_dati (contenuto) VALUES ('non json')", $esito);
+} finally {
+    $pdo->exec("DROP DATABASE IF EXISTS `$nomeDb`");
+}
+
+echo "\n{$esito['ok']} prove riuscite, {$esito['ko']} fallite\n";
+exit($esito['ko'] === 0 ? 0 : 1);

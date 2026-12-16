@@ -1,0 +1,277 @@
+# GIC-PHP — Analisi della riscrittura
+
+Riscrittura in PHP + MySQL di **Gestionale Speleo (GIC) 1.3.4**
+([poporni/GIC-gestionale-speleo](https://github.com/poporni/GIC-gestionale-speleo),
+AGPL-3.0, © 2026 POPORNI). L'originale è React + Supabase (PostgreSQL, Auth,
+Storage, una Edge Function). Questo documento dice dove è finita ogni regola
+dell'originale, così la riscrittura si può verificare voce per voce.
+
+Stato: **schema fatto e provato** (`database/001_installazione.sql`,
+`strumenti/prova_schema.php`). Il codice PHP ancora non c'è: le colonne
+"Destinazione PHP" qui sotto sono il progetto da seguire.
+
+---
+
+## 1. Decisioni
+
+| # | Decisione | Perché |
+|---|---|---|
+| D1 | **Pagine generate dal server, come CATAGEO.** Front controller `index.php?p=…`, niente mod_rewrite, niente Node, niente CDN, niente dipendenze composer in produzione. | Deve girare su un hosting condiviso economico ed essere manutenibile senza toolchain JavaScript. |
+| D2 | **Nel database solo tabelle, chiavi, indici, CHECK e colonne calcolate.** Niente trigger, viste, procedure o funzioni. | Sugli hosting condivisi i privilegi TRIGGER / CREATE ROUTINE spesso mancano, e con il binlog attivo servirebbe SUPER. Uno script che usa solo DDL di base si installa ovunque da phpMyAdmin. |
+| D3 | **Requisiti: MySQL 8.0.16+ o MariaDB 10.4+, InnoDB, utf8mb4_unicode_ci.** | Prima di MySQL 8.0.16 i CHECK sono accettati ma ignorati. La collation `_ci` sostituisce i `lower()` e gli `ilike` dell'originale. |
+| D4 | **Partecipanti in una tabella relazionale** (`partecipanti`) al posto dei tre array paralleli per scheda. | Sparisce la sincronizzazione via trigger (`sync_partecipanti`) e la riscrittura dei nomi (`aggiorna_nomi_partecipanti`): il nome si legge per JOIN, e la chiave esterna protegge il socio dall'eliminazione. |
+| D5 | **Gli id restano UUID in testo (CHAR(36)).** | Un gruppo che usa già GIC su Supabase può importare i suoi dati senza rinumerare niente. |
+| D6 | **Utenti in una sola tabella `utenti`** (unione di `auth.users` e `profili_utenti`), password con `password_hash()`, sessioni PHP, freno ai tentativi falliti in `tentativi_accesso`. | Supabase Auth non c'è più: login, cambio password obbligatorio e creazione utenze diventano codice PHP. |
+| D7 | **Loghi su disco** (`dati/loghi/`), non nel database. | Sostituisce il bucket Storage `logo-gruppo`. |
+| D8 | **Stesse regole di accesso dell'originale, nessuna aggiunta.** | La prima versione deve essere equivalente: i dubbi sulle regole sono elencati in §7 e si decidono a parte. |
+
+---
+
+## 2. Tabelle
+
+| Originale (PostgreSQL) | GIC-PHP (MySQL) | Differenze |
+|---|---|---|
+| `soci` | `soci` | `label_socio` calcolata come prima; in più `label_chiave` (TRIM) per l'indice unico, al posto di `lower(btrim())`. |
+| `soci_riservati` | `soci_riservati` | — |
+| `soci_periodi_attivita` | `soci_periodi_attivita` | L'indice parziale "un periodo aperto per socio" diventa la colonna calcolata `aperto` (1 o NULL) con UNIQUE(id_socio, aperto). |
+| `auth.users` + `profili_utenti` | `utenti` | Unificate (D6). `user_id` → `id_utente`. |
+| — | `tentativi_accesso` | Nuova (D6). |
+| — | `schema_versione` | Nuova: versione dello schema per le migrazioni. |
+| `configurazione_gruppo` | `configurazione_gruppo` | `avvio_completato` già inclusa. |
+| `configurazione_permessi` | `configurazione_permessi` | CHECK su testo → ENUM. |
+| `magazzinieri` | `magazzinieri` | — |
+| `tipologia_materiale` | `tipologia_materiale` | — |
+| `materiale` | `materiale` | `numeric` → DECIMAL(8,2). |
+| `carico_scarico_magazzino` | `carico_scarico_magazzino` | — |
+| `attivita`, `progetti`, `uscite_di_progetto`, `pianificazione` | stesse | Tolte le colonne array `soci_partecipanti`, `id_partecipanti`, `ospiti_partecipanti` (D4). |
+| — | `partecipanti` | Nuova (D4). |
+| `pianificazione_materiale` | `pianificazione_materiale` | — |
+| `trasferimento_materiale_*`, `dettaglio_trasferimento_*` | stesse | — |
+| `backup_dati` | `backup_dati` | `jsonb` → LONGTEXT con CHECK JSON_VALID. |
+
+Tipi: `text` → VARCHAR/TEXT, `boolean` → TINYINT(1), `timestamptz` →
+DATETIME (si salva in UTC, il PHP converte in Europe/Rome), `integer[]` e
+`text[]` → tabella `partecipanti`.
+
+Default tolti: `DEFAULT CURRENT_DATE` e `DEFAULT gen_random_uuid()` non sono
+portabili tra MySQL 8 e MariaDB 10.4, quindi date di compilazione e UUID li
+imposta il PHP. `modificata_il` invece si aggiorna da sé (`ON UPDATE
+CURRENT_TIMESTAMP`).
+
+Chiavi esterne: tolto `ON UPDATE CASCADE` dove la chiave è un intero
+autoincrementale o un UUID che non cambia mai. È rimasto solo su
+`codice_articolo` e `codice_tipologia`, che si possono rinominare.
+
+### Limite di MySQL 8 da ricordare
+
+MySQL 8 non ammette un CHECK né una colonna calcolata su una colonna che ha
+una chiave esterna con `ON DELETE CASCADE` o `SET NULL`. Per questo la regola
+"ogni riga di `partecipanti` appartiene a una sola scheda" non è un CHECK:
+la garantisce il PHP (§4, regola R-PART-1). Le altre colonne calcolate e gli
+altri CHECK sono stati scelti per non toccare colonne di quel tipo.
+
+---
+
+## 3. Le 51 regole di accesso (RLS) → permessi PHP
+
+Nell'originale la sicurezza stava nelle policy RLS di PostgreSQL. Qui ogni
+lettura e scrittura passa da una funzione PHP che controlla il permesso
+**prima** di eseguire la query. Le tre funzioni di base:
+
+- `Permessi::isAdmin()` — l'utente collegato ha `ruolo = 'admin'`
+  (era `private.is_admin()`).
+- `Permessi::isMagazziniere()` — il socio dell'utente è in `magazzinieri`
+  con `attivo = 1` (era `private.is_magazziniere()`).
+- `Permessi::ha($chiave)` — admin sempre sì; altrimenti dipende dal livello
+  in `configurazione_permessi`: `tutti` → sì, `admin_magazzinieri` → solo se
+  magazziniere, `admin` → no (era `private.ha_permesso()`).
+
+"Autenticato" = c'è una sessione valida. Nessuna pagina, tranne login e
+logo, risponde senza sessione.
+
+| # | Tabella | Policy originale | Operazioni | Chi | Destinazione PHP |
+|---|---|---|---|---|---|
+| 1 | attivita | accesso utenti autenticati | tutte | autenticato | `Attivita::*` |
+| 2 | pianificazione | accesso utenti autenticati | tutte | autenticato | `Pianificazione::*` |
+| 3 | pianificazione_materiale | accesso utenti autenticati | tutte | autenticato | `Pianificazione::materiale*` |
+| 4 | progetti | accesso utenti autenticati | tutte | autenticato | `Progetti::*` |
+| 5 | uscite_di_progetto | accesso utenti autenticati | tutte | autenticato | `Progetti::uscita*` |
+| 6 | carico_scarico_magazzino | lettura | SELECT | autenticato | `Magazzino::movimenti()` |
+| 7 | carico_scarico_magazzino | inserimento | INSERT | `ha('carico_scarico')` | `Magazzino::registraCaricoScarico()` |
+| 8 | carico_scarico_magazzino | modifica | UPDATE | `ha('carico_scarico')` | `Magazzino::modificaCaricoScarico()` |
+| 9 | carico_scarico_magazzino | eliminazione | DELETE | `ha('carico_scarico')` | `Magazzino::eliminaCaricoScarico()` |
+| 10 | materiale | lettura | SELECT | autenticato | `Magazzino::articoli()` |
+| 11 | materiale | inserimento | INSERT | `ha('articoli')` | `Magazzino::creaArticolo()` |
+| 12 | materiale | modifica | UPDATE | `ha('articoli')` | `Magazzino::modificaArticolo()` |
+| 13 | materiale | eliminazione | DELETE | `ha('articoli')` | `Magazzino::eliminaArticolo()` |
+| 14 | tipologia_materiale | lettura | SELECT | autenticato | `Tipologie::elenco()` |
+| 15 | tipologia_materiale | inserimento | INSERT | `ha('tipi_articolo')` | `Tipologie::crea()` |
+| 16 | tipologia_materiale | modifica | UPDATE | `ha('tipi_articolo')` | `Tipologie::modifica()` |
+| 17 | tipologia_materiale | eliminazione | DELETE | `ha('tipi_articolo')` | `Tipologie::elimina()` |
+| 18 | trasferimento_materiale_attivita | lettura | SELECT | autenticato | `Movimentazione::trasferimenti()` |
+| 19 | trasferimento_materiale_attivita | inserimento | INSERT | `ha('movimentazione')` | `Movimentazione::creaTrasferimento()` |
+| 20 | trasferimento_materiale_attivita | modifica | UPDATE | `ha('movimentazione')` | `Movimentazione::modificaTrasferimento()` |
+| 21 | trasferimento_materiale_attivita | eliminazione | DELETE | `ha('movimentazione')` | `Movimentazione::eliminaTrasferimento()` |
+| 22 | trasferimento_materiale_progetto | lettura | SELECT | autenticato | come 18 |
+| 23 | trasferimento_materiale_progetto | inserimento | INSERT | `ha('movimentazione')` | come 19 |
+| 24 | trasferimento_materiale_progetto | modifica | UPDATE | `ha('movimentazione')` | come 20 |
+| 25 | trasferimento_materiale_progetto | eliminazione | DELETE | `ha('movimentazione')` | come 21 |
+| 26 | dettaglio_trasferimento_attivita | lettura | SELECT | autenticato | `Movimentazione::righe()` |
+| 27 | dettaglio_trasferimento_attivita | inserimento | INSERT | `ha('movimentazione')` | `Movimentazione::aggiungiRiga()` |
+| 28 | dettaglio_trasferimento_attivita | modifica | UPDATE | `ha('movimentazione')` | `Movimentazione::modificaRiga()` |
+| 29 | dettaglio_trasferimento_attivita | eliminazione | DELETE | `ha('movimentazione')` | `Movimentazione::eliminaRiga()` |
+| 30 | dettaglio_trasferimento_progetti | lettura | SELECT | autenticato | come 26 |
+| 31 | dettaglio_trasferimento_progetti | inserimento | INSERT | `ha('movimentazione')` | come 27 |
+| 32 | dettaglio_trasferimento_progetti | modifica | UPDATE | `ha('movimentazione')` | come 28 |
+| 33 | dettaglio_trasferimento_progetti | eliminazione | DELETE | `ha('movimentazione')` | come 29 |
+| 34 | magazzinieri | lettura | SELECT | autenticato | `Magazzinieri::elenco()` |
+| 35 | magazzinieri | scrittura solo admin | INSERT/UPDATE/DELETE | admin | `Magazzinieri::salva()`, `::elimina()` |
+| 36 | soci | lettura | SELECT | autenticato ¹ | `Soci::elenco()`, `::scheda()` |
+| 37 | soci | scrittura solo admin | INSERT/UPDATE/DELETE | admin | `Soci::salva()`, `::elimina()` |
+| 38 | soci_periodi_attivita | lettura utenti | SELECT | autenticato | `Soci::periodi()` |
+| 39 | soci_periodi_attivita | scrittura admin | INSERT/UPDATE/DELETE | admin | `Soci::salvaPeriodo()`, `::eliminaPeriodo()` |
+| 40 | soci_riservati | propria riga | tutte | il socio stesso | `Soci::riservati()`, `::salvaRiservati()` |
+| 41 | soci_riservati | solo admin | tutte | admin | come 40 |
+| 42 | profili_utenti | lettura propria o admin | SELECT | sé stesso o admin | `Utenti::profilo()`, `::elenco()` |
+| 43 | configurazione_gruppo | lettura | SELECT | **anche senza login** | `Configurazione::gruppo()` (serve alla pagina di login) |
+| 44 | configurazione_gruppo | modifica solo admin | UPDATE | admin | `Configurazione::salvaGruppo()` |
+| 45 | configurazione_permessi | lettura | SELECT | autenticato | `Permessi::correnti()` |
+| 46 | configurazione_permessi | scrittura solo admin | UPDATE | admin | `Configurazione::salvaPermessi()` |
+| 47 | backup_dati | solo admin legge | SELECT | admin | `Backup::elenco()`, `::scarica()` |
+| 48 | backup_dati | solo admin elimina | DELETE | admin | `Backup::elimina()` |
+| 49 | storage logo-gruppo | scrittura solo admin | caricamento | admin | `Configurazione::caricaLogo()` |
+| 50 | storage logo-gruppo | modifica solo admin | sostituzione | admin | come 49 |
+| 51 | storage logo-gruppo | eliminazione solo admin | rimozione | admin | `Configurazione::rimuoviLogo()` |
+
+¹ Nell'interfaccia originale la pagina Soci si nasconde agli utenti non admin
+se `configurazione_gruppo.pagina_soci_utenti = false`, ma la tabella resta
+leggibile a tutti (serve agli elenchi dei partecipanti). Si mantiene così.
+
+`backup_dati` non ha regole di inserimento: una copia nasce solo da
+`Backup::crea()` (funzione F-26). `profili_utenti` non ha regole di scrittura:
+le utenze le crea solo la gestione utenze (F-28).
+
+---
+
+## 4. Le 27 funzioni e i 23 trigger → regole PHP
+
+Ogni regola ha un codice. Quando il PHP esiste, il codice va citato nel
+commento della funzione che la applica, così la si ritrova con una ricerca.
+
+### Funzioni di permesso
+
+| Codice | Originale | Destinazione PHP |
+|---|---|---|
+| F-01 | `private.is_admin()` | `Permessi::isAdmin()` |
+| F-02 | `private.is_magazziniere()` | `Permessi::isMagazziniere()` |
+| F-03 | `private.ha_permesso(chiave)` | `Permessi::ha($chiave)` |
+| F-04 | `public.permessi_correnti()` | `Permessi::correnti()`: elenco chiave → sì/no per l'utente collegato |
+| F-05 | `public.contatti_socio(id)` | `Soci::contatti($id)`: email e telefono se admin, se è il socio stesso, oppure se `contatti_soci_utenti = 1`. La data di nascita mai. |
+
+### Soci e periodi
+
+| Codice | Originale (trigger → funzione) | Regola | Destinazione PHP |
+|---|---|---|---|
+| R-SOCI-1 | `soci_senza_anno_non_attivo` → `soci_senza_anno_non_attivo()` | Un socio inserito senza anno di associazione nasce non attivo. | `Soci::salva()`, in inserimento |
+| R-SOCI-2 | `trg_sync_periodi_attivita` → `sync_periodi_attivita()` | Inserimento attivo con anno → apre un periodo da max(anno, 1950). Passaggio a non attivo → chiude il periodo aperto all'anno corrente (mai prima dell'inizio). Ritorno ad attivo → riapre il periodo chiuso quest'anno, se c'è, altrimenti ne apre uno nuovo da quest'anno. | `Soci::salva()`, nella stessa transazione |
+| R-SOCI-3 | `associazione_prima_periodi` → `associazione_prima_periodi()` | L'anno di associazione non può essere successivo al primo anno dei periodi. | `Soci::salva()` |
+| R-SOCI-4 | `periodo_dopo_associazione` → `periodo_dopo_associazione()` | Un periodo non può iniziare prima dell'anno di associazione. | `Soci::salvaPeriodo()` |
+| R-SOCI-5 | `soci_disattiva_magazziniere` → `disattiva_magazziniere_se_socio_non_attivo()` | Socio disattivato → il suo magazziniere diventa non attivo. | `Soci::salva()` |
+| R-SOCI-6 | `socio_partecipante_protetto` → `socio_non_eliminabile_se_partecipante()` | Non si elimina un socio che ha partecipato: messaggio con l'elenco di dove compare, e invito a segnarlo non attivo. | Già garantita dalla chiave esterna `partecipanti.id_socio`; `Soci::elimina()` costruisce il messaggio leggibile prima di tentare. |
+| — | `soci_rinominato` → `aggiorna_nomi_partecipanti()` | Riscriveva i nomi negli array dopo un cambio di nome. | **Non serve più** (D4): i nomi si leggono per JOIN. |
+
+### Partecipanti
+
+| Codice | Originale | Regola | Destinazione PHP |
+|---|---|---|---|
+| R-PART-1 | — (nuova, per D4) | Ogni riga di `partecipanti` ha esattamente una tra `id_attivita`, `id_uscita`, `id_progetto`, `id_pianificazione`. | `Partecipanti::salva($tipo, $id, $elenco)` è l'unico punto che scrive la tabella. |
+| R-PART-2 | 4 × `sync_partecipanti` → `sync_partecipanti()` | Un nome che corrisponde a un socio (senza badare a maiuscole e spazi) diventa quel socio, gli altri diventano ospiti. Niente doppioni, ordine mantenuto, prima i soci poi gli ospiti. Un id socio inesistente è un errore. | `Partecipanti::salva()`: cancella e riscrive le righe della scheda nella transazione del salvataggio. |
+
+### Schede: compilatore e pianificazione
+
+| Codice | Originale | Regola | Destinazione PHP |
+|---|---|---|---|
+| R-COMP-1 | 4 × `trg_forza_compilatore` → `forza_compilatore()` | In inserimento `id_socio` = socio dell'utente collegato; in modifica non cambia. Unica eccezione: la trasformazione di un'attività (R-TRAS-1), che conserva il compilatore originale. | `Attivita::salva()`, `Progetti::salva()`, `Progetti::salvaUscita()`, `Pianificazione::salva()` ignorano `id_socio` arrivato dal modulo. |
+| R-PIAN-1 | `trg_pianificazione_salvataggio` → `pianificazione_prima_del_salvataggio()` | Senza data inizio e stato "programmata" → "da_pianificare"; con data inizio e stato "da_pianificare" → "programmata". `creata_il` non cambia in modifica. | `Pianificazione::salva()`. `modificata_il` lo aggiorna già MySQL. |
+
+### Magazzino
+
+| Codice | Originale | Regola | Destinazione PHP |
+|---|---|---|---|
+| R-MAG-1 | `magazzinieri_socio_attivo` → `magazziniere_richiede_socio_attivo()` | Un magazziniere attivo deve essere un socio attivo. | `Magazzinieri::salva()` |
+| R-MAG-2 | `articolo_protetto` → `articolo_protetto()` | Non si elimina un articolo con movimenti: messaggio con il numero di movimenti. | Già garantita dalle chiavi esterne; `Magazzino::eliminaArticolo()` conta e spiega prima di tentare. |
+| R-MAG-3 | `tipologia_protetta` → `tipo_articolo_protetto()` | Non si elimina una tipologia in uso, e non se ne cambia il codice se in uso (il nome sì). | Eliminazione: chiave esterna + messaggio in `Tipologie::elimina()`. Cambio codice: `Tipologie::modifica()` lo rifiuta se ci sono articoli (la chiave esterna lo propagherebbe in cascata). |
+
+### Materiale in giro
+
+| Codice | Originale | Regola | Destinazione PHP |
+|---|---|---|---|
+| R-GIRO-1 | `controlla_in_giro_attivita()` + trigger differiti `in_giro_dettaglio_attivita`, `in_giro_trasferimento_attivita` | Per ogni attività e articolo, la somma di `numero_per_in_giro` non va sotto zero (non si riconsegna più di quanto consegnato). | `Movimentazione::verificaInGiro('attivita', $id)` chiamata da ogni operazione su trasferimenti e righe, **dopo** le modifiche e **prima** del COMMIT; se fallisce, ROLLBACK. Se un trasferimento cambia attività si controllano la vecchia e la nuova. |
+| R-GIRO-2 | `controlla_in_giro_progetto()` + trigger differiti `in_giro_dettaglio_progetti`, `in_giro_trasferimento` | Come R-GIRO-1 per i progetti. | `Movimentazione::verificaInGiro('progetto', $id)` |
+
+Le quattro funzioni `trg_in_giro_*` dell'originale servivano solo a chiamare
+quelle di controllo dai trigger: in PHP non hanno un equivalente a sé.
+
+### Operazioni composte
+
+| Codice | Originale | Regola | Destinazione PHP |
+|---|---|---|---|
+| R-TRAS-1 | `public.trasforma_attivita(id, progetto, titolo, tipo)` | Un'attività diventa un'uscita di progetto: su un progetto esistente (i partecipanti dell'attività si aggiungono a quelli del progetto) o su uno nuovo creato con titolo e tipo. L'uscita prende tutti i campi dell'attività. Ogni trasferimento di materiale passa al progetto con le sue righe. L'attività si elimina. Tutto in una transazione, con l'attività bloccata (`SELECT … FOR UPDATE`). | `Attivita::trasformaInUscita()` |
+| F-26 | `public.crea_backup(versione)` | Solo admin. Copia di tutte le tabelle tranne `backup_dati` in un JSON, conta le righe, conserva le ultime 10 copie. | `Backup::crea()`. In più va escluso `tentativi_accesso`, e `utenti.password_hash` non va nella copia. |
+| F-27 | `public.collega_mio_account(id_socio)` | Solo admin: collega il proprio account a un socio, che non deve essere già collegato a un altro. | `Utenti::collegaMioAccount()` (avvio guidato) |
+| F-28 | Edge Function `gestione-utenze` | Solo admin. `crea`: utenza per un socio con email e ruolo, password temporanea di 12 caratteri, cambio obbligatorio al primo accesso. `reimposta_password`: nuova password temporanea. `revoca`: elimina l'utenza. | `Utenti::crea()`, `::reimpostaPassword()`, `::revoca()`. La password temporanea si mostra una volta sola all'admin. |
+
+Conteggio: 22 funzioni nello schema `private` + 5 in `public` = 27.
+Trigger: 19 normali + 4 differiti (CONSTRAINT TRIGGER) = 23.
+
+---
+
+## 5. Le 10 viste → query PHP
+
+Le viste non sono nello schema (D2). Le stesse query staranno nelle classi PHP.
+
+| Vista originale | Cosa calcola | Destinazione PHP |
+|---|---|---|
+| `materiale_v` | Etichetta articolo; giacenza (carichi − scarichi); in giro (somma su attività e progetti); disponibilità = giacenza − in giro. | `Magazzino::articoli()` |
+| `magazzinieri_v` | Magazziniere con nome e stato del socio. | `Magazzinieri::elenco()` |
+| `attivita_v` | Attività con etichetta "AAAA/MM/GG tipo luogo" e nome del compilatore. | `Attivita::elenco()` |
+| `progetti_v` | Come sopra per i progetti. | `Progetti::elenco()` |
+| `attivita_unificate` | Attività e uscite di progetto in un solo elenco. | `Rendiconto::attivitaUnificate()` |
+| `partecipazioni` | Una riga per partecipante per attività o uscita. | `Rendiconto::partecipazioni()`, ora una JOIN su `partecipanti` |
+| `pianificazione_v` | Pianificazione con compilatore, progetto e numero di articoli. | `Pianificazione::elenco()` |
+| `pianificazione_materiale_v` | Per ogni articolo pianificato: necessario, già sul posto nel progetto, da portare, disponibile. | `Pianificazione::materiale()` |
+| `materiale_in_loco_progetto_v` | Saldo in giro per progetto e articolo. | `Movimentazione::inLocoProgetto()` |
+| `trasferimenti_unificati` | Tutte le righe di movimento, di attività e progetti, con la destinazione. | `Movimentazione::righeUnificate()` |
+
+L'etichetta articolo di `materiale_v` aggiunge un dettaglio secondo le prime
+3 lettere della tipologia: CRD/CDN/FTT la lunghezza (senza zeri finali),
+NCR il tipo di ancoraggio, MSC forma e "con/senza ghiera".
+
+---
+
+## 6. Importare un'installazione Supabase esistente
+
+Da fare dopo il PHP di base. Fonte: una copia di `backup_dati.contenuto`
+(il JSON prodotto da `crea_backup()`), che contiene tutte le tabelle. Passi:
+
+1. Tabelle con struttura uguale: copia diretta, gli UUID restano.
+2. Array dei partecipanti → righe di `partecipanti`, con `posizione` presa
+   dall'ordine nell'array.
+3. `profili_utenti` → `utenti`. Le password di Supabase non sono esportabili:
+   ogni utente riceve una password temporanea e il cambio obbligatorio.
+4. Verifica con conteggi tabella per tabella e con R-GIRO-1/2 su tutte le
+   destinazioni.
+
+---
+
+## 7. Punti aperti (da decidere, non cambiati)
+
+1. **Attività, progetti, uscite e pianificazione: chiunque è collegato può
+   modificare ed eliminare le schede di tutti** (policy 1–5, `USING (true)`).
+   Il compilatore è registrato ma non limita niente. Si mantiene così per
+   equivalenza; se si vuole limitare la modifica al compilatore e agli admin,
+   è una regola da aggiungere in `Permessi`.
+2. **I loghi sono pubblici** anche senza login (servono alla pagina di
+   accesso). Si mantiene.
+3. **`soci` leggibile a tutti gli utenti** anche quando la pagina Soci è
+   nascosta (nota ¹ in §3). Si mantiene.
