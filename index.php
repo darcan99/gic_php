@@ -11,13 +11,14 @@ declare(strict_types=1);
  *
  *                  Pagine via querystring e non URL riscritti: niente
  *                  mod_rewrite, quindi funziona su qualunque hosting.
- *  Versione .....: 0.3.0
+ *  Versione .....: 0.4.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.2.0  2026-12-16  D.Candela  Prima stesura: accesso, password, utenze.
  *  0.3.0  2026-12-16  D.Candela  Pagine dei soci; pagine «grezze» senza layout (CSV).
+ *  0.4.0  2026-12-16  D.Candela  Pagine del magazzino.
  * ============================================================================
  */
 
@@ -44,6 +45,16 @@ $pagine = [
     'esci'            => ['file' => 'esci.php',            'accesso' => null,     'titolo' => 'Uscita'],
     'cambia-password' => ['file' => 'cambia-password.php', 'accesso' => 'utente', 'titolo' => 'Cambia password', 'libera' => true],
     'home'            => ['file' => 'home.php',            'accesso' => 'utente', 'titolo' => 'Pagina iniziale'],
+    'magazzino'       => ['file' => 'magazzino.php',       'accesso' => 'utente', 'titolo' => 'Magazzino'],
+    'magazzino-csv'   => ['file' => 'magazzino-csv.php',   'accesso' => 'utente', 'titolo' => 'Magazzino', 'grezza' => true],
+    'magazzino-stampa' => ['file' => 'magazzino-stampa.php', 'accesso' => 'utente', 'titolo' => 'Giacenza', 'grezza' => true],
+    'articolo'        => ['file' => 'articolo.php',        'accesso' => 'utente', 'titolo' => 'Articolo', 'menu' => 'magazzino'],
+    'articolo-modulo' => ['file' => 'articolo-modulo.php', 'accesso' => 'utente', 'titolo' => 'Articolo', 'menu' => 'magazzino'],
+    'carico-scarico'  => ['file' => 'carico-scarico.php',  'accesso' => 'utente', 'titolo' => 'Carico/Scarico'],
+    'carico-scarico-csv' => ['file' => 'carico-scarico-csv.php', 'accesso' => 'utente', 'titolo' => 'Carico/Scarico', 'grezza' => true],
+    'movimento'       => ['file' => 'movimento.php',       'accesso' => 'utente', 'titolo' => 'Movimento', 'menu' => 'carico-scarico'],
+    'magazzinieri'    => ['file' => 'magazzinieri.php',    'accesso' => 'utente', 'titolo' => 'Magazzinieri'],
+    'tipologie'       => ['file' => 'tipologie.php',       'accesso' => 'utente', 'titolo' => 'Tipologie articoli'],
     'soci'            => ['file' => 'soci.php',            'accesso' => 'utente', 'titolo' => 'Soci'],
     'soci-csv'        => ['file' => 'soci-csv.php',        'accesso' => 'utente', 'titolo' => 'Soci', 'grezza' => true],
     'socio'           => ['file' => 'socio.php',           'accesso' => 'utente', 'titolo' => 'Socio', 'menu' => 'soci'],

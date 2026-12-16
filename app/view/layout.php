@@ -10,13 +10,14 @@ declare(strict_types=1);
  *
  *                  Il collegamento al sorgente non è un ornamento: la AGPL
  *                  chiede di offrirlo a chi usa l'applicativo in rete.
- *  Versione .....: 0.3.0
+ *  Versione .....: 0.4.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.2.0  2026-12-16  D.Candela  Prima stesura.
  *  0.3.0  2026-12-16  D.Candela  Voce Soci nel menu.
+ *  0.4.0  2026-12-16  D.Candela  Voci del magazzino nel menu; menu raccolto sotto i 1200 px.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -27,8 +28,14 @@ $nomeApp = (string) ($gruppo['nome_app'] ?? 'Gestionale');
 $voci = [];
 if ($utente !== null && !$utente['deve_cambiare_password']) {
     $voci['home'] = ['Pagina iniziale', 'bi-house'];
+    $voci['magazzino'] = ['Magazzino', 'bi-box-seam'];
+    $voci['carico-scarico'] = ['Carico/Scarico', 'bi-arrow-left-right'];
     if (Soci::paginaVisibile()) {
         $voci['soci'] = ['Soci', 'bi-people'];
+    }
+    $voci['magazzinieri'] = ['Magazzinieri', 'bi-person-badge'];
+    if (Permessi::ha('tipi_articolo')) {
+        $voci['tipologie'] = ['Tipologie', 'bi-tags'];
     }
     if (Permessi::isAdmin()) {
         $voci['utenze'] = ['Utenze', 'bi-person-gear'];
@@ -59,7 +66,7 @@ $colori = [
 } ?>}</style>
 </head>
 <body class="d-flex flex-column min-vh-100">
-<nav class="navbar navbar-expand-md gic-barra">
+<nav class="navbar navbar-expand-xl gic-barra">
   <div class="container">
     <a class="navbar-brand fw-semibold" href="index.php"><?= Testo::esc($nomeApp) ?>
       <small class="d-block gic-sottotitolo"><?= Testo::esc((string) ($gruppo['sottotitolo'] ?? '')) ?></small></a>

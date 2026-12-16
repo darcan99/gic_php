@@ -8,13 +8,14 @@ declare(strict_types=1);
  *  Descrizione ..: Pagina iniziale. Per ora dice chi sei e cosa puoi fare
  *                  nel magazzino (F-04): è anche il modo di controllare a
  *                  colpo d'occhio che i permessi siano quelli attesi.
- *  Versione .....: 0.3.0
+ *  Versione .....: 0.4.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.2.0  2026-12-16  D.Candela  Prima stesura.
  *  0.3.0  2026-12-16  D.Candela  I soci non sono più «in arrivo».
+ *  0.4.0  2026-12-16  D.Candela  Il magazzino non è più «in arrivo».
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -50,4 +51,4 @@ $admin = Permessi::isAdmin();
     <?php endforeach; ?>
   </ul>
 </div>
-<p class="small text-body-secondary mt-2">Le altre sezioni (attività, progetti, magazzino) arriveranno nelle prossime versioni.</p>
+<p class="small text-body-secondary mt-2">Le altre sezioni (attività, progetti, pianificazione, movimentazione del materiale) arriveranno nelle prossime versioni.</p>

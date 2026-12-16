@@ -11,9 +11,9 @@ hosting condiviso: niente servizi esterni, niente Node, niente compilazione.
 
 ## Stato
 
-**In costruzione.** Si installa, si entra, si gestiscono utenze e soci. Le
-altre pagine di lavoro (attività, progetti, magazzino…) arriveranno nelle
-prossime versioni.
+**In costruzione.** Si installa, si entra, si gestiscono utenze, soci e
+magazzino. Le altre pagine di lavoro (attività, progetti, pianificazione…)
+arriveranno nelle prossime versioni.
 
 | Parte | Stato |
 | --- | --- |
@@ -23,7 +23,8 @@ prossime versioni.
 | Accesso, utenze e permessi | fatto, 70 prove via HTTP |
 | Soci e periodi di attività | fatto, 85 prove via HTTP |
 | Attività, progetti, pianificazione | da fare |
-| Magazzino e movimentazione | da fare |
+| Magazzino: articoli, carichi e scarichi, tipologie, magazzinieri | fatto, 84 prove via HTTP |
+| Movimentazione del materiale su attività e progetti | da fare |
 | Configurazione del gruppo (nome, colori, loghi, permessi) | da fare |
 | Rendiconto ed esportazioni | da fare |
 | Importazione da un'installazione Supabase | da fare |
@@ -59,6 +60,7 @@ Non usarle su un server di produzione: creano e cancellano database.
 php strumenti/prova_schema.php 127.0.0.1 3306 root
 php prove/prova-accesso.php C:/xampp/htdocs http://localhost 127.0.0.1 3306 root
 php prove/prova-soci.php C:/xampp/htdocs http://localhost 127.0.0.1 3306 root
+php prove/prova-magazzino.php C:/xampp/htdocs http://localhost 127.0.0.1 3306 root
 ```
 
 Le prove in `prove/` copiano l'applicativo in una cartella usa e getta

@@ -1,5 +1,29 @@
 # Cronologia
 
+## 0.4.0 — 2026-12-16
+
+Magazzino. Dettagli e differenze dall'originale in `docs/ANALISI.md` §10.
+
+- **Inventario** con giacenza, in giro e disponibilità; ricerca, filtri
+  (tipologia, marca, rottamati, solo in giro, solo disponibili) e ordine
+  per colonna nell'indirizzo; **CSV** con gli stessi filtri.
+- **Stampa della giacenza**: pagina A4 orizzontale da stampare o salvare in
+  PDF dal browser, al posto del PDF generato con jsPDF.
+- **Articoli**: nuovo, modifica, eliminazione; codice automatico come
+  nell'originale, con anteprima nel modulo; etichette come `materiale_v`.
+- **Carichi e scarichi**: registra, modifica, elimina; elenco con filtri e
+  CSV; avviso quando uno scarico supera la giacenza.
+- **Tipologie** (R-MAG-3): il codice di una tipologia in uso non cambia, il
+  nome sì; in uso non si elimina.
+- **Magazzinieri** (R-MAG-1): solo soci attivi; chi compare in un
+  trasferimento non si elimina ma si segna non attivo.
+- **Articoli con movimenti non si eliminano** (R-MAG-2), con il numero dei
+  movimenti nel messaggio.
+- I quattro permessi di magazzino si controllano nei metodi che scrivono.
+- Menu: si raccoglie nel pulsante sotto i 1200 px, ora che le voci sono
+  otto.
+- `prove/prova-magazzino.php`: 84 verifiche via HTTP.
+
 ## 0.3.0 — 2026-12-16
 
 Soci e periodi di attività. Dettagli e aggiunte rispetto all'originale in

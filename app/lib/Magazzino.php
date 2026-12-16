@@ -1,0 +1,436 @@
+<?php
+declare(strict_types=1);
+/**
+ * ============================================================================
+ *  GIC-PHP — Gestionale per gruppi speleologici
+ * ============================================================================
+ *  File .........: app/lib/Magazzino.php
+ *  Descrizione ..: Articoli del magazzino e loro carichi e scarichi.
+ *                  Policy 6–13, regola R-MAG-2, vista materiale_v.
+ *
+ *                  Giacenza = carichi − scarichi; in giro = consegnato meno
+ *                  riconsegnato su attività e progetti; disponibilità =
+ *                  giacenza − in giro. Nell'originale le calcolava una
+ *                  vista; qui una query, sempre la stessa (SQL_ARTICOLI),
+ *                  così elenco, scheda e stampa non possono divergere.
+ *
+ *                  Uno scarico più grande della giacenza si registra lo
+ *                  stesso, con un avviso, come nell'originale: chi rottama
+ *                  il materiale lo sta guardando, il conteggio può essere
+ *                  quello sbagliato.
+ *  Versione .....: 0.4.0
+ *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
+ *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
+ * ----------------------------------------------------------------------------
+ *  CRONOLOGIA
+ *  0.4.0  2026-12-16  D.Candela  Prima stesura.
+ * ============================================================================
+ */
+
+final class Magazzino
+{
+    public const ANCORAGGI = ['vrillee', 'coudee', 'anello'];
+    public const FORME = ['asimmetrico (D)', 'falsamaglia', 'simmetrico (ovale)', 'HMS (Pera)'];
+    public const ROTTAMATI = ['tutti' => 'Tutti (rottamati incl.)', 'non-rottamati' => 'Solo non rottamati', 'rottamati' => 'Solo rottamati'];
+    public const COLONNE = [
+        'codice_articolo' => 'Codice', 'label_articolo' => 'Etichetta', 'marca' => 'Marca', 'modello' => 'Modello',
+        'giacenza' => 'Giacenza', 'in_giro' => 'In giro', 'disponibilita' => 'Disponibilità',
+    ];
+
+    /**
+     * materiale_v. L'etichetta aggiunge al nome della tipologia un dettaglio
+     * che dipende dalle prime 3 lettere del codice: lunghezza per corde,
+     * cordini e fettucce (senza zeri decimali inutili), tipo per gli
+     * ancoraggi, forma e ghiera per i moschettoni. COALESCE ovunque perché
+     * CONCAT di MySQL, a differenza di quello di PostgreSQL, dà NULL se una
+     * parte è NULL.
+     */
+    private const SQL_ARTICOLI = "
+        SELECT m.*,
+               CONCAT(COALESCE(t.tipologia, ''), ' ',
+                      CASE
+                        WHEN LEFT(m.codice_tipologia, 3) IN ('CRD', 'CDN', 'FTT')
+                          THEN COALESCE(TRIM(TRAILING '.' FROM TRIM(TRAILING '0' FROM m.lunghezza_corda)), '')
+                        WHEN LEFT(m.codice_tipologia, 3) = 'NCR' THEN COALESCE(m.tipo_ancoraggio, '')
+                        WHEN LEFT(m.codice_tipologia, 3) = 'MSC'
+                          THEN CONCAT(COALESCE(m.forma_moschettone, ''), ' ',
+                                      IF(m.sicura_moschettone = 1, 'con ghiera', 'senza ghiera'))
+                        ELSE ''
+                      END, ' ', COALESCE(m.anno_fabbricazione, '')) AS label_articolo,
+               t.tipologia,
+               COALESCE(g.giacenza, 0) AS giacenza,
+               COALESCE(ig.in_giro, 0) AS in_giro,
+               COALESCE(g.giacenza, 0) - COALESCE(ig.in_giro, 0) AS disponibilita
+          FROM materiale m
+          LEFT JOIN tipologia_materiale t ON t.codice_tipologia = m.codice_tipologia
+          LEFT JOIN (SELECT codice_articolo, SUM(numero_per_giacenza) AS giacenza
+                       FROM carico_scarico_magazzino GROUP BY codice_articolo) g
+                 ON g.codice_articolo = m.codice_articolo
+          LEFT JOIN (SELECT codice_articolo, SUM(numero_per_in_giro) AS in_giro FROM (
+                       SELECT codice_articolo, numero_per_in_giro FROM dettaglio_trasferimento_progetti
+                       UNION ALL
+                       SELECT codice_articolo, numero_per_in_giro FROM dettaglio_trasferimento_attivita) x
+                      GROUP BY codice_articolo) ig
+                 ON ig.codice_articolo = m.codice_articolo";
+
+    // ------------------------------------------------------------ articoli
+
+    /**
+     * @param array<string,mixed> $filtri testo, tipologia, marca, rottamato,
+     *        in_giro (bool), disponibili (bool), ordine (chiave di COLONNE), verso (asc|desc)
+     * @return array<int,array<string,mixed>>
+     */
+    public static function articoli(array $filtri = []): array
+    {
+        Permessi::esigiAccesso();
+        $dove = [];
+        $par = [];
+        $testo = trim((string) ($filtri['testo'] ?? ''));
+        if ($testo !== '') {
+            $like = '%' . addcslashes($testo, '%_\\') . '%';
+            $dove[] = '(codice_articolo LIKE ? OR label_articolo LIKE ? OR marca LIKE ? OR modello LIKE ?)';
+            array_push($par, $like, $like, $like, $like);
+        }
+        if (($filtri['tipologia'] ?? '') !== '') {
+            $dove[] = 'codice_tipologia = ?';
+            $par[] = (string) $filtri['tipologia'];
+        }
+        if (($filtri['marca'] ?? '') !== '') {
+            $dove[] = 'marca = ?';
+            $par[] = (string) $filtri['marca'];
+        }
+        $rott = $filtri['rottamato'] ?? 'tutti';
+        if ($rott === 'rottamati') {
+            $dove[] = 'rottamato = 1';
+        } elseif ($rott === 'non-rottamati') {
+            $dove[] = 'rottamato = 0';
+        }
+        if (!empty($filtri['in_giro'])) {
+            $dove[] = 'in_giro > 0';
+        }
+        if (!empty($filtri['disponibili'])) {
+            $dove[] = 'disponibilita > 0';
+        }
+        $ordine = isset(self::COLONNE[$filtri['ordine'] ?? '']) ? $filtri['ordine'] : 'label_articolo';
+        $verso = ($filtri['verso'] ?? 'asc') === 'desc' ? 'DESC' : 'ASC';
+        return Db::righe(
+            'SELECT * FROM (' . self::SQL_ARTICOLI . ') v'
+            . ($dove !== [] ? ' WHERE ' . implode(' AND ', $dove) : '')
+            . " ORDER BY $ordine $verso, codice_articolo",
+            $par
+        );
+    }
+
+    /**
+     * I filtri dell'inventario letti dall'indirizzo, ripuliti. Li usano la
+     * pagina e il CSV, che così esporta esattamente quello che si vede.
+     *
+     * @param array<string,mixed> $get
+     * @return array<string,mixed>
+     */
+    public static function filtriDa(array $get): array
+    {
+        $s = static fn(string $k): string => is_string($get[$k] ?? null) ? trim($get[$k]) : '';
+        return [
+            'testo'       => $s('testo'),
+            'tipologia'   => $s('tipologia'),
+            'marca'       => $s('marca'),
+            'rottamato'   => isset(self::ROTTAMATI[$s('rottamato')]) ? $s('rottamato') : 'tutti',
+            'in_giro'     => $s('in_giro') === '1',
+            'disponibili' => $s('disponibili') === '1',
+            'ordine'      => isset(self::COLONNE[$s('ordine')]) ? $s('ordine') : 'label_articolo',
+            'verso'       => $s('verso') === 'desc' ? 'desc' : 'asc',
+        ];
+    }
+
+    /** @return array<string,mixed>|null */
+    public static function articolo(string $codice): ?array
+    {
+        Permessi::esigiAccesso();
+        return Db::riga('SELECT * FROM (' . self::SQL_ARTICOLI . ') v WHERE codice_articolo = ?', [$codice]);
+    }
+
+    public static function contaArticoli(): int
+    {
+        Permessi::esigiAccesso();
+        return (int) Db::valore('SELECT COUNT(*) FROM materiale');
+    }
+
+    /** @return array<int,string> */
+    public static function marche(): array
+    {
+        Permessi::esigiAccesso();
+        return array_column(Db::righe("SELECT DISTINCT marca FROM materiale WHERE marca IS NOT NULL AND marca <> '' ORDER BY marca"), 'marca');
+    }
+
+    /**
+     * Il codice proposto per un nuovo articolo, come computeAutoCode
+     * dell'originale: codice tipologia + dettaglio + anno di fabbricazione.
+     * Dettaglio: lunghezza su 3 cifre (corde, cordini, fettucce), NLL/CDE/VRL
+     * (ancoraggi), lettera della forma + SG/NG (moschettoni), DPI altrimenti.
+     *
+     * @param array<string,mixed> $d
+     */
+    public static function codiceAutomatico(array $d): string
+    {
+        $tip = strtoupper(trim((string) ($d['codice_tipologia'] ?? '')));
+        $anno = trim((string) ($d['anno_fabbricazione'] ?? ''));
+        if ($tip === '' || $anno === '') {
+            return '';
+        }
+        $prefisso = substr($tip, 0, 3);
+        if (in_array($prefisso, ['CRD', 'CDN', 'FTT'], true)) {
+            $suffisso = str_pad((string) max(0, (int) ($d['lunghezza_corda'] ?? 0)), 3, '0', STR_PAD_LEFT);
+        } elseif ($prefisso === 'NCR') {
+            $suffisso = ['anello' => 'NLL', 'coudee' => 'CDE', 'vrillee' => 'VRL'][$d['tipo_ancoraggio'] ?? ''] ?? '';
+        } elseif ($prefisso === 'MSC') {
+            $lettera = ['asimmetrico (D)' => 'D', 'falsamaglia' => 'F', 'HMS (Pera)' => 'P', 'simmetrico (ovale)' => 'O'][$d['forma_moschettone'] ?? ''] ?? '';
+            $sicura = (string) ($d['sicura_moschettone'] ?? '');
+            $suffisso = $lettera . ($sicura === '1' ? 'SG' : ($sicura === '0' ? 'NG' : ''));
+        } else {
+            $suffisso = 'DPI';
+        }
+        return $tip . $suffisso . $anno;
+    }
+
+    /**
+     * @param array<string,mixed> $d dal modulo; codice_articolo vuoto = automatico
+     * @return string il codice dell'articolo creato
+     * @throws RegolaEccezione
+     */
+    public static function creaArticolo(array $d): string
+    {
+        Permessi::esigi('articoli');
+        $v = self::validaArticolo($d);
+        $codice = trim((string) ($d['codice_articolo'] ?? ''));
+        if ($codice === '') {
+            $codice = self::codiceAutomatico($d);
+        }
+        if ($codice === '') {
+            throw new RegolaEccezione('Il codice articolo è obbligatorio.');
+        }
+        if (mb_strlen($codice) > 50) {
+            throw new RegolaEccezione('Il codice articolo non può superare i 50 caratteri.');
+        }
+        try {
+            Db::esegui(
+                'INSERT INTO materiale (codice_articolo, codice_tipologia, marca, modello, anno_fabbricazione,
+                                        lunghezza_corda, tipo_ancoraggio, forma_moschettone, sicura_moschettone, note)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                [$codice, ...$v]
+            );
+        } catch (PDOException $e) {
+            if (($e->errorInfo[1] ?? 0) === 1062) {
+                throw new RegolaEccezione('Esiste già un articolo con questo codice: modificalo a mano o controlla i dati.');
+            }
+            throw $e;
+        }
+        return $codice;
+    }
+
+    /**
+     * Il codice non si modifica: è il riferimento di tutti i movimenti.
+     *
+     * @param array<string,mixed> $d
+     * @throws RegolaEccezione
+     */
+    public static function modificaArticolo(string $codice, array $d): void
+    {
+        Permessi::esigi('articoli');
+        $v = self::validaArticolo($d);
+        $n = Db::esegui(
+            'UPDATE materiale SET codice_tipologia = ?, marca = ?, modello = ?, anno_fabbricazione = ?, lunghezza_corda = ?,
+                    tipo_ancoraggio = ?, forma_moschettone = ?, sicura_moschettone = ?, note = ?
+              WHERE codice_articolo = ?',
+            [...$v, $codice]
+        )->rowCount();
+        if ($n === 0 && Db::valore('SELECT 1 FROM materiale WHERE codice_articolo = ?', [$codice]) === null) {
+            throw new RegolaEccezione('Articolo non trovato.');
+        }
+    }
+
+    /** @throws RegolaEccezione R-MAG-2 */
+    public static function eliminaArticolo(string $codice): void
+    {
+        Permessi::esigi('articoli');
+        if (Db::valore('SELECT 1 FROM materiale WHERE codice_articolo = ?', [$codice]) === null) {
+            throw new RegolaEccezione('Articolo non trovato.');
+        }
+        $n = (int) Db::valore(
+            'SELECT (SELECT COUNT(*) FROM carico_scarico_magazzino WHERE codice_articolo = :a)
+                  + (SELECT COUNT(*) FROM dettaglio_trasferimento_attivita WHERE codice_articolo = :b)
+                  + (SELECT COUNT(*) FROM dettaglio_trasferimento_progetti WHERE codice_articolo = :c)',
+            ['a' => $codice, 'b' => $codice, 'c' => $codice]
+        );
+        if ($n > 0) {
+            throw new RegolaEccezione("Impossibile eliminare l'articolo $codice: ha $n movimenti registrati (carico/scarico, attività o progetti).");
+        }
+        Db::esegui('DELETE FROM materiale WHERE codice_articolo = ?', [$codice]);
+    }
+
+    // ------------------------------------------------------ carico/scarico
+
+    /**
+     * @param array{testo?:string,tipo?:string,codice?:string} $filtri
+     * @return array<int,array<string,mixed>> dal più recente
+     */
+    public static function movimenti(array $filtri = []): array
+    {
+        Permessi::esigiAccesso();
+        $dove = [];
+        $par = [];
+        if (in_array($filtri['tipo'] ?? '', ['Carico', 'Scarico'], true)) {
+            $dove[] = 'c.carico_scarico = ?';
+            $par[] = $filtri['tipo'];
+        }
+        if (($filtri['codice'] ?? '') !== '') {
+            $dove[] = 'c.codice_articolo = ?';
+            $par[] = $filtri['codice'];
+        }
+        $testo = trim((string) ($filtri['testo'] ?? ''));
+        if ($testo !== '') {
+            $like = '%' . addcslashes($testo, '%_\\') . '%';
+            $dove[] = '(c.codice_articolo LIKE ? OR a.label_articolo LIKE ?)';
+            array_push($par, $like, $like);
+        }
+        return Db::righe(
+            'SELECT c.id_carico_scarico_materiale AS id, c.carico_scarico, c.codice_articolo,
+                    IF(c.carico_scarico = \'Carico\', c.pezzi_nuovi, c.pezzi_rottamati) AS pezzi,
+                    COALESCE(c.data_carico, c.data_scarico) AS data,
+                    a.label_articolo, a.giacenza
+               FROM carico_scarico_magazzino c
+               LEFT JOIN (' . self::SQL_ARTICOLI . ') a ON a.codice_articolo = c.codice_articolo'
+            . ($dove !== [] ? ' WHERE ' . implode(' AND ', $dove) : '')
+            . ' ORDER BY data DESC, c.id_carico_scarico_materiale',
+            $par
+        );
+    }
+
+    /** @return array<string,mixed>|null */
+    public static function movimento(string $id): ?array
+    {
+        Permessi::esigiAccesso();
+        return Db::riga(
+            'SELECT id_carico_scarico_materiale AS id, carico_scarico, codice_articolo,
+                    IF(carico_scarico = \'Carico\', pezzi_nuovi, pezzi_rottamati) AS pezzi,
+                    COALESCE(data_carico, data_scarico) AS data
+               FROM carico_scarico_magazzino WHERE id_carico_scarico_materiale = ?',
+            [$id]
+        );
+    }
+
+    /**
+     * Registra (id null) o modifica un carico o uno scarico.
+     *
+     * @return int|null la giacenza che c'era prima di uno scarico più grande
+     *         di lei, per l'avviso; null se non c'è niente da segnalare
+     * @throws RegolaEccezione
+     */
+    public static function registraMovimento(?string $id, string $tipo, string $codice, string $pezzi, string $data): ?int
+    {
+        Permessi::esigi('carico_scarico');
+        if (!in_array($tipo, ['Carico', 'Scarico'], true)) {
+            throw new RegolaEccezione('Seleziona Carico o Scarico.');
+        }
+        if ($codice === '') {
+            throw new RegolaEccezione('Seleziona un articolo.');
+        }
+        $pezzi = trim($pezzi);
+        if (!ctype_digit($pezzi) || (int) $pezzi <= 0 || (int) $pezzi > 1000000) {
+            throw new RegolaEccezione('Inserisci un numero di pezzi maggiore di 0.');
+        }
+        $n = (int) $pezzi;
+        $d = DateTimeImmutable::createFromFormat('!Y-m-d', $data);
+        if ($data === '' || $d === false || $d->format('Y-m-d') !== $data) {
+            throw new RegolaEccezione('La data è obbligatoria.');
+        }
+        return Db::transazione(static function () use ($id, $tipo, $codice, $n, $data): ?int {
+            if (Db::valore('SELECT 1 FROM materiale WHERE codice_articolo = ? FOR UPDATE', [$codice]) === null) {
+                throw new RegolaEccezione('Articolo non trovato.');
+            }
+            // La giacenza senza il movimento che si sta modificando.
+            $giacenza = (int) Db::valore(
+                'SELECT COALESCE(SUM(numero_per_giacenza), 0) FROM carico_scarico_magazzino
+                  WHERE codice_articolo = ? AND id_carico_scarico_materiale <> ?',
+                [$codice, $id ?? '']
+            );
+            $valori = $tipo === 'Carico' ? [$n, null, $data, null] : [null, $n, null, $data];
+            if ($id === null) {
+                Db::esegui(
+                    'INSERT INTO carico_scarico_magazzino (id_carico_scarico_materiale, carico_scarico, codice_articolo,
+                            pezzi_nuovi, pezzi_rottamati, data_carico, data_scarico) VALUES (?, ?, ?, ?, ?, ?, ?)',
+                    [Testo::uuid(), $tipo, $codice, ...$valori]
+                );
+            } else {
+                $c = Db::esegui(
+                    'UPDATE carico_scarico_magazzino SET carico_scarico = ?, codice_articolo = ?, pezzi_nuovi = ?,
+                            pezzi_rottamati = ?, data_carico = ?, data_scarico = ? WHERE id_carico_scarico_materiale = ?',
+                    [$tipo, $codice, ...$valori, $id]
+                )->rowCount();
+                if ($c === 0 && Db::valore('SELECT 1 FROM carico_scarico_magazzino WHERE id_carico_scarico_materiale = ?', [$id]) === null) {
+                    throw new RegolaEccezione('Movimento non trovato.');
+                }
+            }
+            return $tipo === 'Scarico' && $n > $giacenza ? $giacenza : null;
+        });
+    }
+
+    public static function eliminaMovimento(string $id): void
+    {
+        Permessi::esigi('carico_scarico');
+        Db::esegui('DELETE FROM carico_scarico_magazzino WHERE id_carico_scarico_materiale = ?', [$id]);
+    }
+
+    // ------------------------------------------------------------- interni
+
+    /**
+     * Gli stessi controlli dei due moduli dell'originale (nuovo e modifica).
+     * I campi che non riguardano la tipologia scelta si azzerano.
+     *
+     * @param array<string,mixed> $d
+     * @return array<int,mixed> tipologia, marca, modello, anno, lunghezza, ancoraggio, forma, sicura, note
+     * @throws RegolaEccezione
+     */
+    private static function validaArticolo(array $d): array
+    {
+        $tip = strtoupper(trim((string) ($d['codice_tipologia'] ?? '')));
+        if ($tip === '' || Db::valore('SELECT 1 FROM tipologia_materiale WHERE codice_tipologia = ?', [$tip]) === null) {
+            throw new RegolaEccezione('Seleziona una tipologia.');
+        }
+        $anno = trim((string) ($d['anno_fabbricazione'] ?? ''));
+        if (!ctype_digit($anno) || (int) $anno < 1950 || (int) $anno > 9999) {
+            throw new RegolaEccezione("L'anno di fabbricazione è obbligatorio (intero ≥ 1950).");
+        }
+        $prefisso = substr($tip, 0, 3);
+        $lunghezza = $ancoraggio = $forma = $sicura = null;
+        if (in_array($prefisso, ['CRD', 'CDN', 'FTT'], true)) {
+            $l = trim((string) ($d['lunghezza_corda'] ?? ''));
+            if (!ctype_digit($l) || (int) $l > 999999) {
+                throw new RegolaEccezione('Inserisci una lunghezza valida (intero ≥ 0).');
+            }
+            $lunghezza = (int) $l;
+        } elseif ($prefisso === 'NCR') {
+            $ancoraggio = (string) ($d['tipo_ancoraggio'] ?? '');
+            if (!in_array($ancoraggio, self::ANCORAGGI, true)) {
+                throw new RegolaEccezione('Seleziona il tipo di ancoraggio.');
+            }
+        } elseif ($prefisso === 'MSC') {
+            $forma = (string) ($d['forma_moschettone'] ?? '');
+            if (!in_array($forma, self::FORME, true)) {
+                throw new RegolaEccezione('Seleziona la forma del moschettone.');
+            }
+            $s = (string) ($d['sicura_moschettone'] ?? '');
+            if ($s !== '0' && $s !== '1') {
+                throw new RegolaEccezione('Indica se il moschettone ha la sicura.');
+            }
+            $sicura = (int) $s;
+        }
+        $marca = trim((string) ($d['marca'] ?? ''));
+        $modello = trim((string) ($d['modello'] ?? ''));
+        if (mb_strlen($marca) > 100 || mb_strlen($modello) > 100) {
+            throw new RegolaEccezione('Marca e modello non possono superare i 100 caratteri.');
+        }
+        $note = trim((string) ($d['note'] ?? ''));
+        return [$tip, $marca ?: null, $modello ?: null, (int) $anno, $lunghezza, $ancoraggio, $forma, $sicura, $note ?: null];
+    }
+}

@@ -6,11 +6,11 @@ AGPL-3.0, © 2026 POPORNI). L'originale è React + Supabase (PostgreSQL, Auth,
 Storage, una Edge Function). Questo documento dice dove è finita ogni regola
 dell'originale, così la riscrittura si può verificare voce per voce.
 
-Stato (0.3.0): **schema** fatto e provato; **accesso, utenze e permessi**
-fatti e provati (§8); **soci e periodi di attività** fatti e provati (§9).
-Del resto le colonne "Destinazione PHP" qui sotto sono il progetto da
-seguire. Fatti finora: F-01…F-05, F-27, F-28, le regole R-SOCI-1…6 e le
-policy 36–43 e 45.
+Stato (0.4.0): **schema** fatto e provato; **accesso, utenze e permessi**
+(§8), **soci e periodi di attività** (§9) e **magazzino** (§10) fatti e
+provati. Del resto le colonne "Destinazione PHP" qui sotto sono il progetto
+da seguire. Fatti finora: F-01…F-05, F-27, F-28, le regole R-SOCI-1…6 e
+R-MAG-1…3, le viste materiale_v e magazzinieri_v, le policy 6–17, 34–43 e 45.
 
 ---
 
@@ -400,3 +400,61 @@ organizza. «Partecipante» invece viene dalla tabella `partecipanti`.
 - Lo storico e i progetti della scheda sono provati con righe inserite
   direttamente nel database: le pagine di attività e progetti non ci sono
   ancora.
+
+---
+
+## 10. Magazzino (0.4.0)
+
+Classi `Magazzino` (articoli, carichi e scarichi), `Tipologie`,
+`Magazzinieri`. Pagine `magazzino` (inventario), `articolo`,
+`articolo-modulo`, `carico-scarico`, `movimento`, `tipologie`,
+`magazzinieri`, più `magazzino-csv`, `carico-scarico-csv` e
+`magazzino-stampa`. Prove: `prove/prova-magazzino.php`, 84 verifiche via
+HTTP.
+
+**Permessi nel punto di scrittura.** Ogni metodo che scrive chiama
+`Permessi::esigi()` con la sua chiave: `tipi_articolo` per le tipologie,
+`articoli` per creare, modificare ed eliminare articoli, `carico_scarico`
+per i movimenti. I magazzinieri li gestisce solo l'admin (policy 35).
+Leggere è per tutti gli utenti collegati, come nell'originale.
+
+**materiale_v** è la costante `Magazzino::SQL_ARTICOLI`, usata da
+inventario, scheda, modulo del movimento, CSV e stampa: non possono
+mostrare numeri diversi. L'etichetta riproduce `concat` e `trim_scale` di
+PostgreSQL: «60.00» diventa «60», «12.50» diventa «12.5».
+
+**Codice automatico.** `Magazzino::codiceAutomatico()` è la regola di
+`computeAutoCode` dell'originale. `assets/js/articolo.js` la ripete solo
+per l'anteprima nel modulo; se il codice resta vuoto lo calcola il server.
+
+### Differenze dall'originale, dichiarate
+
+| Cosa | Originale | GIC-PHP | Perché |
+|---|---|---|---|
+| Stampa giacenza | PDF generato nel browser (jsPDF) | pagina da stampare, A4 orizzontale; «Salva come PDF» del browser | nessuna libreria sul server; stesse colonne e stesso ordine |
+| Pagina Tipologie | solo admin, anche se il permesso `tipi_articolo` è dato ad altri | aperta a chi ha il permesso | nell'originale il permesso dato a un non admin non aveva una pagina dove usarlo |
+| Ordinamento dell'inventario | clic sull'intestazione, in memoria | clic sull'intestazione, nell'indirizzo | si conserva ricaricando e vale anche per il CSV |
+| Scelta dell'articolo in un movimento | elenco con ricerca | menu a tendina con etichetta, codice e giacenza | niente JavaScript necessario |
+
+### Aggiunte rispetto all'originale
+
+1. **Lo scarico oltre la giacenza si segnala dopo il salvataggio**, con la
+   giacenza che c'era: l'originale lo diceva mentre si scriveva. Il
+   movimento si registra comunque, come prima.
+2. **I campi che non c'entrano con la tipologia si azzerano** anche se
+   arrivano nel POST (per esempio una lunghezza su un moschettone).
+3. **Pezzi, data e articolo di un movimento si controllano nel server**:
+   l'originale li controllava nel modulo React.
+
+### Limiti noti
+
+- **La movimentazione** (consegne e riconsegne su attività e progetti,
+  R-GIRO-1/2, permesso `movimentazione`) arriverà con attività e progetti.
+  Il numero «in giro» c'è già: è calcolato sui trasferimenti, provato con
+  righe inserite direttamente nel database.
+- **La scheda dell'articolo non ha ancora la sezione «Attività e progetti»**
+  (dove si trova in giro, chi l'ha preso), per lo stesso motivo.
+- **«Rottamato» non si imposta da nessuna pagina**, come nell'originale:
+  arriva dai dati importati. Si vede e si filtra.
+- **Il logo del gruppo nella stampa** manca: i loghi arriveranno con la
+  pagina Configurazione.
