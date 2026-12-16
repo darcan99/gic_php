@@ -15,7 +15,7 @@ declare(strict_types=1);
  *                  I loghi stanno su disco in dati/loghi/ (decisione D7),
  *                  fuori dal database; dati/ ha un .htaccess che nega
  *                  l'accesso diretto e li serve la pagina «logo».
- *  Versione .....: 0.5.0
+ *  Versione .....: 0.7.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -23,6 +23,7 @@ declare(strict_types=1);
  *  0.2.0  2026-12-16  D.Candela  Prima stesura: solo gruppo().
  *  0.5.0  2026-12-16  D.Candela  Scrittura: gruppo, interruttori, livelli,
  *                                loghi.
+ *  0.7.0  2026-12-16  D.Candela  cartellaDati(), usata anche dall'importazione.
  * ============================================================================
  */
 
@@ -221,15 +222,27 @@ final class Configurazione
 
     private static function preparaCartella(): string
     {
-        $cartella = self::cartellaLoghi();
+        return self::cartellaDati('loghi');
+    }
+
+    /**
+     * Una sottocartella di dati/, creata se manca. Alla prima volta nasce
+     * anche dati/.htaccess: su Apache i file in dati/ non si aprono
+     * dall'indirizzo (i loghi li serve la pagina «logo»; le importazioni
+     * in attesa non si servono affatto).
+     */
+    public static function cartellaDati(string $sotto): string
+    {
+        if (!preg_match('/^[a-z]+$/', $sotto)) {
+            throw new InvalidArgumentException("Nome di cartella non valido: $sotto");
+        }
+        $cartella = GIC_ROOT . '/dati/' . $sotto;
         if (!is_dir($cartella) && !@mkdir($cartella, 0775, true) && !is_dir($cartella)) {
             throw new RuntimeException("Impossibile creare la cartella $cartella");
         }
-        // Su Apache i file in dati/ non si aprono dall'indirizzo: li serve
-        // la pagina «logo», che controlla il nome.
-        $htaccess = dirname($cartella) . '/.htaccess';
+        $htaccess = GIC_ROOT . '/dati/.htaccess';
         if (!is_file($htaccess)) {
-            file_put_contents($htaccess, "# Creato da GIC-PHP: i loghi li serve index.php?p=logo.\n"
+            file_put_contents($htaccess, "# Creato da GIC-PHP: niente in dati/ si apre dall'indirizzo.\n"
                 . "<IfModule mod_authz_core.c>\n    Require all denied\n</IfModule>\n"
                 . "<IfModule !mod_authz_core.c>\n    Order deny,allow\n    Deny from all\n</IfModule>\n");
         }

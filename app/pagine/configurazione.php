@@ -10,12 +10,13 @@ declare(strict_types=1);
  *
  *                  Ogni sezione ha il suo modulo e la sua «azione»; dopo il
  *                  salvataggio si torna alla stessa sezione (ancora #…).
- *  Versione .....: 0.5.0
+ *  Versione .....: 0.7.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.5.0  2026-12-16  D.Candela  Prima stesura.
+ *  0.7.0  2026-12-16  D.Candela  Pulsante per importare una copia.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -208,6 +209,7 @@ $intestazione = static fn(string $icona, string $titolo, string $testo): string 
   <form method="post" action="index.php?p=configurazione" class="mb-3">
     <?= Auth::campoToken() ?>
     <button class="btn btn-primary" type="submit" name="azione" value="crea-backup"><i class="bi bi-download" aria-hidden="true"></i> Crea copia e scarica</button>
+    <a class="btn btn-outline-secondary" href="index.php?p=importa"><i class="bi bi-upload" aria-hidden="true"></i> Importa una copia…</a>
   </form>
   <?php if ($copie !== []): ?>
   <ul class="list-group">

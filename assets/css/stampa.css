@@ -3,7 +3,7 @@
  *  File .........: assets/css/stampa.css
  *  Descrizione ..: Pagine da stampare (giacenza): A4 orizzontale, righe
  *                  sottili, intestazione della tabella ripetuta su ogni foglio.
- *  Versione .....: 0.5.0
+ *  Versione .....: 0.7.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ============================================================================ */
@@ -23,3 +23,14 @@ tr { page-break-inside: avoid; }
 .num { text-align: center; }
 .comandi { margin-bottom: 1rem; }
 @media print { body { margin: 0; } .comandi { display: none; } }
+
+/* 0.7.0 — rendiconto: sezioni, riquadri del riepilogo e barre. */
+h2 { color: var(--gic-blu, #1F3A5F); font-size: 12pt; margin: 1.2rem 0 .4rem; page-break-after: avoid; }
+.filtri { font-style: italic; }
+.riquadri { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.riquadri div { border: 1px solid #ccc; border-radius: 4px; padding: 4px 8px; }
+.riquadri b { display: block; font-size: 13pt; color: var(--gic-blu, #1F3A5F); }
+.barra { display: inline-flex; height: 9pt; vertical-align: middle; border: 1px solid #bbb; border-radius: 2px; overflow: hidden; min-width: 2px; }
+.barra .a { background: #FFF1A8; } .barra .u { background: #BBD6F2; }
+.barra .a, .barra .u { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+section { page-break-inside: auto; }

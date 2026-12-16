@@ -1,0 +1,414 @@
+<?php
+declare(strict_types=1);
+/**
+ * ============================================================================
+ *  GIC-PHP — Gestionale per gruppi speleologici
+ * ============================================================================
+ *  File .........: app/lib/Importazione.php
+ *  Descrizione ..: Carica i dati da una copia di sicurezza, SOSTITUENDO quelli
+ *                  presenti. Legge il file «gestionale-speleo-backup» sia
+ *                  dell'originale su Supabase sia di GIC-PHP (docs/ANALISI.md
+ *                  §6 e §13).
+ *
+ *                  Come ripristino_da_backup.sql dell'originale: si
+ *                  sostituiscono soci, magazzino, attività, progetti,
+ *                  pianificazione e movimentazione; della configurazione si
+ *                  copiano nome del gruppo, colori, interruttori dei soci e
+ *                  livelli dei permessi; NON si toccano le utenze (le
+ *                  password di Supabase non sono esportabili, quelle di
+ *                  GIC-PHP non stanno nelle copie) né i loghi.
+ *
+ *                  Differenze tra i due formati, gestite qui:
+ *                  - l'originale tiene i partecipanti in tre array per
+ *                    scheda (id_partecipanti, ospiti_partecipanti,
+ *                    soci_partecipanti): diventano righe di «partecipanti»
+ *                    passando da Partecipanti::salva (R-PART-2);
+ *                  - le date-ora di PostgreSQL (ISO con fuso) diventano UTC;
+ *                  - i vero/falso diventano 1/0;
+ *                  - le colonne che qui non esistono si ignorano e si
+ *                    elencano nell'anteprima.
+ *
+ *                  Sicurezza: solo admin; prima di sostituire si crea una
+ *                  copia di sicurezza dei dati attuali; tutto in una
+ *                  transazione con le chiavi esterne attive, quindi un
+ *                  errore lascia i dati com'erano.
+ *  Versione .....: 0.7.0
+ *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
+ *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
+ * ----------------------------------------------------------------------------
+ *  CRONOLOGIA
+ *  0.7.0  2026-12-16  D.Candela  Prima stesura.
+ * ============================================================================
+ */
+
+final class Importazione
+{
+    /** Tabelle sostituite, nell'ordine delle chiavi esterne (si svuotano al contrario). */
+    public const TABELLE = [
+        'tipologia_materiale', 'soci', 'soci_riservati', 'soci_periodi_attivita', 'magazzinieri',
+        'materiale', 'carico_scarico_magazzino', 'progetti', 'attivita', 'uscite_di_progetto',
+        'pianificazione', 'pianificazione_materiale',
+        'trasferimento_materiale_attivita', 'dettaglio_trasferimento_attivita',
+        'trasferimento_materiale_progetto', 'dettaglio_trasferimento_progetti',
+    ];
+
+    /** Schede con partecipanti: tabella → [tipo per Partecipanti, colonna id]. */
+    private const SCHEDE = [
+        'attivita'           => ['attivita', 'id_attivita'],
+        'uscite_di_progetto' => ['uscita', 'id_uscita'],
+        'progetti'           => ['progetto', 'id_progetto'],
+        'pianificazione'     => ['pianificazione', 'id_pianificazione'],
+    ];
+
+    /** Colonne dell'originale che diventano «partecipanti»: non si segnalano come ignorate. */
+    private const ARRAY_PARTECIPANTI = ['soci_partecipanti', 'id_partecipanti', 'ospiti_partecipanti'];
+
+    /** Tabelle del file che si leggono a parte o si lasciano fuori di proposito. */
+    private const NON_DATI = ['configurazione_gruppo', 'configurazione_permessi', 'partecipanti', 'utenti', 'profili_utenti',
+                              'schema_versione', 'backup_dati', 'tentativi_accesso'];
+
+    public const MAX_BYTE = 64 * 1024 * 1024;
+
+    // ------------------------------------------------------- file in attesa
+
+    /**
+     * Controlla il file caricato e lo mette in dati/importazioni/ in attesa
+     * della conferma. Restituisce il nome con cui ritrovarlo.
+     */
+    public static function accogli(string $percorsoTemporaneo, int $byte): string
+    {
+        Permessi::esigiAdmin();
+        if ($byte <= 0 || $byte > self::MAX_BYTE) {
+            throw new RegolaEccezione('Il file è vuoto o supera i ' . (self::MAX_BYTE >> 20) . ' MB.');
+        }
+        self::leggi((string) file_get_contents($percorsoTemporaneo));
+        $nome = 'import-' . gmdate('YmdHis') . '-' . bin2hex(random_bytes(6)) . '.json';
+        $destinazione = Configurazione::cartellaDati('importazioni') . '/' . $nome;
+        if (!@copy($percorsoTemporaneo, $destinazione)) {
+            throw new RuntimeException('Impossibile salvare il file da importare in dati/importazioni/.');
+        }
+        self::pulisciVecchi($nome);
+        return $nome;
+    }
+
+    /** Il contenuto di un file in attesa, già controllato. @return array<string,mixed> */
+    public static function inAttesa(string $nome): array
+    {
+        Permessi::esigiAdmin();
+        return self::leggi((string) file_get_contents(self::percorso($nome)));
+    }
+
+    public static function scarta(string $nome): void
+    {
+        Permessi::esigiAdmin();
+        $p = self::percorso($nome);
+        if (is_file($p)) {
+            @unlink($p);
+        }
+    }
+
+    // ----------------------------------------------------------- anteprima
+
+    /**
+     * Cosa succederebbe: righe nel file e righe attuali per tabella,
+     * colonne ignorate, avvisi. Non scrive niente.
+     *
+     * @param array<string,mixed> $dati
+     * @return array{origine:string,versione:string,creato:string,tabelle:list<array{tabella:string,nel_file:int,attuali:int}>,ignorate:array<string,list<string>>,avvisi:list<string>}
+     */
+    public static function anteprima(array $dati): array
+    {
+        Permessi::esigiAdmin();
+        $t = $dati['tabelle'];
+        $tabelle = [];
+        $ignorate = [];
+        foreach ([...self::TABELLE, 'partecipanti'] as $nome) {
+            $nelFile = $nome === 'partecipanti' ? self::contaPartecipanti($t) : count($t[$nome] ?? []);
+            $tabelle[] = ['tabella' => $nome, 'nel_file' => $nelFile, 'attuali' => (int) Db::valore("SELECT COUNT(*) FROM `$nome`")];
+            if ($nome !== 'partecipanti' && !empty($t[$nome])) {
+                // Anche le colonne calcolate (label_socio, numero_per_in_giro…): non si copiano, si ricalcolano, quindi non sono «ignorate».
+                $colonne = array_column(Db::righe('SELECT column_name AS c FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ?', [$nome]), 'c');
+                $extra = array_diff(array_keys((array) $t[$nome][0]), $colonne, self::ARRAY_PARTECIPANTI);
+                if ($extra !== []) {
+                    $ignorate[$nome] = array_values($extra);
+                }
+            }
+        }
+        $avvisi = [];
+        $mancanti = array_values(array_filter(['soci', 'materiale', 'attivita', 'progetti'], static fn(string $n): bool => !array_key_exists($n, $t)));
+        if ($mancanti !== []) {
+            $avvisi[] = 'Il file non contiene le tabelle ' . implode(', ', $mancanti) . ': dopo l\'importazione resteranno vuote.';
+        }
+        $sconosciute = array_values(array_diff(array_keys($t), self::TABELLE, self::NON_DATI));
+        if ($sconosciute !== []) {
+            $avvisi[] = 'Tabelle del file che GIC-PHP non conosce e non importa: ' . implode(', ', $sconosciute) . '.';
+        }
+        return [
+            'origine'  => self::daGicPhp($t) ? 'GIC-PHP' : 'Gestionale Speleo (Supabase)',
+            'versione' => (string) ($dati['versione_app'] ?? '?'),
+            'creato'   => (string) ($dati['creato_il'] ?? '?'),
+            'tabelle'  => $tabelle,
+            'ignorate' => $ignorate,
+            'avvisi'   => $avvisi,
+        ];
+    }
+
+    // -------------------------------------------------------- importazione
+
+    /**
+     * Sostituisce i dati. Prima crea una copia di sicurezza di quelli
+     * attuali; poi, in una transazione, svuota e ricarica le tabelle.
+     *
+     * @param array<string,mixed> $dati
+     * @return array{backup:int,righe:array<string,int>,avvisi:list<string>}
+     */
+    public static function importa(array $dati): array
+    {
+        Permessi::esigiAdmin();
+        @set_time_limit(300);
+        $backup = Backup::crea();
+        $t = $dati['tabelle'];
+        $avvisi = [];
+
+        $righe = Db::transazione(static function () use ($t, &$avvisi): array {
+            // Le utenze restano: si ricorda a che socio era collegata ognuna, per ricollegarla dopo.
+            $collegamenti = Db::righe('SELECT id_utente, id_socio FROM utenti WHERE id_socio IS NOT NULL');
+            Db::esegui('DELETE FROM partecipanti');
+            foreach (array_reverse(self::TABELLE) as $nome) {
+                Db::esegui("DELETE FROM `$nome`");
+            }
+            $contate = [];
+            foreach (self::TABELLE as $nome) {
+                $contate[$nome] = self::caricaTabella($nome, (array) ($t[$nome] ?? []));
+            }
+            $contate['partecipanti'] = self::caricaPartecipanti($t, $avvisi);
+            self::caricaConfigurazione($t);
+
+            $persi = 0;
+            foreach ($collegamenti as $c) {
+                if (Db::valore('SELECT 1 FROM soci WHERE id_socio = ?', [$c['id_socio']]) !== null) {
+                    Db::esegui('UPDATE utenti SET id_socio = ? WHERE id_utente = ?', [$c['id_socio'], $c['id_utente']]);
+                } else {
+                    $persi++;
+                }
+            }
+            if ($persi > 0) {
+                $avvisi[] = "$persi utenze erano collegate a soci che nel file non ci sono: vanno ricollegate dalla pagina Utenze.";
+            }
+            return $contate;
+        });
+
+        // R-GIRO: i dati dell'originale li garantiva un trigger, ma un file
+        // vecchio o ritoccato a mano può avere saldi negativi. Si segnala.
+        foreach (['attivita' => 'id_attivita', 'progetto' => 'id_progetto'] as $tipo => $col) {
+            $tab = $tipo === 'attivita' ? 'attivita' : 'progetti';
+            foreach (array_column(Db::righe("SELECT $col AS id FROM $tab"), 'id') as $id) {
+                try {
+                    Movimentazione::verificaInGiro($tipo, (string) $id);
+                } catch (RegolaEccezione $ex) {
+                    $avvisi[] = $ex->getMessage();
+                }
+            }
+        }
+        Permessi::dimentica();
+        return ['backup' => $backup, 'righe' => $righe, 'avvisi' => $avvisi];
+    }
+
+    // ---------------------------------------------------------------- interni
+
+    /** @return array<string,mixed> */
+    private static function leggi(string $testo): array
+    {
+        try {
+            $dati = json_decode($testo, true, 64, JSON_THROW_ON_ERROR | JSON_BIGINT_AS_STRING);
+        } catch (JsonException) {
+            throw new RegolaEccezione('Il file non è un JSON valido: è una copia di sicurezza scaricata da Configurazione?');
+        }
+        if (!is_array($dati) || ($dati['formato'] ?? null) !== 'gestionale-speleo-backup' || !is_array($dati['tabelle'] ?? null)) {
+            throw new RegolaEccezione('Il file non è una copia di sicurezza di Gestionale Speleo o di GIC-PHP (manca «formato: gestionale-speleo-backup»).');
+        }
+        foreach ($dati['tabelle'] as $nome => $righe) {
+            if (!is_array($righe) || ($righe !== [] && !array_is_list($righe))) {
+                throw new RegolaEccezione("Nel file la tabella «{$nome}» non è un elenco di righe.");
+            }
+        }
+        return $dati;
+    }
+
+    private static function daGicPhp(array $t): bool
+    {
+        return array_key_exists('partecipanti', $t) || array_key_exists('utenti', $t);
+    }
+
+    private static function contaPartecipanti(array $t): int
+    {
+        if (self::daGicPhp($t)) {
+            return count($t['partecipanti'] ?? []);
+        }
+        $n = 0;
+        foreach (array_keys(self::SCHEDE) as $tab) {
+            foreach ((array) ($t[$tab] ?? []) as $r) {
+                $n += max(count((array) ($r['id_partecipanti'] ?? [])) + count((array) ($r['ospiti_partecipanti'] ?? [])),
+                          count((array) ($r['soci_partecipanti'] ?? [])));
+            }
+        }
+        return $n;
+    }
+
+    /** Colonne scrivibili della tabella con il loro tipo. @return array<string,string> */
+    private static function colonne(string $tabella): array
+    {
+        static $cache = [];
+        return $cache[$tabella] ??= array_column(Db::righe(
+            "SELECT column_name AS c, data_type AS t FROM information_schema.columns
+              WHERE table_schema = DATABASE() AND table_name = ? AND extra NOT LIKE '%GENERATED%'
+              ORDER BY ordinal_position", [$tabella]), 't', 'c');
+    }
+
+    /** @param list<array<string,mixed>> $righe */
+    private static function caricaTabella(string $tabella, array $righe): int
+    {
+        $colonne = self::colonne($tabella);
+        $preparate = [];
+        foreach ($righe as $i => $r) {
+            $usate = array_values(array_intersect(array_keys((array) $r), array_keys($colonne)));
+            if ($usate === []) {
+                continue;
+            }
+            $firma = implode(',', $usate);
+            $preparate[$firma] ??= Db::pdo()->prepare("INSERT INTO `$tabella` (`" . implode('`, `', $usate) . '`) VALUES ('
+                . implode(', ', array_fill(0, count($usate), '?')) . ')');
+            $valori = array_map(static fn(string $c) => self::valore($r[$c], $colonne[$c]), $usate);
+            try {
+                $preparate[$firma]->execute($valori);
+            } catch (PDOException $ex) {
+                throw new RegolaEccezione("Importazione annullata, i dati non sono cambiati. Tabella «{$tabella}», riga " . ($i + 1)
+                    . ': ' . self::spiega($ex));
+            }
+        }
+        return count($righe);
+    }
+
+    private static function valore(mixed $v, string $tipo): mixed
+    {
+        if ($v === null) {
+            return null;
+        }
+        if (is_bool($v)) {
+            return $v ? 1 : 0;
+        }
+        if (is_array($v)) {
+            return json_encode($v, JSON_UNESCAPED_UNICODE);
+        }
+        switch ($tipo) {
+            case 'date':
+                return substr((string) $v, 0, 10);
+            case 'datetime':
+            case 'timestamp':
+                try {
+                    return (new DateTimeImmutable((string) $v, new DateTimeZone('UTC')))->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
+                } catch (Exception) {
+                    return null;
+                }
+            case 'tinyint':
+                return in_array($v, ['t', 'true'], true) ? 1 : (in_array($v, ['f', 'false'], true) ? 0 : $v);
+        }
+        return $v;
+    }
+
+    /** Un messaggio comprensibile per gli errori più probabili. */
+    private static function spiega(PDOException $ex): string
+    {
+        $codice = (int) ($ex->errorInfo[1] ?? 0);
+        return match ($codice) {
+            1062 => 'una riga ripete un valore che deve essere unico (' . ($ex->errorInfo[2] ?? '') . ').',
+            1452 => 'la riga rimanda a un dato che nel file non c\'è (' . ($ex->errorInfo[2] ?? '') . ').',
+            3819 => 'la riga non rispetta un controllo dei dati (' . ($ex->errorInfo[2] ?? '') . ').',
+            default => (string) ($ex->errorInfo[2] ?? $ex->getMessage()),
+        };
+    }
+
+    /** @param list<string> $avvisi */
+    private static function caricaPartecipanti(array $t, array &$avvisi): int
+    {
+        if (self::daGicPhp($t)) {
+            return self::caricaTabella('partecipanti', (array) ($t['partecipanti'] ?? []));
+        }
+        $socio = array_flip(array_map('intval', array_column(Db::righe('SELECT id_socio FROM soci'), 'id_socio')));
+        $n = 0;
+        $scartati = 0;
+        foreach (self::SCHEDE as $tab => [$tipo, $colId]) {
+            foreach ((array) ($t[$tab] ?? []) as $r) {
+                $ids = array_map('intval', array_filter((array) ($r['id_partecipanti'] ?? []), 'is_numeric'));
+                $buoni = array_values(array_filter($ids, static fn(int $id): bool => isset($socio[$id])));
+                $scartati += count($ids) - count($buoni);
+                $ospiti = array_values(array_filter(array_map('strval', (array) ($r['ospiti_partecipanti'] ?? [])), static fn(string $s): bool => trim($s) !== ''));
+                if ($ids === [] && $ospiti === []) {
+                    // Schede più vecchie dei due array: solo i nomi, che R-PART-2 riconduce ai soci.
+                    $ospiti = array_values(array_filter(array_map('strval', (array) ($r['soci_partecipanti'] ?? [])), static fn(string $s): bool => trim($s) !== ''));
+                }
+                if ($buoni === [] && $ospiti === []) {
+                    continue;
+                }
+                Partecipanti::salva($tipo, (string) $r[$colId], ['soci' => $buoni, 'ospiti' => $ospiti]);
+                $n += (int) Db::valore('SELECT COUNT(*) FROM partecipanti WHERE ' . Partecipanti::COLONNE[$tipo] . ' = ?', [$r[$colId]]);
+            }
+        }
+        if ($scartati > 0) {
+            $avvisi[] = "$scartati partecipanti rimandavano a soci che nel file non ci sono: sono stati tralasciati.";
+        }
+        return $n;
+    }
+
+    private static function caricaConfigurazione(array $t): void
+    {
+        $g = $t['configurazione_gruppo'][0] ?? null;
+        if (is_array($g)) {
+            $campi = [];
+            $valori = [];
+            foreach (['nome_gruppo', 'colore_giallo_logo', 'colore_giallo_sfondo', 'colore_blu_logo', 'colore_blu_sfondo'] as $c) {
+                $v = $g[$c] ?? null;
+                if (is_string($v) && $v !== '' && ($c === 'nome_gruppo' || preg_match('/^#[0-9A-Fa-f]{6}$/', $v))) {
+                    $campi[] = "$c = ?";
+                    $valori[] = $c === 'nome_gruppo' ? mb_substr(trim($v), 0, 200) : $v;
+                }
+            }
+            foreach (['pagina_soci_utenti', 'contatti_soci_utenti'] as $c) {
+                if (isset($g[$c])) {
+                    $campi[] = "$c = ?";
+                    $valori[] = self::valore($g[$c], 'tinyint') ? 1 : 0;
+                }
+            }
+            if ($campi !== []) {
+                Db::esegui('UPDATE configurazione_gruppo SET ' . implode(', ', $campi) . ' WHERE id = 1', $valori);
+            }
+        }
+        foreach ((array) ($t['configurazione_permessi'] ?? []) as $p) {
+            if (is_string($p['chiave'] ?? null) && isset(Configurazione::LIVELLI[$p['livello'] ?? ''])) {
+                Db::esegui('UPDATE configurazione_permessi SET livello = ? WHERE chiave = ?', [$p['livello'], $p['chiave']]);
+            }
+        }
+    }
+
+    private static function percorso(string $nome): string
+    {
+        if (!preg_match('/^import-\d{14}-[0-9a-f]{12}\.json$/', $nome)) {
+            throw new RegolaEccezione('File da importare non trovato: caricalo di nuovo.');
+        }
+        $p = Configurazione::cartellaDati('importazioni') . '/' . $nome;
+        if (!is_file($p)) {
+            throw new RegolaEccezione('File da importare non trovato: caricalo di nuovo.');
+        }
+        return $p;
+    }
+
+    /** I file in attesa da più di un giorno si cancellano. */
+    private static function pulisciVecchi(string $tranne): void
+    {
+        foreach (glob(Configurazione::cartellaDati('importazioni') . '/import-*.json') ?: [] as $f) {
+            if (basename($f) !== $tranne && filemtime($f) < time() - 86400) {
+                @unlink($f);
+            }
+        }
+    }
+}

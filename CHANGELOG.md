@@ -1,5 +1,20 @@
 # Cronologia
 
+## 0.7.0 — 2026-12-16
+
+Rendiconto e importazione. Dettagli e differenze dall'originale in
+`docs/ANALISI.md` §13.
+
+- **Rendiconto**: riepilogo, filtri per anno, origine, tipo, mesi e
+  progetti; calendario; grafici per mese, tipo e progetto; presenze;
+  elenco completo; materiale in giro. Un CSV per sezione, con le colonne
+  dell'originale, e una pagina da stampare o salvare in PDF.
+- **Importazione** (solo admin, da Configurazione → Copie di sicurezza):
+  copie dell'originale e di GIC-PHP, con anteprima, conferma esplicita,
+  copia di sicurezza automatica prima di sostituire e annullamento
+  completo in caso di errore. Le utenze non cambiano.
+- Le prove di configurazione leggono la versione da `app/bootstrap.php`.
+
 ## 0.6.0 — 2026-12-16
 
 Attività, progetti, uscite e movimentazione del materiale. Dettagli e

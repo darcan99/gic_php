@@ -13,12 +13,13 @@ declare(strict_types=1);
  *
  *                  Uso:
  *                    php prove/prova-configurazione.php RADICE_WEB URL_RADICE DB_HOST DB_PORTA DB_UTENTE [DB_PASSWORD]
- *  Versione .....: 0.5.0
+ *  Versione .....: 0.7.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.5.0  2026-12-16  D.Candela  Prima stesura.
+ *  0.7.0  2026-12-16  D.Candela  La versione attesa si legge da bootstrap.php.
  * ============================================================================
  */
 
@@ -47,6 +48,12 @@ function nomeLogo(PDO $db, string $colonna): string
 }
 
 $png = (string) file_get_contents(dirname(__DIR__) . '/assets/img/icona.png');
+/** La versione scritta in app/bootstrap.php, così la prova non va ritoccata a ogni versione. */
+function versioneApp(): string
+{
+    return preg_match("/define\\('GIC_VERSIONE', '([^']+)'\\)/", (string) file_get_contents(dirname(__DIR__) . '/app/bootstrap.php'), $m) ? $m[1] : '?';
+}
+
 $server = new PDO("mysql:host=$dbHost;port=$dbPorta;charset=utf8mb4", $dbUtente, $dbPassword,
     [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 $server->exec("CREATE DATABASE `$sigla` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
@@ -230,7 +237,7 @@ try {
     $r = $admin->get("index.php?p=backup-scarica&id=$id");
     $json = json_decode($r['corpo'], true);
     verifica(is_array($json) && str_contains($r['intestazioni'], 'attachment; filename="backup_gruppo-grotte-prova_' . date('Y-m-d_')), 'un file JSON con il nome del gruppo e la data', $esito, substr($r['intestazioni'], -200));
-    verifica(($json['formato'] ?? '') === 'gestionale-speleo-backup' && ($json['versione_app'] ?? '') === '0.5.0'
+    verifica(($json['formato'] ?? '') === 'gestionale-speleo-backup' && ($json['versione_app'] ?? '') === versioneApp()
           && preg_match('/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+00:00$/', (string) ($json['creato_il'] ?? '')) === 1, 'formato dell\'originale: formato, versione, data ISO', $esito);
     $tab = $json['tabelle'] ?? [];
     verifica(count($tab['soci'] ?? []) === 2 && count($tab['tipologia_materiale'] ?? []) === 19 && isset($tab['configurazione_gruppo'], $tab['attivita']),

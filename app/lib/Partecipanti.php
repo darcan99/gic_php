@@ -18,12 +18,13 @@ declare(strict_types=1);
  *                  Un partecipante si identifica con una «chiave»: «s:ID»
  *                  per un socio, «o:nome in minuscolo» per un ospite. Serve
  *                  a confrontare gli elenchi di uscita e progetto.
- *  Versione .....: 0.6.0
+ *  Versione .....: 0.7.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.6.0  2026-12-16  D.Candela  Prima stesura.
+ *  0.7.0  2026-12-16  D.Candela  Anche la pianificazione (per l'importazione).
  * ============================================================================
  */
 
@@ -34,6 +35,7 @@ final class Partecipanti
         'attivita' => 'id_attivita',
         'uscita'   => 'id_uscita',
         'progetto' => 'id_progetto',
+        'pianificazione' => 'id_pianificazione',
     ];
 
     /**

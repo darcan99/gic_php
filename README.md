@@ -13,8 +13,9 @@ hosting condiviso: niente servizi esterni, niente Node, niente compilazione.
 
 **In costruzione.** Si installa, si entra, si gestiscono utenze, soci,
 magazzino, configurazione con le copie di sicurezza, attività, progetti con le
-loro uscite e movimentazione del materiale. Pianificazione, rendiconto e
-importazione arriveranno nelle prossime versioni.
+loro uscite e movimentazione del materiale, rendiconto con CSV e stampa,
+importazione delle copie di sicurezza (anche dall'originale su Supabase).
+Pianificazione e avvio guidato arriveranno nelle prossime versioni.
 
 | Parte | Stato |
 | --- | --- |
@@ -29,8 +30,8 @@ importazione arriveranno nelle prossime versioni.
 | Movimentazione del materiale su attività e progetti | fatta |
 | Configurazione del gruppo (nome, colori, loghi, permessi) e copie di sicurezza | fatto, 56 prove via HTTP |
 | Avvio guidato del primo accesso | da fare |
-| Rendiconto ed esportazioni | da fare |
-| Importazione da un'installazione Supabase | da fare |
+| Rendiconto ed esportazioni (CSV, stampa) | fatto, 55 prove via HTTP (con l'importazione) |
+| Importazione da un'installazione Supabase o da una copia di GIC-PHP | fatta |
 | Contabilità per APS (entrate e uscite) ed emissione di ricevute | da fare, dopo la conversione: non c'è nell'originale |
 
 ## Requisiti

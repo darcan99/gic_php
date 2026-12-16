@@ -5,7 +5,7 @@
  *  Descrizione ..: Stile proprio sopra Bootstrap. I quattro colori del gruppo
  *                  arrivano come variabili CSS dal layout, letti dalla
  *                  configurazione.
- *  Versione .....: 0.6.0
+ *  Versione .....: 0.7.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ============================================================================ */
@@ -52,3 +52,25 @@
 .gic-scelta-soci .form-check { break-inside: avoid; }
 .gic-ospite { font-style: italic; }
 .gic-ospite::after { content: " (ospite)"; font-size: .8em; color: var(--bs-secondary-color); font-style: normal; }
+
+/* 0.7.0 — rendiconto: grafici a barre in CSS (attività singole in giallo,
+   uscite di progetto in azzurro, come nell'originale) e calendario. */
+.gic-att { background: var(--gic-giallo-sfondo); }
+.gic-usc { background: var(--gic-blu-sfondo); }
+.gic-icona-riepilogo { color: var(--gic-blu); }
+.gic-quadretto, .gic-punto { display: inline-block; width: .8rem; height: .8rem; border-radius: .2rem; vertical-align: -.1rem; border: 1px solid rgba(0,0,0,.15); }
+.gic-punto { width: .6rem; height: .6rem; border-radius: 50%; margin: 0 .05rem; }
+.gic-punto.gic-prev { background: transparent; border: 2px dashed var(--gic-blu); }
+.gic-barre { display: flex; align-items: stretch; gap: .35rem; height: 11rem; }
+.gic-colonna { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; text-decoration: none; border-radius: .3rem; padding: 0 .1rem; }
+.gic-colonna:hover, .gic-riga-barra:hover { background: var(--bs-tertiary-bg); }
+.gic-colonna.gic-scelta, .gic-riga-barra.gic-scelta { background: var(--gic-giallo-sfondo); outline: 1px solid var(--gic-blu); }
+.gic-valore { text-align: center; font-size: .7rem; font-weight: 600; color: var(--gic-blu); min-height: 1rem; }
+.gic-pila { display: flex; flex-direction: column; border: 1px solid rgba(0,0,0,.15); border-bottom: 0; border-radius: .3rem .3rem 0 0; overflow: hidden; }
+.gic-etichetta { text-align: center; font-size: .7rem; color: var(--bs-secondary-color); border-top: 1px solid var(--bs-border-color); }
+.gic-riga-barra { display: flex; align-items: center; gap: .6rem; text-decoration: none; color: inherit; padding: .15rem .4rem; border-radius: .3rem; }
+.gic-nome-barra { flex: 0 0 12rem; text-align: right; font-size: .875rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--gic-blu); }
+.gic-pila-orizzontale { display: flex; height: 1.1rem; min-width: .5rem; border: 1px solid rgba(0,0,0,.15); border-radius: .3rem; overflow: hidden; }
+.gic-calendario td { height: 3.2rem; width: 14.28%; vertical-align: top; font-size: .8rem; }
+.gic-calendario td.gic-oggi { outline: 2px solid var(--gic-blu); outline-offset: -2px; }
+@media (max-width: 576px) { .gic-nome-barra { flex-basis: 7rem; } }

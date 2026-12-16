@@ -11,7 +11,7 @@ declare(strict_types=1);
  *
  *                  Pagine via querystring e non URL riscritti: niente
  *                  mod_rewrite, quindi funziona su qualunque hosting.
- *  Versione .....: 0.6.0
+ *  Versione .....: 0.7.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -21,6 +21,7 @@ declare(strict_types=1);
  *  0.4.0  2026-12-16  D.Candela  Pagine del magazzino.
  *  0.5.0  2026-12-16  D.Candela  Configurazione, copie di sicurezza, logo.
  *  0.6.0  2026-12-16  D.Candela  Pagine di attività, progetti, uscite e movimentazione.
+ *  0.7.0  2026-12-16  D.Candela  Rotte di rendiconto, CSV, stampa e importazione.
  * ============================================================================
  */
 
@@ -69,6 +70,10 @@ $pagine = [
     'trasferimento'   => ['file' => 'trasferimento.php',   'accesso' => 'utente', 'titolo' => 'Trasferimento di materiale'],
     'riga-materiale'  => ['file' => 'riga-materiale.php',  'accesso' => 'utente', 'titolo' => 'Movimento di materiale'],
     'materiale-csv'   => ['file' => 'materiale-csv.php',   'accesso' => 'utente', 'titolo' => 'Materiale', 'grezza' => true],
+    'rendiconto'      => ['file' => 'rendiconto.php',      'accesso' => 'utente', 'titolo' => 'Rendiconto'],
+    'rendiconto-csv'  => ['file' => 'rendiconto-csv.php',  'accesso' => 'utente', 'titolo' => 'Rendiconto', 'grezza' => true],
+    'rendiconto-stampa' => ['file' => 'rendiconto-stampa.php', 'accesso' => 'utente', 'titolo' => 'Rendiconto', 'grezza' => true],
+    'importa'         => ['file' => 'importa.php',         'accesso' => 'admin',  'titolo' => 'Importa una copia', 'menu' => 'configurazione'],
     'soci'            => ['file' => 'soci.php',            'accesso' => 'utente', 'titolo' => 'Soci'],
     'soci-csv'        => ['file' => 'soci-csv.php',        'accesso' => 'utente', 'titolo' => 'Soci', 'grezza' => true],
     'socio'           => ['file' => 'socio.php',           'accesso' => 'utente', 'titolo' => 'Socio', 'menu' => 'soci'],

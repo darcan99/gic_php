@@ -254,16 +254,19 @@ NCR il tipo di ancoraggio, MSC forma e "con/senza ghiera".
 
 ## 6. Importare un'installazione Supabase esistente
 
-Da fare dopo il PHP di base. Fonte: una copia di `backup_dati.contenuto`
-(il JSON prodotto da `crea_backup()`), che contiene tutte le tabelle. Passi:
+Fatta nella 0.7.0 (§13). Fonte: il file `backup_….json` scaricato dalla
+pagina Configurazione dell'originale (il JSON di `crea_backup()`). Passi:
 
 1. Tabelle con struttura uguale: copia diretta, gli UUID restano.
 2. Array dei partecipanti → righe di `partecipanti`, con `posizione` presa
    dall'ordine nell'array.
-3. `profili_utenti` → `utenti`. Le password di Supabase non sono esportabili:
-   ogni utente riceve una password temporanea e il cambio obbligatorio.
-4. Verifica con conteggi tabella per tabella e con R-GIRO-1/2 su tutte le
-   destinazioni.
+3. ~~`profili_utenti` → `utenti`~~ — **cambiato**: come
+   `ripristino_da_backup.sql` dell'originale, l'importazione non tocca le
+   utenze (le password di Supabase non sono esportabili comunque). Gli
+   account si creano dalla pagina Utenze; quelli già presenti restano
+   collegati al loro socio.
+4. Verifica con conteggi tabella per tabella (anteprima) e con R-GIRO-1/2 su
+   tutte le destinazioni (avvisi dopo l'importazione).
 
 ---
 
@@ -573,10 +576,75 @@ l'attività si elimina; alla fine si apre il progetto.
 
 ### Limiti noti
 
-- **Restano fuori** la pianificazione, il rendiconto e la pagina «Materiale
-  in giro», le scorciatoie del menu e la procedura «Movimenta» lanciata
+- **Restano fuori** la pianificazione (il rendiconto e la pagina «Materiale
+  in giro» arrivano nella 0.7.0), le scorciatoie del menu e la procedura «Movimenta» lanciata
   dalla scheda dell'articolo.
 - **Un trasferimento non cambia destinazione**: non c'è un modulo per
   spostarlo, quindi R-GIRO controlla sempre una sola attività o un solo
   progetto.
 - **Ricerca**: come nell'originale non guarda i nomi dei partecipanti.
+
+---
+
+## 13. Rendiconto e importazione (0.7.0)
+
+### Rendiconto (`index.php?p=rendiconto`, per tutti gli utenti)
+
+Stessi conteggi dell'originale (`Rendiconto.tsx`), calcolati in
+`app/lib/Rendiconto.php` sulle attività e le uscite di progetto dell'anno:
+
+- **filtri**: anno, origine (attività / uscita di progetto), tipo, mesi,
+  progetti; stanno nell'indirizzo, quindi una vista filtrata si può salvare
+  o mandare;
+- **riepilogo** in 8 numeri; «soci attivi nell'anno» viene dai periodi di
+  attività, come nell'originale;
+- **calendario** del mese con attività, uscite e pianificazioni
+  «programmate»; clic su un giorno per l'elenco;
+- **per mese, per tipo, per progetto**: ogni grafico ignora il proprio
+  filtro (si vedono gli altri mesi mentre se ne sceglie uno), come
+  nell'originale; clic su una barra per filtrare;
+- **presenze** per partecipante (soci e ospiti) ed **elenco completo**;
+- **materiale in giro** oggi, con il filtro Progetti e attività / Solo
+  progetti / Solo attività;
+- un **CSV** per ogni sezione, con le colonne e i nomi di file
+  dell'originale; una **pagina di stampa** con tutti i filtri applicati.
+
+### Importazione (`index.php?p=importa`, solo admin)
+
+`app/lib/Importazione.php`. Accetta le copie dell'originale e quelle di
+GIC-PHP (stesso formato `gestionale-speleo-backup`):
+
+1. il file caricato si controlla e resta in attesa in `dati/importazioni/`
+   (protetta da `.htaccess`; i file abbandonati si cancellano dopo un giorno);
+2. l'anteprima mostra righe nel file e righe attuali per tabella, colonne e
+   tabelle che non si importano, avvisi;
+3. con la conferma esplicita si crea **prima una copia di sicurezza** dei
+   dati attuali, poi in **una sola transazione** si svuotano e ricaricano le
+   tabelle. Un errore qualsiasi annulla tutto, e il messaggio dice tabella e
+   riga.
+
+Conversioni: vero/falso → 1/0; date-ora con fuso → UTC; colonne calcolate
+(etichette, giacenze, pezzi in giro) ricalcolate; array dei partecipanti →
+righe, scartando i soci che nel file non ci sono (con avviso); schede
+vecchie con i soli nomi → R-PART-2. Della configurazione si copiano nome,
+colori validi, interruttori dei soci e livelli dei permessi validi.
+
+### Differenze dall'originale, dichiarate
+
+| Cosa | Originale | GIC-PHP | Perché |
+|---|---|---|---|
+| Grafici | Recharts (JavaScript) | barre in CSS, col titolo che dice i numeri | niente librerie; si stampano |
+| Clic su grafici e calendario | stato della pagina | link con i filtri nell'indirizzo | funziona senza JavaScript, si può salvare |
+| Esporta PDF | jsPDF | pagina di stampa: «Stampa o salva in PDF» dal browser | niente librerie, stesso contenuto |
+| Immagini PNG dei grafici | sì | no | richiederebbe una libreria; la stampa la sostituisce |
+| «In carico a» nel materiale in giro | solo per i progetti | anche per le attività | il dato c'è |
+| Importazione | solo con lo script SQL `ripristino_da_backup.sql` | pagina con anteprima e conferma | non serve l'accesso al database |
+| Prima di importare | niente | copia di sicurezza automatica | si può tornare indietro |
+
+### Limiti noti
+
+- **Dimensione del file**: comanda `upload_max_filesize` di PHP (la pagina
+  lo mostra); oltre 64 MB si rifiuta comunque.
+- **Loghi e utenze** non viaggiano nelle copie: si rimettono a mano.
+- Le tabelle del file che GIC-PHP non conosce restano fuori (le elenca
+  l'anteprima).
