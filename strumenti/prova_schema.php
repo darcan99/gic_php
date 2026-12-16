@@ -81,7 +81,8 @@ try {
     echo "Installazione dello schema in $nomeDb\n";
     $schema = file_get_contents(__DIR__ . '/../database/001_installazione.sql');
     $schema = preg_replace('/^\s*--.*$/m', '', $schema);
-    foreach (array_filter(array_map('trim', explode(";\n", $schema))) as $istruzione) {
+    // \R accetta sia LF sia CRLF (clone su Windows con autocrlf)
+    foreach (array_filter(array_map('trim', preg_split('/;\s*\R/', $schema))) as $istruzione) {
         // il SELECT di verifica in fondo allo schema restituisce righe: vanno lette
         $pdo->query($istruzione)->fetchAll();
     }
