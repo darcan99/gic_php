@@ -11,7 +11,7 @@ declare(strict_types=1);
  *
  *                  Pagine via querystring e non URL riscritti: niente
  *                  mod_rewrite, quindi funziona su qualunque hosting.
- *  Versione .....: 0.21.0
+ *  Versione .....: 0.22.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -33,6 +33,7 @@ declare(strict_types=1);
  *  0.19.0 2026-12-17  D.Candela  Rotte dell'archivio documenti.
  *  0.20.0 2026-12-17  D.Candela  Rotte della scuola di speleologia.
  *  0.21.0 2026-12-17  D.Candela  Rotta drive-ritorno; la coda dello specchio su Drive si lavora dopo le pagine.
+ *  0.22.0 2026-12-17  D.Candela  Rotta del backup completo.
  * ============================================================================
  */
 
@@ -145,6 +146,7 @@ $pagine = [
     'socio-modulo'    => ['file' => 'socio-modulo.php',    'accesso' => 'admin',  'titolo' => 'Socio', 'menu' => 'soci'],
     'configurazione'  => ['file' => 'configurazione.php',  'accesso' => 'admin',  'titolo' => 'Configurazione'],
     'drive-ritorno'   => ['file' => 'drive-ritorno.php',   'accesso' => 'admin',  'titolo' => 'Google Drive', 'menu' => 'configurazione'],
+    'pacchetto'       => ['file' => 'pacchetto.php',       'accesso' => 'admin',  'titolo' => 'Backup completo', 'grezza' => true],
     'backup-scarica'  => ['file' => 'backup-scarica.php',  'accesso' => 'admin',  'titolo' => 'Copia di sicurezza', 'grezza' => true],
     'logo'            => ['file' => 'logo.php',            'accesso' => null,     'titolo' => 'Logo', 'grezza' => true, 'libera' => true],
     'avvio'           => ['file' => 'avvio.php',           'accesso' => 'admin',  'titolo' => 'Avvio guidato', 'menu' => 'configurazione'],

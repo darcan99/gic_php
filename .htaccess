@@ -6,7 +6,7 @@
 #                  <IfModule> perche sugli hosting economici i moduli variano,
 #                  e una direttiva non supportata fuori da IfModule da errore
 #                  500 su tutto il sito.
-#  Versione .....: 0.2.0
+#  Versione .....: 0.22.0
 #  Sviluppatore .: Dario Candela <darcan99@gmail.com>
 #  Licenza ......: GNU AGPL v3.0 - vedi LICENSE
 # ============================================================================
@@ -17,8 +17,9 @@ DirectoryIndex index.php
 # La configurazione contiene la password del database. E un file .php, quindi
 # anche servito verrebbe eseguito e non mostrato: il divieto copre il caso di
 # un hosting che servisse i .php come testo, e le copie di riserva (.bak,
-# .dist) che PHP non eseguirebbe affatto.
-<FilesMatch "^(config\.php.*|.*\.(dist|bak|log|sql|md))$">
+# .dist) che PHP non eseguirebbe affatto. Gli .zip sono i pacchetti di backup
+# completo caricati per ripristina.php: contengono tutto.
+<FilesMatch "^(config\.php.*|.*\.(dist|bak|log|sql|md|zip))$">
     <IfModule mod_authz_core.c>
         Require all denied
     </IfModule>

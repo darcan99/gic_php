@@ -10,7 +10,7 @@ declare(strict_types=1);
  *
  *                  Ogni sezione ha il suo modulo e la sua «azione»; dopo il
  *                  salvataggio si torna alla stessa sezione (ancora #…).
- *  Versione .....: 0.21.0
+ *  Versione .....: 0.22.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -23,6 +23,7 @@ declare(strict_types=1);
  *  0.13.0 2026-12-17  D.Candela  Collegamento a organi, ruoli e regole delle riunioni.
  *  0.14.0 2026-12-17  D.Candela  Sezione Email: server di posta, prova di invio, ultimi invii.
  *  0.21.0 2026-12-17  D.Candela  Sezione Google Drive: credenziali del progetto, collegamento, stato dello specchio.
+ *  0.22.0 2026-12-17  D.Candela  Sezione «Backup completo»: pacchetto unico, ripristino, ripristina.php.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -155,6 +156,8 @@ $bozza ??= $gruppo;
 $livelli = Permessi::livelli();
 $copie = Backup::elenco();
 $giorni = Backup::giorniDallUltima();
+$pacchetti = Pacchetto::sulServer();
+$maxPac = Pacchetto::maxCaricamento();
 $e = static fn($v): string => Testo::esc($v === null ? null : (string) $v);
 $avviso = static fn(string $s): string => $errore !== '' && $sezioneErrore === $s
     ? '<div class="alert alert-danger" role="alert" data-gic="errore">' . $e($errore) . '</div>' : '';
@@ -378,7 +381,7 @@ $invii = Posta::registro(10);
         <div class="col-md-6"><label class="form-label" for="smtp_password">Password</label>
           <input class="form-control" type="password" id="smtp_password" name="smtp_password" autocomplete="new-password" placeholder="<?= $em['ha_password'] ? 'Salvata: lascia vuoto per tenerla' : '' ?>">
           <?php if ($em['ha_password']): ?><div class="form-check mt-1"><input class="form-check-input" type="checkbox" id="togli_password" name="togli_password" value="1"><label class="form-check-label small" for="togli_password">Togli la password salvata</label></div><?php endif; ?>
-          <div class="form-text">Si salva cifrata e non entra nelle copie di sicurezza: dopo un ripristino su un altro server va riscritta.</div></div>
+          <div class="form-text">Si salva cifrata. Non entra nella copia di sicurezza JSON (dopo averla importata altrove va riscritta); il backup completo invece la porta con sé.</div></div>
       </div>
     </fieldset>
     <button class="btn btn-primary mt-3" type="submit" name="azione" value="email">Salva</button>
@@ -484,4 +487,48 @@ $invii = Posta::registro(10);
     <?php endforeach; ?>
   </ul>
   <?php endif; ?>
+</section>
+
+<section id="pacchetto" class="card card-body mb-4" data-gic="pacchetto">
+  <?= $intestazione('bi-box-seam', 'Backup completo', 'Un file unico con tutto: database con le password, archivio dei documenti, loghi, foto e l\'applicativo stesso. Si ripristina da qui, oppure su un server nuovo con ripristina.php. Conservalo in un posto sicuro: chi lo apre ha tutti i dati del gruppo.') ?>
+  <form method="post" action="index.php?p=pacchetto" class="row g-2 align-items-end mb-3">
+    <?= Auth::campoToken() ?><input type="hidden" name="azione" value="crea">
+    <div class="col-md-4"><label class="form-label" for="pac_parola">Parola d'ordine <span class="text-body-secondary">(facoltativa)</span></label>
+      <input class="form-control" type="password" id="pac_parola" name="parola" minlength="<?= Pacchetto::PAROLA_MINIMA ?>" autocomplete="new-password"></div>
+    <div class="col-md-4"><label class="form-label" for="pac_conferma">Ripetila</label>
+      <input class="form-control" type="password" id="pac_conferma" name="conferma" autocomplete="new-password"></div>
+    <div class="col-md-4"><button class="btn btn-primary w-100" type="submit" data-gic="crea-pacchetto"><i class="bi bi-download" aria-hidden="true"></i> Crea e scarica</button></div>
+    <div class="col-12 form-text">Con la parola d'ordine il contenuto è cifrato (AES-256; si apre anche con 7-Zip). Almeno <?= Pacchetto::PAROLA_MINIMA ?> caratteri. Se la perdi, il pacchetto non si apre più.</div>
+  </form>
+  <details>
+    <summary class="fw-semibold">Ripristina un pacchetto</summary>
+    <div class="alert alert-warning mt-2 py-2 small"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+      Il ripristino <strong>sostituisce tutti i dati e i file di adesso</strong> con quelli del pacchetto, utenze e password comprese. Prima si salva da sé una copia di sicurezza dei dati attuali (senza i file). Poi bisogna accedere di nuovo.</div>
+    <form method="post" action="index.php?p=pacchetto" enctype="multipart/form-data" class="row g-2">
+      <?= Auth::campoToken() ?><input type="hidden" name="azione" value="ripristina">
+      <div class="col-md-6"><label class="form-label" for="pac_file">Pacchetto (.zip)</label>
+        <input class="form-control" type="file" id="pac_file" name="pacchetto" accept=".zip,application/zip">
+        <div class="form-text">Il server accetta dal browser fino a <?= $maxPac > 0 ? $e(number_format($maxPac / 1048576, 0, ',', '.')) . ' MB' : '?' ?>. Se è più grande, caricalo via FTP nella cartella <code>dati/pacchetti/</code> e sceglilo qui sotto.</div></div>
+      <?php if ($pacchetti !== []): ?>
+      <div class="col-md-6"><label class="form-label" for="pac_server">…oppure uno già sul server</label>
+        <select class="form-select" id="pac_server" name="sul_server"><option value="">—</option>
+          <?php foreach ($pacchetti as $p): ?><option value="<?= $e($p['nome']) ?>"><?= $e($p['nome']) ?> (<?= $e(number_format($p['byte'] / 1048576, 1, ',', '.')) ?> MB)</option><?php endforeach; ?>
+        </select></div>
+      <?php endif; ?>
+      <div class="col-md-6"><label class="form-label" for="pac_parola_r">Parola d'ordine, se è cifrato</label>
+        <input class="form-control" type="password" id="pac_parola_r" name="parola" autocomplete="off"></div>
+      <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" id="pac_capisco" name="capisco" value="1" required>
+        <label class="form-check-label" for="pac_capisco">Ho capito che i dati di adesso saranno sostituiti</label></div></div>
+      <div class="col-12"><button class="btn btn-danger" type="submit" data-gic="ripristina-pacchetto"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Ripristina</button></div>
+    </form>
+  </details>
+  <details class="mt-2">
+    <summary class="fw-semibold">Su un server nuovo</summary>
+    <ol class="small mt-2 mb-0">
+      <li>Crea un database MySQL o MariaDB vuoto dal pannello dell'hosting.</li>
+      <li>Carica nella cartella del sito, via FTP, il pacchetto e <a href="index.php?p=pacchetto&amp;scarica=ripristina" data-gic="scarica-ripristina">ripristina.php</a>.</li>
+      <li>Apri <code>ripristina.php</code> dal browser, scrivi i dati del database e, se serve, la parola d'ordine.</li>
+      <li>Alla fine ripristina.php cancella sé stesso e il pacchetto. Si entra con le stesse utenze di prima.</li>
+    </ol>
+  </details>
 </section>

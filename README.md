@@ -27,7 +27,8 @@ assemblee e riunioni con presenze, deleghe, numero legale, verbali e delibere,
 convocazioni per email, anagrafica con codice fiscale e foto, tesseramenti,
 tesserino del socio, archivio documenti con i file ordinati in cartelle,
 scuola di speleologia con corsi, allievi, presenze, quote e attestati,
-specchio dell'archivio su Google Drive.
+specchio dell'archivio su Google Drive, backup completo in un file unico
+con ripristino (anche su un server nuovo).
 
 | Parte | Stato |
 | --- | --- |
@@ -40,6 +41,7 @@ specchio dell'archivio su Google Drive.
 | Pianificazione delle uscite | fatta, 59 prove via HTTP |
 | Tesserino del socio, singolo o in blocco | fatto, nella prova dell'anagrafica |
 | Archivio documenti in locale: cartelle per argomento e anno, documenti collegati a soci, articoli e riunioni, collegamenti esterni, ZIP | fatto, 45 prove via HTTP |
+| Backup completo in un file unico (database con password, file, applicativo), cifratura facoltativa, ripristino da Configurazione o con `ripristina.php` su un server nuovo | fatto, 45 prove via HTTP; non c'è nell'originale |
 | Specchio dell'archivio su Google Drive (a senso unico, cartella dei riservati a parte, coda senza cron) | fatto, 36 prove via HTTP con un Drive finto; non c'è nell'originale |
 | Scuola di speleologia: corsi con direttore e istruttori, allievi soci o esterni, calendario e presenze, requisiti, quote con ricevuta, esito e attestati, qualifiche con scadenze | fatta, 61 prove via HTTP; non c'è nell'originale |
 | Magazzino: articoli, carichi e scarichi con il motivo, tipologie con la vita e scadenza degli articoli, magazzinieri | fatto, 100 prove via HTTP |
@@ -94,6 +96,8 @@ ricrea da zero la cartella e il database `gic_demo`: non usarlo su dati veri.
   `docs/`, `dati/` e al file `config.php`)
 - La cartella `dati/` (la crea l'applicativo) dev'essere scrivibile dal
   server web: ci vanno i loghi caricati
+- Per il backup completo, l'estensione zip di PHP; per lo specchio su Drive,
+  l'estensione curl
 
 Il database usa solo tabelle, chiavi e vincoli: niente trigger, viste o
 procedure. Si installa quindi anche dove l'hosting non dà quei privilegi.
@@ -109,6 +113,21 @@ procedure. Si installa quindi anche dove l'hosting non dà quei privilegi.
 
 L'installazione scrive `config.php`, che contiene la password del database.
 A installazione fatta `installa.php` rifiuta di ripartire.
+
+## Spostare su un altro server
+
+Da **Configurazione → Backup completo** si scarica un pacchetto `.zip` con
+tutto: applicativo, database con le utenze, documenti, loghi e foto (con una
+parola d'ordine, se la scegli, è cifrato). Sul server nuovo:
+
+1. Crea un database MySQL **vuoto**.
+2. Carica nella cartella del sito il pacchetto e `ripristina.php` (si
+   scarica dalla stessa sezione).
+3. Apri `ripristina.php` nel browser e scrivi i dati del database.
+
+Alla fine `ripristina.php` cancella sé stesso e il pacchetto, e si entra
+con le utenze di prima. Lo stesso pacchetto si ripristina anche sul sito
+che c'è, da Configurazione. Va custodito come un dato sensibile.
 
 ## Prove
 

@@ -1,5 +1,27 @@
 # Cronologia
 
+## 0.22.0 — 2026-12-17
+
+Backup completo in un file unico, sul modello di Akeeba Backup. Dettagli
+in `docs/ANALISI.md` §28.
+
+- **Un pacchetto ZIP con tutto**: database con utenze e password, archivio
+  dei documenti, loghi, foto, la configurazione (senza i dati di accesso al
+  database) e l'applicativo stesso. Da Configurazione → Backup completo.
+- **Parola d'ordine facoltativa**: con la parola il contenuto è cifrato
+  AES-256 (si apre anche con 7-Zip); resta in chiaro solo la descrizione.
+- **Ripristino da Configurazione**: rimette dati e file come nel pacchetto,
+  in una transazione; prima salva da sé una copia JSON dei dati di adesso.
+  Rifiuta gli ZIP che non sono di GIC, la parola sbagliata e i pacchetti di
+  una versione più nuova. Per i pacchetti troppo grossi per il browser:
+  caricarli via FTP in `dati/pacchetti/` e sceglierli dall'elenco.
+- **Ripristino su un server nuovo** con `ripristina.php` (come Kickstart):
+  si carica accanto al pacchetto, si apre dal browser, vuole un database
+  vuoto; estrae tutto, crea le tabelle, scrive `config.php` e cancella sé
+  stesso e il pacchetto. Si entra con le utenze di prima.
+- La copia di sicurezza JSON di prima resta com'è, senza password.
+- Il `.htaccess` di radice nega anche gli `.zip`.
+
 ## 0.21.0 — 2026-12-17
 
 Specchio dell'archivio su Google Drive. Dettagli in `docs/ANALISI.md` §27.

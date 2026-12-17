@@ -1344,3 +1344,58 @@ può servire indicare i certificati (`drive.certificati` in config.php).
 
 `prove/prova-drive.php` (36 verifiche) contro `prove/finto-drive.php`, un
 Drive finto avviato con il server di PHP; `strumenti/prova_schema.php`.
+
+## 28. Backup completo (0.22.0)
+
+Richiesta di Dario: «un qualcosa tipo Akeeba Backup che possa salvare tutto,
+db compreso, in un unico file ed eventualmente ripristinarlo». Integrare
+Akeeba è scartato: è un'estensione di Joomla e WordPress, e la versione
+autonoma è un'applicazione intera con utenti suoi. Si fa dentro GIC, con le
+stesse idee: un archivio unico e un ripristinatore autonomo (Kickstart).
+Scelte di Dario: il pacchetto contiene password e segreti (ripristino
+identico); la parola d'ordine è facoltativa, a ogni backup.
+
+### Il pacchetto (`app/lib/Pacchetto.php`)
+
+| Voce | Contenuto |
+|---|---|
+| `gic-pacchetto.json` | formato, versione, data, gruppo, cifrato, righe per tabella, file: mai cifrato |
+| `config.json` | config.php senza `db` (c'è il segreto: decifra SMTP e Drive) |
+| `database/<tabella>.json` | `{"colonne":[…],"righe":[[…],…]}`, tutte tranne `backup_dati` e `tentativi_accesso` |
+| `dati/…` | archivio, loghi, foto; non `importazioni/` né `pacchetti/` |
+| `codice/…` | l'applicativo, senza `config.php`, `dati/`, `.git` |
+
+### Regole
+
+- **R-PAC-1** solo admin; si crea in un file temporaneo e si manda a pezzi,
+  fuori dal buffer della pagina.
+- **R-PAC-2** parola facoltativa, almeno 10 caratteri e ripetuta; con la
+  parola ogni voce tranne la descrizione è cifrata AES-256 (ZIP standard).
+- **R-PAC-3** si apre solo un pacchetto di GIC, con la parola giusta, di una
+  versione non più nuova dell'applicativo che lo riceve.
+- **R-PAC-4** ripristino da Configurazione, con conferma esplicita: prima i
+  file in una cartella a parte, poi una copia JSON dei dati attuali, poi il
+  database, infine lo scambio delle cartelle di `dati/`. Se il segreto del
+  pacchetto è diverso, si riscrive in config.php. Poi la sessione si chiude;
+  se Drive è collegato si riallinea.
+- **R-PAC-5** il database si carica in una transazione con i vincoli
+  sospesi: si svuotano tutte le tabelle e si riempiono con le colonne
+  presenti in entrambi, escluse le calcolate. Le tabelle venute dopo il
+  pacchetto restano vuote.
+- **R-PAC-6** l'estrazione rifiuta percorsi assoluti, `..` e `\`.
+- **R-PAC-7** i pacchetti in `dati/pacchetti/` (via FTP) si ripristinano
+  senza caricarli dal browser, e restano dove sono.
+
+### ripristina.php (`strumenti/ripristina.php`)
+
+Lo consegna Configurazione. Va caricato nella cartella del sito accanto al
+pacchetto. Rifiuta se c'è già `config.php`; gettone in un cookie contro i
+moduli di altri siti; controlla pacchetto, parola e database (che deve
+essere vuoto) prima di scrivere un file. Poi estrae `codice/`, carica le
+classi appena estratte, estrae `dati/`, crea lo schema, carica il database,
+scrive `config.php` e cancella sé stesso e il pacchetto.
+
+### Prove
+
+`prove/prova-pacchetto.php` (45 verifiche): contenuto, cifratura,
+ripristino caricato e via FTP, rifiuti, server nuovo con ripristina.php.
