@@ -13,7 +13,7 @@ declare(strict_types=1);
  *
  *                  Uso:
  *                    php prove/prova-rimborsi.php RADICE_WEB URL_RADICE DB_HOST DB_PORTA DB_UTENTE [DB_PASSWORD]
- *  Versione .....: 0.20.0
+ *  Versione .....: 0.21.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -26,6 +26,7 @@ declare(strict_types=1);
  *  0.16.0 2026-12-17  D.Candela  Il socio vede nel menu anche la Contabilità, in lettura.
  *  0.19.0 2026-12-17  D.Candela  43 tabelle.
  *  0.20.0 2026-12-17  D.Candela  52 tabelle.
+ *  0.21.0 2026-12-17  D.Candela  56 tabelle.
  * ============================================================================
  */
 
@@ -99,7 +100,7 @@ try {
     $riga = static fn(string $d, string $imp, array $altro = []): array => ['data_spesa' => $d, 'descrizione' => $altro['descrizione'] ?? 'Spesa', 'importo' => $imp] + $altro;
 
     echo "\n1. Il socio presenta una nota\n";
-    verifica((int) $uno("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = '$sigla'") === 52, 'schema: 52 tabelle', $esito);
+    verifica((int) $uno("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = '$sigla'") === 56, 'schema: 56 tabelle', $esito);
     $r = $anna->get('index.php?p=rimborsi');
     verifica($r['stato'] === 200 && str_contains($r['corpo'], 'href="index.php?p=rimborsi"') && str_contains($r['corpo'], 'p=contabilita"'), 'il socio vede «Rimborsi» e «Contabilità» nel menu', $esito);
     $r = $solo->get('index.php?p=rimborsi');

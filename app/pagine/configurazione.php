@@ -10,7 +10,7 @@ declare(strict_types=1);
  *
  *                  Ogni sezione ha il suo modulo e la sua «azione»; dopo il
  *                  salvataggio si torna alla stessa sezione (ancora #…).
- *  Versione .....: 0.14.0
+ *  Versione .....: 0.21.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -22,6 +22,7 @@ declare(strict_types=1);
  *  0.12.0 2026-12-17  D.Candela  Sezione dei rimborsi senza scontrino (art. 17, c. 4, CTS).
  *  0.13.0 2026-12-17  D.Candela  Collegamento a organi, ruoli e regole delle riunioni.
  *  0.14.0 2026-12-17  D.Candela  Sezione Email: server di posta, prova di invio, ultimi invii.
+ *  0.21.0 2026-12-17  D.Candela  Sezione Google Drive: credenziali del progetto, collegamento, stato dello specchio.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -104,6 +105,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     throw new RegolaEccezione('La prova non è partita: ' . $esito['errori'][0]);
                 }
                 Auth::messaggio('successo', 'Email di prova inviata a ' . $testo('prova_a') . ': controlla la casella (anche nella posta indesiderata).');
+                break;
+            case 'drive-credenziali':
+                $sezione = 'drive';
+                Drive::salvaCredenziali($testo('client_id'), $testo('client_secret'));
+                Auth::messaggio('successo', 'Credenziali di Google salvate: ora premi «Collega Drive».');
+                break;
+            case 'drive-collega':
+                $sezione = 'drive';
+                header('Location: ' . Drive::urlAutorizzazione());
+                exit;
+            case 'drive-allinea':
+                $sezione = 'drive';
+                Auth::messaggio('successo', Drive::riallineaTutto() . ' documenti in coda per Drive: si inviano tra poco.');
+                break;
+            case 'drive-riprova':
+                $sezione = 'drive';
+                Drive::riprova();
+                Auth::messaggio('successo', 'La coda di Drive riparte.');
+                break;
+            case 'drive-scollega':
+                $sezione = 'drive';
+                Drive::scollega();
+                Auth::messaggio('successo', 'Drive scollegato. I file su Drive sono rimasti dove erano.');
                 break;
             case 'crea-backup':
                 // Si scarica subito, come nell'originale: la pagina resta questa.
@@ -376,6 +400,54 @@ $invii = Posta::registro(10);
       <?php endforeach; ?>
     </ul>
   </details>
+  <?php endif; ?>
+</section>
+
+<?php $dr = Drive::impostazioni(); $drCollegato = Drive::collegato(); $drStato = $drCollegato ? Drive::stato() : null; ?>
+<section id="drive" class="card card-body mb-4" data-gic="drive">
+  <?= $intestazione('bi-google', 'Google Drive', 'Specchio dell\'archivio documenti su Drive, a senso unico: ogni documento caricato, spostato o eliminato qui si aggiorna anche lì. Su Drive due cartelle: «Archivio», da condividere con i soci se vuoi, e «Riservati», con i documenti solo admin, da non condividere mai. Quello che cambi a mano su Drive non torna qui.') ?>
+  <?= $avviso('drive') ?>
+  <?php if ($drCollegato): ?>
+  <p class="mb-2" data-gic="drive-collegato"><span class="badge text-bg-success">Collegato</span> all'account <strong><?= $e($dr['account_email']) ?></strong> dal <?= $e(Csv::data(substr((string) $dr['collegato_il'], 0, 10))) ?>.</p>
+  <ul class="small mb-2">
+    <li><a href="<?= $e(Drive::linkCartella($dr['id_radice_archivio'])) ?>" target="_blank" rel="noopener">Cartella Archivio</a> — condividila con i soci da Drive, in sola lettura.</li>
+    <li><a href="<?= $e(Drive::linkCartella($dr['id_radice_riservati'])) ?>" target="_blank" rel="noopener">Cartella Riservati</a> — certificati, documenti degli allievi e tutto ciò che è «solo admin».</li>
+  </ul>
+  <p class="small" data-gic="drive-stato"><?= (int) $drStato['inviati'] ?> documenti su Drive · <?= (int) $drStato['in_coda'] ?> in coda</p>
+  <?php if ($drStato['errori'] !== []): ?>
+  <div class="alert alert-warning small" data-gic="drive-errori"><strong>Non ancora inviati:</strong>
+    <ul class="mb-0"><?php foreach ($drStato['errori'] as $x): ?><li><?= $e($x['titolo'] ?? 'documento eliminato') ?> — <?= $e($x['errore']) ?> (tentativo <?= (int) $x['tentativi'] ?>, si riprova alle <?= $e(substr((string) $x['prossimo'], 11, 5)) ?>)</li><?php endforeach; ?></ul></div>
+  <?php endif; ?>
+  <div class="d-flex flex-wrap gap-2">
+    <form method="post" action="index.php?p=configurazione#drive"><?= Auth::campoToken() ?><input type="hidden" name="azione" value="drive-riprova"><button class="btn btn-sm btn-outline-primary" type="submit">Riprova ora</button></form>
+    <form method="post" action="index.php?p=configurazione#drive"><?= Auth::campoToken() ?><input type="hidden" name="azione" value="drive-allinea"><button class="btn btn-sm btn-outline-primary" type="submit" data-gic="drive-allinea">Riallinea tutto</button></form>
+    <details class="d-inline-block"><summary class="btn btn-sm btn-outline-danger">Scollega</summary>
+      <form method="post" action="index.php?p=configurazione#drive" class="card card-body mt-2" style="max-width: 26rem"><?= Auth::campoToken() ?><input type="hidden" name="azione" value="drive-scollega">
+        <p class="small mb-2">I file restano su Drive, ma GIC smette di aggiornarli e dimentica dove sono. Ricollegando lo stesso account si riparte da lì.</p>
+        <button class="btn btn-sm btn-danger" type="submit" data-gic="drive-scollega">Scollega Drive</button></form></details>
+  </div>
+  <?php else: ?>
+  <details class="mb-3"<?= Drive::configurato() ? '' : ' open' ?>><summary class="small fw-semibold">Come si prepara (una volta sola, circa dieci minuti)</summary>
+    <ol class="small mt-2">
+      <li>Entra con l'account Google del gruppo in <a href="https://console.cloud.google.com/" target="_blank" rel="noopener">console.cloud.google.com</a> e crea un progetto (es. «GIC»).</li>
+      <li>In «API e servizi → Libreria» abilita la <strong>Google Drive API</strong>.</li>
+      <li>In «Schermata consenso OAuth» (o «Google Auth Platform»): tipo <em>Esterno</em>, nome dell'app, la tua email; tra gli ambiti aggiungi <code>…/auth/drive.file</code>. Poi <strong>pubblica l'app</strong> («In produzione»): finché resta «In prova» il permesso scade dopo 7 giorni.</li>
+      <li>In «Credenziali → Crea credenziali → ID client OAuth», tipo <em>Applicazione web</em>; tra gli «URI di reindirizzamento autorizzati» incolla esattamente:<br><code data-gic="drive-ritorno"><?= $e(Drive::indirizzoRitorno()) ?></code><br>(Google lo accetta solo in https, salvo <code>localhost</code>.)</li>
+      <li>Copia qui sotto l'ID client e il segreto client, salva e premi «Collega Drive».</li>
+    </ol></details>
+  <form method="post" action="index.php?p=configurazione#drive" class="row g-3 align-items-end" data-gic="drive-credenziali">
+    <?= Auth::campoToken() ?><input type="hidden" name="azione" value="drive-credenziali">
+    <div class="col-md-6"><label class="form-label" for="drive_client_id">ID client</label>
+      <input class="form-control" id="drive_client_id" name="client_id" maxlength="255" value="<?= $e($dr['client_id'] ?? '') ?>" placeholder="…apps.googleusercontent.com"></div>
+    <div class="col-md-4"><label class="form-label" for="drive_segreto">Segreto client</label>
+      <input class="form-control" type="password" id="drive_segreto" name="client_secret" maxlength="200" autocomplete="off" placeholder="<?= Drive::configurato() ? 'già salvato: lascia vuoto per tenerlo' : '' ?>"></div>
+    <div class="col-md-2"><button class="btn btn-outline-primary w-100" type="submit">Salva</button></div>
+  </form>
+  <?php if (Drive::configurato()): ?>
+  <form method="post" action="index.php?p=configurazione#drive" class="mt-3"><?= Auth::campoToken() ?><input type="hidden" name="azione" value="drive-collega">
+    <button class="btn btn-primary" type="submit" data-gic="drive-collega"><i class="bi bi-google" aria-hidden="true"></i> Collega Drive</button>
+    <span class="small text-body-secondary ms-2">Si apre Google: entra con l'account del gruppo e concedi l'accesso ai file creati da GIC.</span></form>
+  <?php endif; ?>
   <?php endif; ?>
 </section>
 

@@ -13,7 +13,7 @@ declare(strict_types=1);
  *                  Uso (mai su un database di produzione):
  *                    php strumenti/prova_schema.php HOST PORTA UTENTE [PASSWORD]
  *                  L'utente deve poter creare ed eliminare database.
- *  Versione .....: 0.20.0
+ *  Versione .....: 0.21.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -27,6 +27,7 @@ declare(strict_types=1);
  *  0.17.0 2026-12-17  D.Candela  Vincoli di 008_magazzino.sql.
  *  0.19.0 2026-12-17  D.Candela  Vincoli di 009_archivio.sql; cronologia rimessa al suo posto.
  *  0.20.0 2026-12-17  D.Candela  Vincoli di 010_scuola.sql.
+ *  0.21.0 2026-12-17  D.Candela  Vincoli di 011_drive.sql.
  * ============================================================================
  */
 
@@ -397,6 +398,19 @@ try {
     deve_riuscire($pdo, 'documento collegato a un allievo', sprintf($doc, 'd7', 2026, "'soci/2026/cert.pdf'", 'NULL', "'allievo'", "'a1'"), $esito);
     deve_riuscire($pdo, 'il corso si cancella: via lezioni, presenze, istruttori, iscritti e pagamenti', "DELETE FROM corsi_pagamenti; DELETE FROM corsi WHERE id_corso = 'c1'", $esito);
     deve_valere($pdo, '...e l\'allievo resta', "SELECT CONCAT((SELECT COUNT(*) FROM corsi_lezioni), (SELECT COUNT(*) FROM corsi_presenze), (SELECT COUNT(*) FROM corsi_istruttori), (SELECT COUNT(*) FROM corsi_iscritti), (SELECT COUNT(*) FROM allievi))", '00001', $esito);
+    echo "\nSpecchio su Drive (011_drive.sql)\n";
+    $sql = preg_replace('/^\s*--.*$/m', '', file_get_contents(__DIR__ . '/../database/011_drive.sql'));
+    foreach (array_filter(array_map('trim', preg_split('/;\s*\R/', $sql))) as $istruzione) {
+        $pdo->query($istruzione)->fetchAll();
+    }
+    deve_valere($pdo, '56 tabelle; una riga di impostazioni', "SELECT CONCAT((SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()), '-', (SELECT COUNT(*) FROM drive_impostazioni))", '56-1', $esito);
+    deve_fallire($pdo, 'una seconda riga di impostazioni', 'INSERT INTO drive_impostazioni (id) VALUES (2)', $esito);
+    deve_riuscire($pdo, 'cartella «verbali» e «Verbali» sono diverse', "INSERT INTO drive_cartelle VALUES ('archivio', 'verbali', 'x1'), ('archivio', 'Verbali', 'x2'), ('riservati', 'verbali', 'x3')", $esito);
+    deve_fallire($pdo, 'radice inesistente', "INSERT INTO drive_cartelle VALUES ('pubblica', 'verbali', 'x4')", $esito);
+    deve_riuscire($pdo, 'file inviato', "INSERT INTO drive_file VALUES ('d1', 'f1', 'x1', 'Verbale.pdf', REPEAT('a', 64), NOW())", $esito);
+    deve_fallire($pdo, 'lo stesso file di Drive per due documenti', "INSERT INTO drive_file VALUES ('d2', 'f1', 'x1', 'Altro.pdf', REPEAT('b', 64), NOW())", $esito);
+    deve_riuscire($pdo, 'in coda', "INSERT INTO drive_coda (id_documento, prossimo, accodato_il) VALUES ('d1', NOW(), NOW(6))", $esito);
+    deve_fallire($pdo, 'byte inviati negativi', "UPDATE drive_coda SET inviati = -1", $esito);
 } finally {
     $pdo->exec("DROP DATABASE IF EXISTS `$nomeDb`");
 }

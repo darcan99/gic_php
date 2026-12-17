@@ -18,13 +18,14 @@ declare(strict_types=1);
  *                  gruppo) e utenti.password_hash: una copia scaricata
  *                  finisce su un computer, e non deve portarsi dietro le
  *                  password, nemmeno cifrate.
- *  Versione .....: 0.14.0
+ *  Versione .....: 0.21.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.5.0  2026-12-16  D.Candela  Prima stesura.
  *  0.14.0 2026-12-17  D.Candela  La password del server di posta non entra nella copia.
+ *  0.21.0 2026-12-17  D.Candela  Le tabelle dello specchio su Drive non entrano nella copia: valgono solo per quell'account.
  * ============================================================================
  */
 
@@ -32,7 +33,7 @@ final class Backup
 {
     public const CONSERVATE = 10;
     public const GIORNI_AVVISO = 30;
-    private const ESCLUSE = ['backup_dati', 'tentativi_accesso'];
+    private const ESCLUSE = ['backup_dati', 'tentativi_accesso', 'drive_impostazioni', 'drive_cartelle', 'drive_file', 'drive_coda'];
     private const COLONNE_ESCLUSE = ['utenti' => ['password_hash'], 'email_impostazioni' => ['smtp_password_cifrata']];
 
     /** @return list<array<string,mixed>> id, creato_il, versione_app, righe — dalla più recente */

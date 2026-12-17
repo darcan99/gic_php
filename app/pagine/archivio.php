@@ -9,12 +9,13 @@ declare(strict_types=1);
  *                  destra, ricerca per testo, anno e collegamento. Tutti i
  *                  soci consultano ciò che è per i soci; gli admin
  *                  caricano, organizzano e scaricano tutto in ZIP.
- *  Versione .....: 0.19.0
+ *  Versione .....: 0.21.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.19.0 2026-12-17  D.Candela  Prima stesura.
+ *  0.21.0 2026-12-17  D.Candela  Per gli admin, il collegamento alla copia su Google Drive.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -110,6 +111,7 @@ $url = static fn(array $extra): string => 'index.php?' . http_build_query(array_
           <td class="small"><?php if ($d['rif_tipo'] !== null): ?><?= $rif !== null ? '<a href="' . $e(Archivio::urlRiferimento($d['rif_tipo'], $d['rif_id'])) . '">' . $e($rif) . '</a>' : '<span class="text-body-secondary">' . $e(Archivio::RIFERIMENTI[$d['rif_tipo']]) . ' non più presente</span>' ?><?php endif; ?></td>
           <td class="text-end small text-nowrap"><?= $e(Archivio::peso($d['dimensione'] === null ? null : (int) $d['dimensione'])) ?></td>
           <td class="text-end text-nowrap">
+            <?php if ($admin && ($suDrive = Drive::link($d['id_documento'])) !== null): ?><a class="btn btn-sm btn-link" href="<?= $e($suDrive) ?>" target="_blank" rel="noopener" title="La copia su Google Drive" data-gic="su-drive"><i class="bi bi-google" aria-hidden="true"></i><span class="visually-hidden">Su Drive</span></a><?php endif; ?>
             <?php if ($d['file_percorso'] !== null): ?><a class="btn btn-sm btn-link" href="index.php?p=documento-file&amp;id=<?= $e($d['id_documento']) ?>&amp;scarica=1" title="Scarica"><i class="bi bi-download" aria-hidden="true"></i><span class="visually-hidden">Scarica</span></a><?php endif; ?>
             <?php if (Archivio::puoModificare($d)): ?><a class="btn btn-sm btn-link" href="index.php?p=documento-modulo&amp;id=<?= $e($d['id_documento']) ?>" title="Modifica"><i class="bi bi-pencil" aria-hidden="true"></i><span class="visually-hidden">Modifica</span></a><?php endif; ?>
           </td>

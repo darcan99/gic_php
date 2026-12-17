@@ -1285,3 +1285,62 @@ socio, attività o ricevuta si contano come perse.
 ### Prove
 
 `prove/prova-scuola.php` (61 verifiche); `strumenti/prova_schema.php`.
+
+## 27. Specchio dell'archivio su Google Drive (0.21.0)
+
+Richiesta di Dario: appoggiare i file su Google Drive. Fra tre livelli
+(copia con un pulsante, specchio a senso unico, sincronizzazione nei due
+sensi) ha scelto lo specchio. Scelte: account Google del gruppo collegato
+con OAuth; documenti riservati in una cartella radice a parte; invio subito,
+con una coda di riserva, senza cron. La sincronizzazione nei due sensi è
+scartata: conflitti, notifiche che vogliono un indirizzo pubblico, e il
+permesso completo su Drive che per Google richiede una verifica di sicurezza.
+
+### Schema (`database/011_drive.sql`)
+
+- `drive_impostazioni` (una riga): client_id, segreto, refresh e access
+  token cifrati (AES-256-GCM con il segreto di config.php), account, id delle
+  due radici, ultimo giro della coda.
+- `drive_cartelle`: radice + percorso («verbali/2026») → id su Drive.
+- `drive_file`: documento → id su Drive, cartella, nome, impronta inviata.
+- `drive_coda`: documento da allineare, tentativi, prossimo tentativo,
+  errore, sessione di caricamento e byte già inviati.
+
+Nessuna entra nelle copie di sicurezza né si importa.
+
+### Regole (`app/lib/Drive.php`)
+
+- **R-DRV-1** credenziali del progetto Google solo admin; l'ID client deve
+  finire con `.apps.googleusercontent.com`; il segreto si cifra.
+- **R-DRV-2** collegamento OAuth con `access_type=offline`, `prompt=consent`,
+  scope `drive.file` e stato contro le richieste altrui; il ritorno passa da
+  `drive-ritorno.php` (Google vuole un indirizzo fisso). Un account diverso
+  dal precedente fa ripartire da zero.
+- **R-DRV-3** salvataggio ed eliminazione di un documento lo mettono in coda
+  (`Archivio::salva`, `Archivio::elimina`); la coda contiene il documento, non
+  l'operazione: quando tocca a lui si guarda com'è adesso.
+- **R-DRV-4** la coda si lavora dopo aver mandato la pagina (fino a 20 s
+  dopo una modifica, 8 s alle altre pagine, una volta ogni 30 s), con un
+  lucchetto MySQL; errori: attese di 1, 5, 30 minuti, poi 2 ore.
+- **R-DRV-5** visibilità «admin» → Riservati, altrimenti Archivio; cartella
+  argomento/anno; nome = titolo + estensione; contenuto ricaricato solo se
+  cambia l'impronta; senza file (documento eliminato o solo collegamento) la
+  copia va nel cestino.
+- **R-DRV-6** caricamento «resumable» a pezzi (8 MB); sessione e byte inviati
+  in coda; alla ripresa si chiede a Google a che punto è; dopo un 5xx la
+  sessione resta, dopo un 404 si ricomincia.
+- **R-DRV-7** prima di creare si cerca: cartelle con lo stesso nome e file
+  con lo stesso nome e MD5 si riusano; file o cartelle spariti o nel cestino
+  si ricreano.
+
+### Limiti
+
+L'hosting deve avere curl e poter uscire verso Google. Su Apache con
+mod_php la pagina si chiude prima dell'invio con `Content-Length` e
+`Connection: close`; con PHP-FPM con `fastcgi_finish_request`. Su Windows
+può servire indicare i certificati (`drive.certificati` in config.php).
+
+### Prove
+
+`prove/prova-drive.php` (36 verifiche) contro `prove/finto-drive.php`, un
+Drive finto avviato con il server di PHP; `strumenti/prova_schema.php`.

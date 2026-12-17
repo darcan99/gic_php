@@ -13,7 +13,7 @@ declare(strict_types=1);
  *
  *                  Uso:
  *                    php prove/prova-contabilita.php RADICE_WEB URL_RADICE DB_HOST DB_PORTA DB_UTENTE [DB_PASSWORD]
- *  Versione .....: 0.20.0
+ *  Versione .....: 0.21.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -27,6 +27,7 @@ declare(strict_types=1);
  *  0.17.0 2026-12-17  D.Candela  Il database della 0.9.0 prende anche motivo degli scarichi e vita delle tipologie.
  *  0.19.0 2026-12-17  D.Candela  Il database della 0.9.0 prende anche l'archivio documenti.
  *  0.20.0 2026-12-17  D.Candela  52 tabelle: la simulazione della 0.9.0 toglie anche la scuola.
+ *  0.21.0 2026-12-17  D.Candela  56 tabelle: la simulazione della 0.9.0 toglie anche lo specchio su Drive.
  * ============================================================================
  */
 
@@ -75,9 +76,10 @@ try {
     $oggi = date('Y-m-d');
 
     echo "\n1. Schema\n";
-    verifica((int) $uno("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = '$sigla'") === 52, 'installazione nuova: 52 tabelle, contabilità, rimborsi, organi, email, tesseramenti, archivio e scuola compresi', $esito);
+    verifica((int) $uno("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = '$sigla'") === 56, 'installazione nuova: 56 tabelle, contabilità, rimborsi, organi, email, tesseramenti, archivio, scuola e Drive compresi', $esito);
     verifica($uno('SELECT GROUP_CONCAT(nome ORDER BY id_conto) FROM contabilita_conti') === 'Cassa,Banca', '...con i conti Cassa e Banca', $esito);
     // Un database della 0.9.0: senza le tabelle nuove. Alla prima richiesta si aggiorna da sé.
+    $db->exec('DROP TABLE drive_coda, drive_file, drive_cartelle, drive_impostazioni');
     $db->exec('DROP TABLE corsi_pagamenti, corsi_lezioni_istruttori, corsi_presenze, corsi_lezioni, corsi_iscritti, allievi, corsi_istruttori, corsi, scuola_qualifiche');
     $db->exec('DROP TABLE documenti, archivio_cartelle');
     $db->exec('ALTER TABLE carico_scarico_magazzino DROP CONSTRAINT carico_scarico_motivo_check, DROP COLUMN motivo_scarico, DROP COLUMN nota_scarico');
@@ -93,7 +95,7 @@ try {
     $db->exec('DROP TABLE ricevute, contabilita_movimenti, contabilita_conti, contabilita_impostazioni');
     $db->exec('UPDATE configurazione_gruppo SET avvio_completato = 1');
     $r = $admin->get('index.php?p=login');
-    verifica($r['stato'] === 200 && (int) $uno("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = '$sigla'") === 52
+    verifica($r['stato'] === 200 && (int) $uno("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = '$sigla'") === 56
           && (int) $uno("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = '$sigla' AND table_name = 'materiale' AND column_name = 'anno_acquisto'") === 1,
         'database della 0.9.0: le tabelle si creano alla prima richiesta', $esito);
     $admin->post('index.php?p=login', ['email' => 'admin@prova.it', 'password' => 'Admin-Prova-1']);

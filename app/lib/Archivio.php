@@ -9,13 +9,14 @@ declare(strict_types=1);
  *                  in dati/archivio/<cartella>/<anno>/<titolo>-<codice>.<est>:
  *                  chi apre la cartella sul server li trova già in ordine,
  *                  senza il programma. Il database tiene cartelle e schede.
- *  Versione .....: 0.20.0
+ *  Versione .....: 0.21.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.19.0 2026-12-17  D.Candela  Prima stesura.
  *  0.20.0 2026-12-17  D.Candela  Documenti collegati a corsi e allievi della scuola: li caricano e li vedono anche direttori e istruttori.
+ *  0.21.0 2026-12-17  D.Candela  Ogni documento caricato, cambiato o eliminato va in coda per lo specchio su Google Drive.
  * ============================================================================
  */
 
@@ -387,6 +388,7 @@ final class Archivio
             @unlink($base . '/' . $daTogliere);
             self::togliVuote(dirname($base . '/' . $daTogliere));
         }
+        Drive::accoda($id);
         return $id;
     }
 
@@ -403,6 +405,7 @@ final class Archivio
             @unlink($f);
             self::togliVuote(dirname($f));
         }
+        Drive::accoda($id);
     }
 
     // ------------------------------------------------------------ file

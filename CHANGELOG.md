@@ -1,5 +1,33 @@
 # Cronologia
 
+## 0.21.0 — 2026-12-17
+
+Specchio dell'archivio su Google Drive. Dettagli in `docs/ANALISI.md` §27.
+
+- **A senso unico**: GIC resta l'originale; Drive ne è una copia ordinata.
+  Ogni documento caricato, rinominato, spostato, sostituito o eliminato si
+  aggiorna anche su Drive (l'eliminato va nel cestino di Drive). Quello che
+  si cambia a mano su Drive non torna in GIC.
+- **Due cartelle** sull'account del gruppo: «Archivio», da condividere con i
+  soci, e «Riservati» (documenti solo admin, certificati, documenti degli
+  allievi), da non condividere. Dentro, le stesse cartelle per argomento e
+  anno; i file hanno il titolo del documento.
+- **Collegamento** da Configurazione → Google Drive: istruzioni passo passo
+  per il progetto Google, ID e segreto client (cifrati), «Collega Drive» con
+  l'account del gruppo. Permesso «drive.file»: GIC vede solo i file creati da
+  lui, e Google non chiede di verificare l'app.
+- **Subito, con coda di riserva**: l'invio parte appena si salva, dopo aver
+  mandato la pagina. Se Google non risponde il documento resta in coda e si
+  ritenta dopo 1, 5, 30 minuti e poi ogni 2 ore, alla prima pagina aperta da
+  chiunque: niente cron. Errori in vista in Configurazione, con «Riprova ora».
+- **File grossi** a pezzi da 8 MB: un invio interrotto riprende da dove era.
+- **Si ripara da sé**: file o cartelle cancellati a mano su Drive si
+  ricreano; «Riallinea tutto» ricontrolla l'intero archivio; ricollegando lo
+  stesso account si riusano cartelle e file già presenti.
+- Nell'archivio, per gli admin, il collegamento alla copia su Drive.
+- Le impostazioni e i token di Drive non entrano nelle copie di sicurezza.
+- Schema `011_drive.sql` (56 tabelle). Serve l'estensione curl di PHP.
+
 ## 0.20.0 — 2026-12-17
 
 Scuola di speleologia. Dettagli in `docs/ANALISI.md` §26.

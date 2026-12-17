@@ -26,11 +26,12 @@ rimborsi spese ai soci collegati al magazzino, organi sociali e cariche,
 assemblee e riunioni con presenze, deleghe, numero legale, verbali e delibere,
 convocazioni per email, anagrafica con codice fiscale e foto, tesseramenti,
 tesserino del socio, archivio documenti con i file ordinati in cartelle,
-scuola di speleologia con corsi, allievi, presenze, quote e attestati.
+scuola di speleologia con corsi, allievi, presenze, quote e attestati,
+specchio dell'archivio su Google Drive.
 
 | Parte | Stato |
 | --- | --- |
-| Schema MySQL (`database/001_installazione.sql`, `002_contabilita.sql`, `003_rimborsi.sql`, `004_autocertificazioni.sql`, `005_organi.sql`, `006_email.sql`, `007_anagrafica.sql`, `008_magazzino.sql`, `009_archivio.sql`, `010_scuola.sql`) | fatto, 175 prove |
+| Schema MySQL (`database/001_installazione.sql`, `002_contabilita.sql`, `003_rimborsi.sql`, `004_autocertificazioni.sql`, `005_organi.sql`, `006_email.sql`, `007_anagrafica.sql`, `008_magazzino.sql`, `009_archivio.sql`, `010_scuola.sql`, `011_drive.sql`) | fatto, 183 prove |
 | Mappa delle regole dell'originale (`docs/ANALISI.md`) | fatta |
 | Installazione dal browser | fatta |
 | Accesso, utenze e permessi | fatto, 70 prove via HTTP |
@@ -39,6 +40,7 @@ scuola di speleologia con corsi, allievi, presenze, quote e attestati.
 | Pianificazione delle uscite | fatta, 59 prove via HTTP |
 | Tesserino del socio, singolo o in blocco | fatto, nella prova dell'anagrafica |
 | Archivio documenti in locale: cartelle per argomento e anno, documenti collegati a soci, articoli e riunioni, collegamenti esterni, ZIP | fatto, 45 prove via HTTP |
+| Specchio dell'archivio su Google Drive (a senso unico, cartella dei riservati a parte, coda senza cron) | fatto, 36 prove via HTTP con un Drive finto; non c'è nell'originale |
 | Scuola di speleologia: corsi con direttore e istruttori, allievi soci o esterni, calendario e presenze, requisiti, quote con ricevuta, esito e attestati, qualifiche con scadenze | fatta, 61 prove via HTTP; non c'è nell'originale |
 | Magazzino: articoli, carichi e scarichi con il motivo, tipologie con la vita e scadenza degli articoli, magazzinieri | fatto, 100 prove via HTTP |
 | Movimentazione del materiale su attività e progetti | fatta |
@@ -64,7 +66,8 @@ impostazioni e registro delle email, `database/006_email.sql`; la 0.15.0
 anagrafica, codice socio e tesseramenti, `database/007_anagrafica.sql`; la
 0.17.0 motivo degli scarichi e vita delle tipologie, `database/008_magazzino.sql`;
 la 0.19.0 l'archivio documenti, `database/009_archivio.sql`; la 0.20.0 la
-scuola di speleologia, `database/010_scuola.sql`): non
+scuola di speleologia, `database/010_scuola.sql`; la 0.21.0 lo specchio su
+Google Drive, `database/011_drive.sql`): non
 serve phpMyAdmin. Prima di aggiornare conviene scaricare una copia di
 sicurezza da Configurazione. Le foto dei soci (`dati/foto`) non sono nella
 copia di sicurezza: si salvano copiando la cartella `dati/`.

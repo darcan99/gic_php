@@ -32,7 +32,7 @@ declare(strict_types=1);
  *                  copia di sicurezza dei dati attuali; tutto in una
  *                  transazione con le chiavi esterne attive, quindi un
  *                  errore lascia i dati com'erano.
- *  Versione .....: 0.20.0
+ *  Versione .....: 0.21.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -45,6 +45,7 @@ declare(strict_types=1);
  *  0.15.0 2026-12-17  D.Candela  Enti e iscrizioni si importano se il file li contiene; altrimenti le iscrizioni attuali si rimettono ai soci che restano.
  *  0.19.0 2026-12-17  D.Candela  L'archivio documenti non si importa: schede e file restano come sono.
  *  0.20.0 2026-12-17  D.Candela  Scuola di speleologia: si importa se c'è nel file, altrimenti resta legata ai soci che ci sono ancora.
+ *  0.21.0 2026-12-17  D.Candela  Le tabelle dello specchio su Drive non si importano.
  * ============================================================================
  */
 
@@ -96,7 +97,7 @@ final class Importazione
     /** Tabelle del file che si leggono a parte o si lasciano fuori di proposito. */
     private const NON_DATI = ['configurazione_gruppo', 'configurazione_permessi', 'partecipanti', 'utenti', 'profili_utenti',
                               'schema_versione', 'backup_dati', 'tentativi_accesso', 'email_impostazioni',
-                              'archivio_cartelle', 'documenti'];
+                              'archivio_cartelle', 'documenti', 'drive_impostazioni', 'drive_cartelle', 'drive_file', 'drive_coda'];
 
     public const MAX_BYTE = 64 * 1024 * 1024;
 
