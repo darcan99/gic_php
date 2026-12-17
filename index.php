@@ -11,7 +11,7 @@ declare(strict_types=1);
  *
  *                  Pagine via querystring e non URL riscritti: niente
  *                  mod_rewrite, quindi funziona su qualunque hosting.
- *  Versione .....: 0.19.0
+ *  Versione .....: 0.20.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -31,6 +31,7 @@ declare(strict_types=1);
  *  0.16.0 2026-12-17  D.Candela  Prima nota, rendiconto per cassa e ricevute (le proprie) in lettura a tutti i soci.
  *  0.18.0 2026-12-17  D.Candela  Rotta del tesserino.
  *  0.19.0 2026-12-17  D.Candela  Rotte dell'archivio documenti.
+ *  0.20.0 2026-12-17  D.Candela  Rotte della scuola di speleologia.
  * ============================================================================
  */
 
@@ -107,6 +108,17 @@ $pagine = [
     'tesseramenti-csv' => ['file' => 'tesseramenti-csv.php', 'accesso' => 'admin', 'titolo' => 'Tesseramenti', 'grezza' => true],
     'tesseramenti-stampa' => ['file' => 'tesseramenti-stampa.php', 'accesso' => 'admin', 'titolo' => 'Tesseramenti', 'grezza' => true],
     'tesserino'       => ['file' => 'tesserino.php',       'accesso' => 'utente', 'titolo' => 'Tesserino', 'grezza' => true],
+    'corsi'           => ['file' => 'corsi.php', 'accesso' => 'utente', 'titolo' => 'Corsi'],
+    'corso'           => ['file' => 'corso.php', 'accesso' => 'utente', 'titolo' => 'Corso', 'menu' => 'corsi'],
+    'corso-modulo'    => ['file' => 'corso-modulo.php', 'accesso' => 'utente', 'titolo' => 'Corso', 'menu' => 'corsi'],
+    'iscritto'        => ['file' => 'iscritto.php', 'accesso' => 'utente', 'titolo' => 'Iscrizione al corso', 'menu' => 'corsi'],
+    'lezione'         => ['file' => 'lezione.php', 'accesso' => 'utente', 'titolo' => 'Lezione', 'menu' => 'corsi'],
+    'corso-registro'  => ['file' => 'corso-registro.php', 'accesso' => 'utente', 'titolo' => 'Registro del corso', 'grezza' => true],
+    'attestato'       => ['file' => 'attestato.php', 'accesso' => 'utente', 'titolo' => 'Attestato', 'grezza' => true],
+    'allievi'         => ['file' => 'allievi.php', 'accesso' => 'utente', 'titolo' => 'Allievi'],
+    'allievo'         => ['file' => 'allievo.php', 'accesso' => 'utente', 'titolo' => 'Allievo', 'menu' => 'allievi'],
+    'allievo-modulo'  => ['file' => 'allievo-modulo.php', 'accesso' => 'utente', 'titolo' => 'Allievo', 'menu' => 'allievi'],
+    'istruttori'      => ['file' => 'istruttori.php', 'accesso' => 'utente', 'titolo' => 'Istruttori'],
     'archivio'        => ['file' => 'archivio.php',        'accesso' => 'utente', 'titolo' => 'Archivio documenti'],
     'documento-modulo' => ['file' => 'documento-modulo.php', 'accesso' => 'utente', 'titolo' => 'Documento', 'menu' => 'archivio'],
     'documento-file'  => ['file' => 'documento-file.php',  'accesso' => 'utente', 'titolo' => 'Documento', 'grezza' => true],

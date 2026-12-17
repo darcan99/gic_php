@@ -3,7 +3,7 @@
  *  File .........: assets/css/stampa.css
  *  Descrizione ..: Pagine da stampare (giacenza): A4 orizzontale, righe
  *                  sottili, intestazione della tabella ripetuta su ogni foglio.
- *  Versione .....: 0.18.0
+ *  Versione .....: 0.20.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ============================================================================ */
@@ -82,3 +82,25 @@ body.tesserini { page: tesserini; font-size: 7pt; }
 .t-firma { display: flex; justify-content: flex-end; align-items: baseline; gap: 2mm; border-top: .2mm solid #ccc; padding-top: 1mm; }
 .t-firma span { color: #777; }
 @media print { .tesserino { border-style: solid; border-color: #ccc; } }
+
+/* 0.20.0 — attestati dei corsi (A4 orizzontale, uno per pagina) e registro */
+body.attestati { page: attestati; font-size: 12pt; }
+@page attestati { size: A4 landscape; margin: 12mm; }
+.attestato { box-sizing: border-box; height: 180mm; border: 1.5mm double var(--gic-blu, #1F3A5F); padding: 10mm 18mm;
+  text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2mm;
+  page-break-after: always; margin-bottom: 1rem; }
+.attestato:last-child { page-break-after: auto; }
+.attestato p { margin: 0; }
+.a-logo { height: 22mm; width: auto; }
+.a-gruppo { font-size: 15pt; font-weight: bold; color: var(--gic-blu, #1F3A5F); }
+.a-ente { color: #555; }
+.attestato h1 { font-size: 26pt; margin: 4mm 0 2mm; letter-spacing: .05em; text-transform: uppercase; }
+.a-nome { font-size: 22pt; font-weight: bold; margin: 2mm 0 !important; }
+.a-corso { font-size: 16pt; font-weight: bold; color: var(--gic-blu, #1F3A5F); }
+.a-piccolo { font-size: 9pt; color: #555; }
+.a-firme { display: flex; justify-content: space-between; width: 100%; margin-top: 8mm; }
+.a-firme > div { width: 70mm; }
+.a-firme span { font-size: 10pt; }
+.a-firme .riga-firma { height: 14mm; }
+table.registro th, table.registro td.num { text-align: center; }
+table.registro th { font-size: 7pt; color: #555; }

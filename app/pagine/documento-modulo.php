@@ -9,12 +9,13 @@ declare(strict_types=1);
  *                  (R-ARCH-4/5). L'admin sceglie cartella, visibilità e
  *                  collegamento; il socio carica solo sulla propria scheda.
  *                  Se cambiano cartella, anno o titolo, il file si sposta.
- *  Versione .....: 0.19.0
+ *  Versione .....: 0.20.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.19.0 2026-12-17  D.Candela  Prima stesura.
+ *  0.20.0 2026-12-17  D.Candela  Il direttore di un corso carica documenti sul corso e sui suoi allievi.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -23,12 +24,14 @@ $admin = Permessi::isAdmin();
 $io = Auth::utente();
 $id = is_string($_GET['id'] ?? null) && $_GET['id'] !== '' ? $_GET['id'] : null;
 $doc = null;
+$sGet = static fn(string $c): string => is_string($_GET[$c] ?? null) ? $_GET[$c] : '';
+$scuolaRif = !$admin && $id === null && in_array($sGet('rif_tipo'), ['corso', 'allievo'], true) && Scuola::puoGestireRif($sGet('rif_tipo'), $sGet('rif_id'));
 if ($id !== null) {
     $doc = Archivio::documento($id);
     if ($doc === null || !Archivio::puoModificare($doc)) {
         throw new AuthEccezione('Documento non trovato o non modificabile da te.');
     }
-} elseif (!$admin && ($io['id_socio'] ?? null) === null) {
+} elseif (!$admin && !$scuolaRif && ($io['id_socio'] ?? null) === null) {
     throw new AuthEccezione('La tua utenza non è collegata a un socio: chiedi a un amministratore di caricare il documento.');
 }
 $cartelle = Archivio::cartelle();
@@ -39,7 +42,7 @@ $campi = $doc !== null ? [
     'rif_tipo' => (string) $doc['rif_tipo'], 'rif_id' => (string) $doc['rif_id'],
 ] : [
     'titolo' => '', 'id_cartella' => $s('cartella'), 'anno' => '', 'data_documento' => '', 'descrizione' => '', 'visibilita' => '', 'collegamento' => '',
-    'rif_tipo' => $admin ? $s('rif_tipo') : 'socio', 'rif_id' => $admin ? $s('rif_id') : (string) ($io['id_socio'] ?? ''),
+    'rif_tipo' => $admin || $scuolaRif ? $s('rif_tipo') : 'socio', 'rif_id' => $admin || $scuolaRif ? $s('rif_id') : (string) ($io['id_socio'] ?? ''),
 ];
 if (!isset(Archivio::RIFERIMENTI[$campi['rif_tipo']])) {
     $campi['rif_tipo'] = $campi['rif_id'] = '';
@@ -102,12 +105,12 @@ $e = static fn($v): string => Testo::esc($v === null ? null : (string) $v);
     <div class="col-6 col-md-3"><label class="form-label" for="anno">Anno</label>
       <input class="form-control" id="anno" name="anno" inputmode="numeric" maxlength="4" value="<?= $e($campi['anno']) ?>" placeholder="dalla data">
       <div class="form-text">Vuoto: l'anno della data, o quello in corso.</div></div>
-    <?php if ($admin): ?>
+    <?php if ($admin || ($campi['rif_tipo'] === 'corso')): ?>
     <div class="col-md-5"><label class="form-label" for="visibilita">Chi lo vede</label>
       <select class="form-select" id="visibilita" name="visibilita"><option value="">Come la cartella</option>
         <?php foreach (Archivio::VISIBILITA as $k => $l): ?><option value="<?= $k ?>"<?= $k === $campi['visibilita'] ? ' selected' : '' ?>><?= $l ?></option><?php endforeach; ?>
       </select>
-      <div class="form-text">Collegato a un socio: solo gli admin e quel socio.</div></div>
+      <div class="form-text">Collegato a un socio o a un allievo: solo gli admin e chi ne ha titolo.</div></div>
     <?php endif; ?>
     <div class="col-12"><label class="form-label" for="file">File<?= $doc !== null && $doc['file_percorso'] !== null ? ' (sceglilo solo per sostituire quello attuale)' : '' ?></label>
       <input class="form-control" type="file" id="file" name="file" accept="<?= $e($accetta) ?>">

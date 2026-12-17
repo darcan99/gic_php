@@ -1221,3 +1221,67 @@ riproduce le cartelle del server e aggiunge `indice.csv`.
 ### Prove
 
 `prove/prova-archivio.php` (45 verifiche); `strumenti/prova_schema.php`.
+
+## 26. Scuola di speleologia (0.20.0)
+
+Richiesta di Dario: l'associazione ha una scuola; servono corsi, istruttori,
+uscite e allievi. Decisioni: allievi soci o esterni (trasformabili in soci);
+calendario e presenze, quote con ricevuta, requisiti, esito e attestato;
+gestione di admin e direttore del corso; registro delle qualifiche con le
+scadenze.
+
+### Schema (`database/010_scuola.sql`)
+
+- `scuola_qualifiche`: socio, ente, titolo, conseguita, scadenza.
+- `corsi`: titolo, livello, ente, anno, date, sede, direttore (socio), quota,
+  posti, frequenza minima %, stato, descrizione.
+- `corsi_istruttori`: socio e ruolo (vicedirettore, istruttore, aiuto).
+- `allievi`: anagrafica dell'esterno, genitore e telefono, `id_socio` quando
+  diventa socio (UNIQUE).
+- `corsi_iscritti`: allievo **o** socio (CHECK: esattamente uno; UNIQUE per
+  corso), quota, date dei requisiti, ritiro, esito.
+- `corsi_lezioni`: tipo, data, ora, argomento, luogo, attività collegata,
+  `presenze_segnate`; `corsi_presenze` e `corsi_lezioni_istruttori`.
+- `corsi_pagamenti`: ricevuta ↔ iscritto (la ricevuta tiene importo e
+  annullamento).
+- `documenti.rif_tipo` accetta anche `corso` e `allievo`.
+
+### Regole (`app/lib/Scuola.php`)
+
+- **R-SCU-1** admin tutto; il direttore gestisce il suo corso ma non nomina
+  un altro direttore; gli istruttori del corso vedono gli iscritti e segnano
+  le presenze; gli altri soci vedono corsi e calendario.
+- **R-SCU-2** gli allievi esterni li vedono admin e direttori; gli
+  istruttori solo quelli dei loro corsi.
+- **R-SCU-3** il corso non finisce prima di cominciare; l'anno viene dalla
+  data d'inizio; si elimina solo senza iscritti né documenti.
+- **R-SCU-4** allievo: nome e cognome obbligatori, codice fiscale controllato
+  e unico, email valida.
+- **R-SCU-5** requisiti: mancano se non registrati; il certificato manca
+  anche se scade prima della fine del corso; il consenso del genitore serve a
+  chi ha meno di 18 anni all'inizio del corso.
+- **R-SCU-6** iscrizione: non a corsi conclusi o annullati, nei posti, una
+  sola volta; un allievo diventato socio si iscrive come socio. Le presenze
+  accettano solo iscritti e staff del corso.
+- **R-SCU-7** il pagamento è un'entrata in prima nota con ricevuta «corso»
+  (voce E-A3 per i soci, E-A7 per gli esterni), solo admin; il pagato è la
+  somma delle ricevute non annullate.
+- **R-SCU-8** l'allievo diventa socio con il prossimo codice; la scheda
+  dell'allievo resta.
+- **R-SCU-9** socio con qualifiche, ruoli o iscrizioni: non si elimina.
+- **R-SCU-10** qualifiche: solo admin; scadenza non prima del
+  conseguimento; avviso a 90 giorni.
+- **R-SCU-11** idoneo solo con i requisiti completi, salvo conferma; chi si
+  ritira ha esito «ritirato»; l'attestato solo agli idonei.
+
+### Archivio e importazione
+
+Documenti di corso e allievo: li caricano admin e direttore, li vedono admin
+e staff del corso (quelli dell'allievo sono sempre riservati). Nella copia
+JSON ci sono le nove tabelle; importando un file senza la scuola, le righe
+attuali si rimettono legate ai soci rimasti, e quelle che non trovano più
+socio, attività o ricevuta si contano come perse.
+
+### Prove
+
+`prove/prova-scuola.php` (61 verifiche); `strumenti/prova_schema.php`.

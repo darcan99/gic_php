@@ -1,5 +1,43 @@
 # Cronologia
 
+## 0.20.0 — 2026-12-17
+
+Scuola di speleologia. Dettagli in `docs/ANALISI.md` §26.
+
+- **Corsi** (Scuola → Corsi): titolo, livello, ente, date, sede, quota,
+  posti, frequenza minima e stato (in preparazione, iscrizioni aperte, in
+  corso, concluso, annullato). Li vedono tutti i soci.
+- **Chi fa cosa**: l'admin crea il corso e nomina il direttore; il direttore
+  gestisce il suo corso (istruttori, calendario, iscritti, requisiti, esito);
+  gli istruttori del corso vedono gli allievi e segnano le presenze; il socio
+  iscritto vede calendario, sue presenze ed esito.
+- **Allievi** soci o esterni. Gli esterni hanno una scheda a parte (dati,
+  genitore per i minori, note), con il codice fiscale controllato; l'admin li
+  trasforma in soci con un clic e la scheda resta, legata al socio.
+- **Calendario e presenze**: lezioni teoriche, palestra, uscite in grotta,
+  ognuna collegabile all'attività dello stesso giorno (e al materiale che si
+  porta dietro); presenze di allievi e istruttori, frequenza in percentuale.
+- **Requisiti**: certificato medico (con la scadenza, che deve coprire il
+  corso), assicurazione, privacy, liberatoria e, per i minori, il consenso
+  del genitore. I documenti vanno nell'archivio, collegati all'allievo o al
+  corso: li vedono admin e staff del corso.
+- **Quote**: il pagamento lo registra l'admin, come entrata in prima nota con
+  la ricevuta «quota corso», intestata al genitore se l'allievo è minore.
+  Pagato e residuo per ogni iscritto; le ricevute annullate non contano.
+- **Esito e attestato**: idoneo, non idoneo, frequenza insufficiente,
+  ritirato; l'idoneità chiede i requisiti completi (o la conferma del
+  direttore). Attestati in A4 orizzontale, uno o tutti, con le firme di
+  direttore e presidente; registro delle presenze da stampare.
+- **Istruttori e qualifiche** (Scuola → Istruttori): titolo, ente, data e
+  scadenza; scadute e in scadenza entro 90 giorni segnate, con un avviso agli
+  admin nella pagina iniziale.
+- I soci con un ruolo o un'iscrizione nella scuola, i corsi con iscritti e
+  gli iscritti con pagamenti o presenze non si eliminano.
+- Copia e importazione: la scuola viaggia nella copia JSON; un file senza la
+  scuola la lascia com'è, legata ai soci che restano.
+- Schema `010_scuola.sql` (52 tabelle). Demo con un corso concluso e uno
+  con le iscrizioni aperte.
+
 ## 0.19.0 — 2026-12-17
 
 Archivio documenti in locale. Dettagli in `docs/ANALISI.md` §25.

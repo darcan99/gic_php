@@ -19,7 +19,7 @@ declare(strict_types=1);
  *                  (predefinito gic_demo) se ci sono già.
  *                  Accessi: admin@demo.it / Demo-Admin-1 (amministratore),
  *                  anna@demo.it / Demo-Socio-1 (socia).
- *  Versione .....: 0.19.0
+ *  Versione .....: 0.20.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -31,6 +31,7 @@ declare(strict_types=1);
  *  0.15.0 2026-12-17  D.Candela  Codici socio, dati anagrafici con codici fiscali calcolati, iscrizioni SSI e CAI su due anni.
  *  0.17.0 2026-12-17  D.Candela  Vita delle tipologie, due corde scadute o in scadenza, motivo degli scarichi.
  *  0.19.0 2026-12-17  D.Candela  Archivio: verbale firmato, statuto, bilancio, scheda tecnica, certificato e rilievo.
+ *  0.20.0 2026-12-17  D.Candela  Scuola: un corso concluso con allievi, presenze, quote e attestati, uno con le iscrizioni aperte, qualifiche.
  * ============================================================================
  */
 
@@ -291,6 +292,82 @@ $admin->post('index.php?p=riunione-modulo', ['chi' => 'assemblea', 'prima_data' 
     'seconda_data' => date('Y-m-d', strtotime('+31 days')), 'seconda_ora' => '20:30', 'luogo' => 'Sede sociale, via delle Grotte 1',
     'punti' => "Programma delle attività " . ($Y + 1) . "\nQuota associativa " . ($Y + 1) . "\nVarie ed eventuali"]);
 
+// --------------------------------------------------------------- scuola
+// Il corso d'autunno dell'anno scorso è concluso (con la palestra del 5 ottobre già tra le attività); quello dell'anno prossimo raccoglie le iscrizioni.
+$admin->get('index.php?p=istruttori');
+foreach ([[2, 'INS — Istruttore nazionale di speleologia', '2012-06-10', date('Y-m-d', strtotime('+60 days'))], [3, 'IS — Istruttore di speleologia', '2021-05-16', ($Y + 4) . '-05-16'],
+          [5, 'IS — Istruttore di speleologia', '2008-05-18', ($Y - 1) . '-12-31'], [5, 'Operatore di soccorso speleologico', '2010-03-01', '']] as [$s, $t, $da, $a]) {
+    $admin->post('index.php?p=istruttori', ['id_socio' => (string) $s, 'id_ente' => '1', 'titolo' => $t, 'conseguita' => $da, 'scadenza' => $a, 'note' => '']);
+}
+$admin->get('index.php?p=corso-modulo');
+$r = $admin->post('index.php?p=corso-modulo', ['titolo' => "28° Corso di introduzione alla speleologia", 'livello' => 'Corso di introduzione alla speleologia', 'id_ente' => '1',
+    'data_inizio' => "$P-10-01", 'data_fine' => "$P-10-31", 'luogo' => 'Sede sociale, via delle Grotte 1', 'id_direttore' => '2', 'quota' => '180', 'posti' => '12',
+    'presenze_minime' => '75', 'stato' => 'in-corso', 'descrizione' => "Sei lezioni teoriche, una palestra e due uscite in grotta.\nAttrezzatura personale fornita dal gruppo."]);
+$corso1 = preg_match('/id=([^&]+)/', $r['location'], $m) ? rawurldecode($m[1]) : '';
+$admin->get('index.php?p=corso&id=' . rawurlencode($corso1));
+foreach ([[3, 'vicedirettore'], [5, 'istruttore'], [4, 'aiuto']] as [$s, $ruolo]) {
+    $admin->post('index.php?p=corso&id=' . rawurlencode($corso1), ['azione' => 'istruttore', 'id_socio' => (string) $s, 'ruolo' => $ruolo]);
+}
+$allieviDemo = [
+    ['Davide', 'Russo', 'M', ($P - 15) . '-06-14', 'Roma', 'Marta Russo', '339 1112223', 'idoneo'],
+    ['Chiara', 'Marini', 'F', '1999-02-08', 'Viterbo', '', '', 'idoneo'],
+    ['Stefano', 'Fabbri', 'M', '1987-10-30', 'Latina', '', '', 'idoneo'],
+    ['Matteo', 'Costa', 'M', '2002-12-01', 'Roma', '', '', 'ritirato'],
+];
+$iscrittiDemo = [];
+foreach ($allieviDemo as [$nomeA, $cognomeA, $sessoA, $nascitaA, $luogoA, $genitore, $telGenitore, $esitoA]) {
+    $url = 'index.php?p=allievo-modulo&corso=' . rawurlencode($corso1);
+    $admin->get($url);
+    $r = $admin->post($url, ['nome' => $nomeA, 'cognome' => $cognomeA, 'sesso' => $sessoA, 'data_nascita' => $nascitaA, 'luogo_nascita' => $luogoA, 'codice_fiscale' => '',
+        'email' => strtolower("$nomeA.$cognomeA@example.org"), 'telefono' => '347 ' . random_int(1000000, 9999999), 'indirizzo' => '', 'cap' => '', 'comune' => $luogoA, 'provincia' => '',
+        'genitore' => $genitore, 'genitore_telefono' => $telGenitore, 'note' => $cognomeA === 'Russo' ? 'Prima esperienza; soffre un po\' il freddo.' : '']);
+    $iscrittiDemo[] = [preg_match('/id=([^&]+)/', $r['location'], $m) ? rawurldecode($m[1]) : '', $esitoA, $genitore !== ''];
+}
+$admin->get('index.php?p=corso&id=' . rawurlencode($corso1));
+$admin->post('index.php?p=corso&id=' . rawurlencode($corso1), ['azione' => 'iscrivi', 'tipo' => 'socio', 'id_socio' => '7']);
+$iscrittiDemo[] = [(string) $db->query("SELECT id_iscritto FROM corsi_iscritti WHERE id_socio = 7")->fetchColumn(), 'idoneo', false];
+$lezioniDemo = [
+    ['teoria', "$P-10-01", '21:00', 'Presentazione del corso e storia della speleologia', '', ''], ['teoria', "$P-10-03", '21:00', 'Geologia e carsismo', '', ''],
+    ['palestra', "$P-10-05", '09:00', 'Progressione su corda in palestra', 'Palestra di Sasso Bianco', 'da-2'], ['teoria', "$P-10-08", '21:00', 'Materiali e tecniche di progressione', '', ''],
+    ['grotta', "$P-10-12", '08:00', 'Prima uscita: Grotta Scuola', 'Grotta Scuola', ''], ['teoria', "$P-10-15", '21:00', 'Topografia e rilievo', '', ''],
+    ['teoria', "$P-10-22", '21:00', 'Biospeleologia e tutela delle grotte', '', ''], ['grotta', "$P-10-26", '07:30', 'Uscita finale: Abisso della Faggeta', 'Abisso della Faggeta', ''],
+];
+$assenze = [[], [3], [], [0], [], [3], [1, 3], [3]];
+foreach ($lezioniDemo as $n => [$tipo, $data, $ora, $titolo, $luogo, $att]) {
+    $url = 'index.php?p=lezione&corso=' . rawurlencode($corso1);
+    $admin->get($url);
+    $admin->post($url, ['azione' => 'salva', 'tipo' => $tipo, 'data' => $data, 'ora' => $ora, 'titolo' => $titolo, 'luogo' => $luogo, 'id_attivita' => $att, 'note' => '']);
+    $lez = (string) $db->query("SELECT id_lezione FROM corsi_lezioni WHERE titolo = " . $db->quote($titolo))->fetchColumn();
+    $presenti = [];
+    foreach ($iscrittiDemo as $k => [$idI]) {
+        if (!in_array($k, $assenze[$n], true) && !($k === 3 && $n >= 4)) {
+            $presenti[] = $idI;
+        }
+    }
+    $admin->get('index.php?p=lezione&id=' . rawurlencode($lez));
+    $admin->post('index.php?p=lezione&id=' . rawurlencode($lez), ['azione' => 'presenze', 'presenti' => $presenti, 'istruttori' => $tipo === 'teoria' ? ['2', '3'] : ['2', '3', '5', '4']]);
+}
+foreach ($iscrittiDemo as $k => [$idI, $esitoA, $minore]) {
+    $url = 'index.php?p=iscritto&id=' . rawurlencode($idI);
+    $admin->get($url);
+    $admin->post($url, ['certificato_scadenza' => "$Y-09-30", 'assicurazione_il' => "$P-09-28", 'privacy_il' => "$P-09-28", 'liberatoria_il' => "$P-09-28",
+        'genitore_il' => $minore ? "$P-09-28" : '', 'quota' => '180', 'ritirato_il' => $esitoA === 'ritirato' ? "$P-10-14" : '', 'esito' => $esitoA, 'note' => '']);
+    if ($k !== 2) {
+        $admin->post($url, ['azione' => 'pagamento', 'data' => "$P-10-0" . (1 + $k), 'importo' => $k === 1 ? '100' : '180', 'metodo' => $k % 2 ? 'bonifico' : 'contanti', 'id_conto' => $k % 2 ? '2' : '1']);
+    }
+}
+$db->exec("UPDATE corsi SET stato = 'concluso' WHERE id_corso = " . $db->quote($corso1));
+$db->exec("UPDATE corsi_iscritti SET data_iscrizione = '$P-09-20' WHERE id_corso = " . $db->quote($corso1));
+$admin->get('index.php?p=corso-modulo');
+$r = $admin->post('index.php?p=corso-modulo', ['titolo' => '5° Corso di progressione su corda', 'livello' => 'Corso di progressione su corda', 'id_ente' => '1',
+    'data_inizio' => ($Y + 1) . '-03-04', 'data_fine' => ($Y + 1) . '-04-19', 'luogo' => 'Palestra di Sasso Bianco', 'id_direttore' => '3', 'quota' => '120', 'posti' => '8',
+    'presenze_minime' => '80', 'stato' => 'iscrizioni', 'descrizione' => 'Per chi ha già frequentato il corso di introduzione.']);
+$corso2 = preg_match('/id=([^&]+)/', $r['location'], $m) ? rawurldecode($m[1]) : '';
+$admin->get('index.php?p=corso&id=' . rawurlencode($corso2));
+$admin->post('index.php?p=corso&id=' . rawurlencode($corso2), ['azione' => 'istruttore', 'id_socio' => '5', 'ruolo' => 'istruttore']);
+$admin->post('index.php?p=corso&id=' . rawurlencode($corso2), ['azione' => 'iscrivi', 'tipo' => 'allievo', 'id_allievo' => (string) $db->query("SELECT id_allievo FROM allievi WHERE cognome = 'Marini'")->fetchColumn()]);
+$admin->post('index.php?p=corso&id=' . rawurlencode($corso2), ['azione' => 'iscrivi', 'tipo' => 'socio', 'id_socio' => '6']);
+
 // ------------------------------------------------------------- archivio
 $pdfDemo = static fn(string $t): string => "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n"
     . "3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj\n"
@@ -314,10 +391,13 @@ $carica(['titolo' => 'Scheda tecnica Patron Plus', 'id_cartella' => $cartellaDem
     'scheda-patron.pdf', $pdfDemo('Teufelberger Patron Plus - istruzioni'), 'application/pdf', '&rif_tipo=articolo&rif_id=CRDSTT0202024');
 $carica(['titolo' => "Certificato medico $Y", 'id_cartella' => $cartellaDemo('soci'), 'data_documento' => "$Y-01-20", 'rif_tipo' => 'socio', 'rif_id' => '2'],
     'certificato.pdf', $pdfDemo('Certificato di idoneita - Bianchi Anna'), 'application/pdf', '&rif_tipo=socio&rif_id=2');
+$russo = (string) $db->query("SELECT id_allievo FROM allievi WHERE cognome = 'Russo'")->fetchColumn();
+$carica(['titolo' => 'Consenso dei genitori - Russo Davide', 'id_cartella' => $cartellaDemo('soci'), 'data_documento' => "$P-09-28", 'rif_tipo' => 'allievo', 'rif_id' => $russo],
+    'consenso.pdf', $pdfDemo('Consenso dei genitori - Russo Davide'), 'application/pdf', '&rif_tipo=allievo&rif_id=' . rawurlencode($russo));
 $carica(['titolo' => 'Rilievo Grotta del Cervo', 'id_cartella' => $cartellaDemo('attivita'), 'anno' => (string) $P, 'descrizione' => 'Poligonale Therion del ramo nuovo.'],
     'cervo.th', "encoding utf-8\nsurvey cervo -title \"Grotta del Cervo\"\n  centreline\n    data normal from to length compass clino\n    1 2 5.20 120 -10\n    2 3 7.85 95 -35\n  endcentreline\nendsurvey\n", 'text/plain');
 
 $conta = static fn(string $t): int => (int) $db->query("SELECT COUNT(*) FROM $t")->fetchColumn();
-printf("Demo pronta: %s\n  soci %d · articoli %d · attività %d · movimenti %d · ricevute %d · note spese %d · cariche %d · riunioni %d · documenti %d\n",
-    $base, $conta('soci'), $conta('materiale'), $conta('attivita'), $conta('contabilita_movimenti'), $conta('ricevute'), $conta('note_spese'), $conta('cariche'), $conta('riunioni'), $conta('documenti'));
+printf("Demo pronta: %s\n  soci %d · articoli %d · attività %d · movimenti %d · ricevute %d · note spese %d · cariche %d · riunioni %d · documenti %d · corsi %d · allievi %d\n",
+    $base, $conta('soci'), $conta('materiale'), $conta('attivita'), $conta('contabilita_movimenti'), $conta('ricevute'), $conta('note_spese'), $conta('cariche'), $conta('riunioni'), $conta('documenti'), $conta('corsi'), $conta('allievi'));
 echo "  admin@demo.it / Demo-Admin-1 (amministratore) · anna@demo.it / Demo-Socio-1 (socia)\n";

@@ -13,7 +13,7 @@ declare(strict_types=1);
  *                  Uso (mai su un database di produzione):
  *                    php strumenti/prova_schema.php HOST PORTA UTENTE [PASSWORD]
  *                  L'utente deve poter creare ed eliminare database.
- *  Versione .....: 0.19.0
+ *  Versione .....: 0.20.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -26,6 +26,7 @@ declare(strict_types=1);
  *  0.15.0 2026-12-17  D.Candela  Vincoli di 007_anagrafica.sql.
  *  0.17.0 2026-12-17  D.Candela  Vincoli di 008_magazzino.sql.
  *  0.19.0 2026-12-17  D.Candela  Vincoli di 009_archivio.sql; cronologia rimessa al suo posto.
+ *  0.20.0 2026-12-17  D.Candela  Vincoli di 010_scuola.sql.
  * ============================================================================
  */
 
@@ -368,6 +369,34 @@ try {
     deve_fallire($pdo, 'anno 1800', sprintf($doc, 'd6', 1800, "'verbali/1800/t-6.pdf'", 'NULL', 'NULL', 'NULL'), $esito);
     deve_fallire($pdo, 'cartella con documenti: non si cancella', 'DELETE FROM archivio_cartelle WHERE id_cartella = 1', $esito);
     deve_valere($pdo, '...via punti, delibere e presenze; la carica resta senza il legame', "SELECT CONCAT((SELECT COUNT(*) FROM riunioni_punti), (SELECT COUNT(*) FROM delibere), (SELECT COUNT(*) FROM presenze), (SELECT COUNT(*) FROM cariche WHERE id_riunione IS NULL), (SELECT COUNT(*) FROM email_invii WHERE id_riunione IS NULL))", '00011', $esito);
+    echo "\nScuola (010_scuola.sql)\n";
+    $sql = preg_replace('/^\s*--.*$/m', '', file_get_contents(__DIR__ . '/../database/010_scuola.sql'));
+    foreach (array_filter(array_map('trim', preg_split('/;\s*\R/', $sql))) as $istruzione) {
+        $pdo->query($istruzione)->fetchAll();
+    }
+    deve_valere($pdo, '52 tabelle', "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()", 52, $esito);
+    deve_riuscire($pdo, 'qualifica con scadenza', "INSERT INTO scuola_qualifiche (id_qualifica, id_socio, titolo, conseguita, scadenza) VALUES ('q1', 1, 'IS', '2020-01-01', '2026-12-31')", $esito);
+    deve_fallire($pdo, 'qualifica che scade prima di nascere', "INSERT INTO scuola_qualifiche (id_qualifica, id_socio, titolo, conseguita, scadenza) VALUES ('q2', 1, 'IS', '2020-01-01', '2019-12-31')", $esito);
+    deve_riuscire($pdo, 'corso', "INSERT INTO corsi (id_corso, titolo, anno, data_inizio, data_fine, id_direttore, quota, posti) VALUES ('c1', 'Corso', 2026, '2026-03-01', '2026-05-31', 1, 150, 12)", $esito);
+    deve_fallire($pdo, 'corso che finisce prima di cominciare', "INSERT INTO corsi (id_corso, titolo, anno, data_inizio, data_fine) VALUES ('c2', 'X', 2026, '2026-03-01', '2026-02-01')", $esito);
+    deve_fallire($pdo, 'corso con stato inesistente', "INSERT INTO corsi (id_corso, titolo, anno, data_inizio, stato) VALUES ('c3', 'X', 2026, '2026-03-01', 'sospeso')", $esito);
+    deve_fallire($pdo, 'frequenza minima oltre 100', "INSERT INTO corsi (id_corso, titolo, anno, data_inizio, presenze_minime) VALUES ('c4', 'X', 2026, '2026-03-01', 120)", $esito);
+    deve_riuscire($pdo, 'istruttore del corso', "INSERT INTO corsi_istruttori (id_corso, id_socio, ruolo) VALUES ('c1', 2, 'istruttore')", $esito);
+    deve_riuscire($pdo, 'allievo esterno', "INSERT INTO allievi (id_allievo, nome, cognome, codice_fiscale) VALUES ('a1', 'Luca', 'Verdi', 'VRDLCU90A01H501X')", $esito);
+    deve_fallire($pdo, 'lo stesso codice fiscale due volte', "INSERT INTO allievi (id_allievo, nome, cognome, codice_fiscale) VALUES ('a2', 'L', 'V', 'VRDLCU90A01H501X')", $esito);
+    deve_riuscire($pdo, 'iscritto esterno', "INSERT INTO corsi_iscritti (id_iscritto, id_corso, id_allievo, data_iscrizione) VALUES ('i1', 'c1', 'a1', '2026-02-01')", $esito);
+    deve_riuscire($pdo, 'iscritto socio', "INSERT INTO corsi_iscritti (id_iscritto, id_corso, id_socio, data_iscrizione) VALUES ('i2', 'c1', 2, '2026-02-01')", $esito);
+    deve_fallire($pdo, 'iscritto né socio né allievo', "INSERT INTO corsi_iscritti (id_iscritto, id_corso, data_iscrizione) VALUES ('i3', 'c1', '2026-02-01')", $esito);
+    deve_fallire($pdo, 'iscritto socio e allievo insieme', "INSERT INTO corsi_iscritti (id_iscritto, id_corso, id_allievo, id_socio, data_iscrizione) VALUES ('i4', 'c1', 'a1', 1, '2026-02-01')", $esito);
+    deve_fallire($pdo, 'lo stesso allievo due volte nel corso', "INSERT INTO corsi_iscritti (id_iscritto, id_corso, id_allievo, data_iscrizione) VALUES ('i5', 'c1', 'a1', '2026-02-02')", $esito);
+    deve_riuscire($pdo, 'lezione e presenza', "INSERT INTO corsi_lezioni (id_lezione, id_corso, tipo, data, titolo) VALUES ('l1', 'c1', 'grotta', '2026-03-15', 'Grotta'); INSERT INTO corsi_presenze (id_lezione, id_iscritto) VALUES ('l1', 'i1')", $esito);
+    deve_fallire($pdo, 'lezione di tipo inesistente', "INSERT INTO corsi_lezioni (id_lezione, id_corso, tipo, data, titolo) VALUES ('l2', 'c1', 'piscina', '2026-03-15', 'X')", $esito);
+    deve_riuscire($pdo, 'pagamento con ricevuta', "INSERT INTO corsi_pagamenti (id_ricevuta, id_iscritto) VALUES ('r1', 'i1')", $esito);
+    deve_fallire($pdo, 'un iscritto che ha pagato non si cancella', "DELETE FROM corsi_iscritti WHERE id_iscritto = 'i1'", $esito);
+    deve_fallire($pdo, 'un socio istruttore non si cancella', "DELETE FROM soci WHERE id_socio = 2", $esito);
+    deve_riuscire($pdo, 'documento collegato a un allievo', sprintf($doc, 'd7', 2026, "'soci/2026/cert.pdf'", 'NULL', "'allievo'", "'a1'"), $esito);
+    deve_riuscire($pdo, 'il corso si cancella: via lezioni, presenze, istruttori, iscritti e pagamenti', "DELETE FROM corsi_pagamenti; DELETE FROM corsi WHERE id_corso = 'c1'", $esito);
+    deve_valere($pdo, '...e l\'allievo resta', "SELECT CONCAT((SELECT COUNT(*) FROM corsi_lezioni), (SELECT COUNT(*) FROM corsi_presenze), (SELECT COUNT(*) FROM corsi_istruttori), (SELECT COUNT(*) FROM corsi_iscritti), (SELECT COUNT(*) FROM allievi))", '00001', $esito);
 } finally {
     $pdo->exec("DROP DATABASE IF EXISTS `$nomeDb`");
 }

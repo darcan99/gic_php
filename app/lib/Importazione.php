@@ -32,7 +32,7 @@ declare(strict_types=1);
  *                  copia di sicurezza dei dati attuali; tutto in una
  *                  transazione con le chiavi esterne attive, quindi un
  *                  errore lascia i dati com'erano.
- *  Versione .....: 0.19.0
+ *  Versione .....: 0.20.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -44,6 +44,7 @@ declare(strict_types=1);
  *  0.14.0 2026-12-17  D.Candela  Il registro delle email segue le riunioni; le impostazioni della posta restano quelle del server.
  *  0.15.0 2026-12-17  D.Candela  Enti e iscrizioni si importano se il file li contiene; altrimenti le iscrizioni attuali si rimettono ai soci che restano.
  *  0.19.0 2026-12-17  D.Candela  L'archivio documenti non si importa: schede e file restano come sono.
+ *  0.20.0 2026-12-17  D.Candela  Scuola di speleologia: si importa se c'è nel file, altrimenti resta legata ai soci che ci sono ancora.
  * ============================================================================
  */
 
@@ -77,6 +78,9 @@ final class Importazione
      * tengono da parte e si rimettono ai soci che ci sono ancora.
      */
     public const TESSERAMENTI = ['enti', 'iscrizioni_enti'];
+
+    /** La scuola di speleologia (0.20.0), nell'ordine delle chiavi esterne. */
+    public const SCUOLA = ['scuola_qualifiche', 'corsi', 'corsi_istruttori', 'allievi', 'corsi_iscritti', 'corsi_lezioni', 'corsi_presenze', 'corsi_lezioni_istruttori', 'corsi_pagamenti'];
 
     /** Schede con partecipanti: tabella → [tipo per Partecipanti, colonna id]. */
     private const SCHEDE = [
@@ -149,9 +153,9 @@ final class Importazione
         $t = $dati['tabelle'];
         $tabelle = [];
         $ignorate = [];
-        foreach ([...self::TABELLE, 'partecipanti', ...self::CONTABILITA, ...self::ORGANI, ...self::TESSERAMENTI] as $nome) {
+        foreach ([...self::TABELLE, 'partecipanti', ...self::CONTABILITA, ...self::ORGANI, ...self::TESSERAMENTI, ...self::SCUOLA] as $nome) {
             if ((in_array($nome, self::CONTABILITA, true) && !self::conContabilita($t)) || (in_array($nome, self::ORGANI, true) && !self::conOrgani($t))
-                || (in_array($nome, self::TESSERAMENTI, true) && !self::conTesseramenti($t))) {
+                || (in_array($nome, self::TESSERAMENTI, true) && !self::conTesseramenti($t)) || (in_array($nome, self::SCUOLA, true) && !self::conScuola($t))) {
                 continue;
             }
             $nelFile = $nome === 'partecipanti' ? self::contaPartecipanti($t) : count($t[$nome] ?? []);
@@ -179,10 +183,13 @@ final class Importazione
         if (!self::conTesseramenti($t)) {
             $avvisi[] = 'Il file non contiene i tesseramenti (SSI, CAI…): gli enti restano, e le iscrizioni attuali restano ai soci che hanno lo stesso numero nel file.';
         }
+        if (!self::conScuola($t)) {
+            $avvisi[] = 'Il file non contiene la scuola di speleologia: corsi, allievi e qualifiche attuali restano, legati ai soci che hanno lo stesso numero nel file.';
+        }
         if ((int) Db::valore('SELECT COUNT(*) FROM documenti') > 0) {
             $avvisi[] = 'L\'archivio documenti non si importa: documenti e file attuali restano come sono.';
         }
-        $sconosciute = array_values(array_diff(array_keys($t), self::TABELLE, self::NON_DATI, self::CONTABILITA, self::ORGANI, self::TESSERAMENTI));
+        $sconosciute = array_values(array_diff(array_keys($t), self::TABELLE, self::NON_DATI, self::CONTABILITA, self::ORGANI, self::TESSERAMENTI, self::SCUOLA));
         if ($sconosciute !== []) {
             $avvisi[] = 'Tabelle del file che GIC-PHP non conosce e non importa: ' . implode(', ', $sconosciute) . '.';
         }
@@ -221,6 +228,15 @@ final class Importazione
             // cadranno con i soci (ON DELETE SET NULL): si contano per dirlo.
             $legamiSoci = $contabilita ? 0 : (int) Db::valore('SELECT (SELECT COUNT(*) FROM contabilita_movimenti WHERE id_socio IS NOT NULL) + (SELECT COUNT(*) FROM ricevute WHERE id_socio IS NOT NULL)
                  + (SELECT COUNT(*) FROM note_spese WHERE id_socio IS NOT NULL) + (SELECT COUNT(*) FROM note_spese_righe WHERE codice_articolo IS NOT NULL OR id_carico IS NOT NULL)');
+            // La scuola si toglie per prima: tiene soci, attività e ricevute.
+            $scuola = self::conScuola($t);
+            $scuolaPrima = [];
+            foreach (self::SCUOLA as $nome) {
+                $scuolaPrima[$nome] = $scuola ? [] : Db::righe("SELECT * FROM `$nome`");
+            }
+            foreach (array_reverse(self::SCUOLA) as $nome) {
+                Db::esegui("DELETE FROM `$nome`");
+            }
             $organi = self::conOrgani($t);
             $legamiOrgani = $organi ? 0 : (int) Db::valore('SELECT (SELECT COUNT(*) FROM cariche WHERE id_socio IS NOT NULL) + (SELECT COUNT(*) FROM presenze WHERE id_socio IS NOT NULL)');
             if ($organi) {
@@ -287,6 +303,35 @@ final class Importazione
                 }
                 if ($perse > 0) {
                     $avvisi[] = "$perse iscrizioni a SSI, CAI o altri enti erano di soci che nel file non ci sono: si sono perse.";
+                }
+            }
+            if ($scuola) {
+                foreach (self::SCUOLA as $nome) {
+                    $contate[$nome] = self::caricaTabella($nome, (array) ($t[$nome] ?? []));
+                }
+            } else {
+                $perse = 0;
+                foreach ($scuolaPrima as $nome => $righeScuola) {
+                    foreach ($righeScuola as $r) {
+                        if ($nome === 'corsi_lezioni' && $r['id_attivita'] !== null && Db::valore('SELECT 1 FROM attivita WHERE id_attivita = ?', [$r['id_attivita']]) === null) {
+                            $r['id_attivita'] = null;
+                        }
+                        // I legami facoltativi verso ciò che nel file non c'è più si svuotano; gli obbligatori fanno perdere la riga.
+                        foreach (['allievi' => ['id_socio' => 'soci'], 'corsi' => ['id_direttore' => 'soci', 'id_ente' => 'enti'], 'scuola_qualifiche' => ['id_ente' => 'enti']][$nome] ?? [] as $col => $tab) {
+                            $chiave = $tab === 'soci' ? 'id_socio' : 'id_ente';
+                            if ($r[$col] !== null && Db::valore("SELECT 1 FROM `$tab` WHERE $chiave = ?", [$r[$col]]) === null) {
+                                $r[$col] = null;
+                            }
+                        }
+                        try {
+                            Db::esegui("INSERT INTO `$nome` (" . implode(', ', array_keys($r)) . ') VALUES (' . implode(', ', array_fill(0, count($r), '?')) . ')', array_values($r));
+                        } catch (PDOException) {
+                            $perse++;
+                        }
+                    }
+                }
+                if ($perse > 0) {
+                    $avvisi[] = "$perse righe della scuola (qualifiche, iscrizioni, presenze, pagamenti…) erano legate a soci o ricevute che nel file non ci sono: si sono perse.";
                 }
             }
             // Il materiale è arrivato prima delle uscite: il legame alla spesa d'acquisto si rimette ora, se l'uscita c'è.
@@ -356,6 +401,11 @@ final class Importazione
     private static function conOrgani(array $t): bool
     {
         return array_key_exists('organi', $t) && array_key_exists('riunioni', $t) && array_key_exists('cariche', $t);
+    }
+
+    private static function conScuola(array $t): bool
+    {
+        return array_key_exists('corsi', $t) && array_key_exists('corsi_iscritti', $t);
     }
 
     private static function conTesseramenti(array $t): bool

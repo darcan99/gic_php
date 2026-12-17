@@ -9,12 +9,13 @@ declare(strict_types=1);
  *                  in dati/archivio/<cartella>/<anno>/<titolo>-<codice>.<est>:
  *                  chi apre la cartella sul server li trova già in ordine,
  *                  senza il programma. Il database tiene cartelle e schede.
- *  Versione .....: 0.19.0
+ *  Versione .....: 0.20.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.19.0 2026-12-17  D.Candela  Prima stesura.
+ *  0.20.0 2026-12-17  D.Candela  Documenti collegati a corsi e allievi della scuola: li caricano e li vedono anche direttori e istruttori.
  * ============================================================================
  */
 
@@ -25,7 +26,7 @@ final class Archivio
 
     public const VISIBILITA = ['soci' => 'Tutti i soci', 'admin' => 'Solo gli amministratori'];
 
-    public const RIFERIMENTI = ['socio' => 'Socio', 'articolo' => 'Articolo di magazzino', 'riunione' => 'Riunione'];
+    public const RIFERIMENTI = ['socio' => 'Socio', 'articolo' => 'Articolo di magazzino', 'riunione' => 'Riunione', 'corso' => 'Corso', 'allievo' => 'Allievo'];
 
     /**
      * R-ARCH-3: estensioni ammesse e tipo con cui il file si serve. Il tipo
@@ -125,8 +126,9 @@ final class Archivio
             return ['1 = 1', []];
         }
         $io = Auth::utente()['id_socio'] ?? null;
-        return ["(($a.visibilita = 'soci' AND ($a.rif_tipo IS NULL OR $a.rif_tipo <> 'socio')) OR ($a.rif_tipo = 'socio' AND $a.rif_id = ?))",
-                [$io === null ? '' : (string) $io]];
+        [$scuola, $parScuola] = Scuola::sqlRifVisibili($a);
+        return ["(($a.visibilita = 'soci' AND ($a.rif_tipo IS NULL OR $a.rif_tipo NOT IN ('socio', 'allievo'))) OR ($a.rif_tipo = 'socio' AND $a.rif_id = ?) OR $scuola)",
+                [$io === null ? '' : (string) $io, ...$parScuola]];
     }
 
     public static function puoVedere(array $d): bool
@@ -137,7 +139,10 @@ final class Archivio
         if ($d['rif_tipo'] === 'socio') {
             return ctype_digit((string) $d['rif_id']) && Soci::eIlMio((int) $d['rif_id']);
         }
-        return $d['visibilita'] === 'soci';
+        if (in_array($d['rif_tipo'], ['corso', 'allievo'], true) && Scuola::puoVedereRif($d['rif_tipo'], (string) $d['rif_id'])) {
+            return true;
+        }
+        return $d['visibilita'] === 'soci' && $d['rif_tipo'] !== 'allievo';
     }
 
     /** R-ARCH-4: il socio modifica ed elimina solo ciò che ha caricato lui sulla propria scheda. */
@@ -147,8 +152,11 @@ final class Archivio
             return true;
         }
         $io = Auth::utente();
-        return $io !== null && $d['rif_tipo'] === 'socio' && ctype_digit((string) $d['rif_id']) && Soci::eIlMio((int) $d['rif_id'])
-            && $d['caricato_da'] !== null && hash_equals((string) $d['caricato_da'], (string) $io['id_utente']);
+        if ($io === null || $d['caricato_da'] === null || !hash_equals((string) $d['caricato_da'], (string) $io['id_utente'])) {
+            return false;
+        }
+        return ($d['rif_tipo'] === 'socio' && ctype_digit((string) $d['rif_id']) && Soci::eIlMio((int) $d['rif_id']))
+            || (in_array($d['rif_tipo'], ['corso', 'allievo'], true) && Scuola::puoGestireRif($d['rif_tipo'], (string) $d['rif_id']));
     }
 
     private const SQL = 'SELECT d.*, c.codice AS cartella_codice, c.nome AS cartella FROM documenti d JOIN archivio_cartelle c ON c.id_cartella = d.id_cartella';
@@ -217,6 +225,8 @@ final class Archivio
         return match ($tipo) {
             'socio' => ctype_digit((string) $id) ? Db::valore('SELECT label_socio FROM soci WHERE id_socio = ?', [(int) $id]) : null,
             'articolo' => ($a = Magazzino::articolo((string) $id)) !== null ? $a['codice_articolo'] . ' · ' . $a['label_articolo'] : null,
+            'corso' => ($c = Db::riga('SELECT titolo, anno FROM corsi WHERE id_corso = ?', [$id])) !== null ? $c['titolo'] . ' ' . $c['anno'] : null,
+            'allievo' => ($al = Db::riga('SELECT nome, cognome FROM allievi WHERE id_allievo = ?', [$id])) !== null ? $al['cognome'] . ' ' . $al['nome'] : null,
             'riunione' => ($r = Riunioni::scheda((string) $id)) !== null ? Riunioni::titolo($r) . ' del ' . substr((string) $r['prima_convocazione'], 8, 2) . '/' . substr((string) $r['prima_convocazione'], 5, 2) . '/' . substr((string) $r['prima_convocazione'], 0, 4) : null,
             default => null,
         };
@@ -227,6 +237,8 @@ final class Archivio
         return match ($tipo) {
             'socio' => 'index.php?p=socio&id=' . rawurlencode($id),
             'articolo' => 'index.php?p=articolo&codice=' . rawurlencode($id),
+            'corso' => 'index.php?p=corso&id=' . rawurlencode($id),
+            'allievo' => 'index.php?p=allievo&id=' . rawurlencode($id),
             default => 'index.php?p=riunione&id=' . rawurlencode($id),
         };
     }
@@ -294,7 +306,10 @@ final class Archivio
         }
         $rifTipo = (string) ($d['rif_tipo'] ?? '');
         $rifId = trim((string) ($d['rif_id'] ?? ''));
-        if (!$admin) {
+        if (!$admin && in_array($rifTipo, ['corso', 'allievo'], true) && Scuola::puoGestireRif($rifTipo, $rifId)) {
+            // Il direttore carica sul suo corso e sui suoi allievi.
+            $visibilita = $rifTipo === 'corso' && isset(self::VISIBILITA[$d['visibilita'] ?? '']) ? (string) $d['visibilita'] : ($rifTipo === 'corso' ? 'soci' : 'admin');
+        } elseif (!$admin) {
             // Il socio carica solo sulla propria scheda, e solo per sé e gli admin.
             $rifTipo = 'socio';
             $rifId = (string) ($io['id_socio'] ?? '');
@@ -310,7 +325,7 @@ final class Archivio
         } elseif (!isset(self::RIFERIMENTI[$rifTipo]) || self::nomeRiferimento($rifTipo, $rifId) === null) {
             throw new RegolaEccezione('Il collegamento scelto (socio, articolo o riunione) non esiste.');
         }
-        if ($rifTipo === 'socio') {
+        if ($rifTipo === 'socio' || $rifTipo === 'allievo') {
             $visibilita = 'admin';
         }
 
