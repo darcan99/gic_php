@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
+ *  0.10.0 2026-12-17  D.Candela  Vincoli di 002_contabilita.sql.
  * ============================================================================
  *  GIC-PHP — Gestionale per gruppi speleologici
  * ============================================================================
@@ -13,7 +14,7 @@ declare(strict_types=1);
  *                  Uso (mai su un database di produzione):
  *                    php strumenti/prova_schema.php HOST PORTA UTENTE [PASSWORD]
  *                  L'utente deve poter creare ed eliminare database.
- *  Versione .....: 0.1.0
+ *  Versione .....: 0.10.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ============================================================================
@@ -203,6 +204,36 @@ try {
         "INSERT INTO pianificazione_materiale VALUES ('r1', 'x3', 'CRD-001', 0)", $esito);
     deve_fallire($pdo, 'backup con contenuto non JSON',
         "INSERT INTO backup_dati (contenuto) VALUES ('non json')", $esito);
+    echo "\nContabilità (002_contabilita.sql)\n";
+    foreach (['002_contabilita.sql', '002_contabilita.sql'] as $volta => $file) {
+        $sql = preg_replace('/^\s*--.*$/m', '', file_get_contents(__DIR__ . '/../database/' . $file));
+        foreach (array_filter(array_map('trim', preg_split('/;\s*\R/', $sql))) as $istruzione) {
+            $pdo->query($istruzione)->fetchAll();
+        }
+    }
+    deve_valere($pdo, '27 tabelle; lo script si può ripetere senza danni',
+        "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()", 27, $esito);
+    deve_valere($pdo, 'due conti iniziali, non duplicati', 'SELECT COUNT(*) FROM contabilita_conti', 2, $esito);
+    deve_riuscire($pdo, 'entrata valida',
+        "INSERT INTO contabilita_movimenti VALUES ('m1', '2026-01-10', 'entrata', 'E-A1', 50, 1, NULL, 'Quota', NULL, NULL, 'contanti', NULL, NULL, NOW(), NOW())", $esito);
+    deve_fallire($pdo, 'importo zero',
+        "INSERT INTO contabilita_movimenti VALUES ('m2', '2026-01-10', 'entrata', 'E-A1', 0, 1, NULL, 'x', NULL, NULL, NULL, NULL, NULL, NOW(), NOW())", $esito);
+    deve_fallire($pdo, 'entrata senza voce',
+        "INSERT INTO contabilita_movimenti VALUES ('m3', '2026-01-10', 'entrata', NULL, 5, 1, NULL, 'x', NULL, NULL, NULL, NULL, NULL, NOW(), NOW())", $esito);
+    deve_fallire($pdo, 'giroconto sullo stesso conto',
+        "INSERT INTO contabilita_movimenti VALUES ('m4', '2026-01-10', 'giroconto', NULL, 5, 1, 1, 'x', NULL, NULL, NULL, NULL, NULL, NOW(), NOW())", $esito);
+    deve_fallire($pdo, 'giroconto con una voce',
+        "INSERT INTO contabilita_movimenti VALUES ('m5', '2026-01-10', 'giroconto', 'E-A1', 5, 1, 2, 'x', NULL, NULL, NULL, NULL, NULL, NOW(), NOW())", $esito);
+    deve_fallire($pdo, 'conto inesistente',
+        "INSERT INTO contabilita_movimenti VALUES ('m6', '2026-01-10', 'uscita', 'U-A1', 5, 99, NULL, 'x', NULL, NULL, NULL, NULL, NULL, NOW(), NOW())", $esito);
+    $ricevuta = "INSERT INTO ricevute (id_ricevuta, anno, numero, data, tipo, id_movimento, intestatario, importo, causale, metodo, bollo, dati_ente, creata_il)
+                 VALUES ('%s', 2026, %d, '2026-01-10', 'quota', 'm1', 'Mario Rossi', 50, 'Quota', 'contanti', 'nessuno', '{}', NOW())";
+    deve_riuscire($pdo, 'ricevuta valida', sprintf($ricevuta, 'r1', 1), $esito);
+    deve_fallire($pdo, 'due ricevute con lo stesso numero nello stesso anno', sprintf($ricevuta, 'r2', 1), $esito);
+    deve_fallire($pdo, 'numero zero', sprintf($ricevuta, 'r3', 0), $esito);
+    deve_fallire($pdo, 'conto con movimenti: non si cancella', 'DELETE FROM contabilita_conti WHERE id_conto = 1', $esito);
+    deve_riuscire($pdo, 'eliminata l\'entrata, la ricevuta resta', "DELETE FROM contabilita_movimenti WHERE id_movimento = 'm1'", $esito);
+    deve_valere($pdo, '...con il legame vuoto', "SELECT COUNT(*) FROM ricevute WHERE id_ricevuta = 'r1' AND id_movimento IS NULL", 1, $esito);
 } finally {
     $pdo->exec("DROP DATABASE IF EXISTS `$nomeDb`");
 }

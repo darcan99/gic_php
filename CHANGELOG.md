@@ -1,5 +1,24 @@
 # Cronologia
 
+## 0.10.0 — 2026-12-17
+
+Contabilità per cassa dell'APS e ricevute: modulo nuovo, non c'è
+nell'originale. Dettagli e regole in `docs/ANALISI.md` §16.
+
+- **Prima nota** di entrate, uscite e giroconti, con le voci del Modello D,
+  filtri, totali, saldi dei conti e CSV. La cassa non va mai sotto zero.
+- **Conti**: cassa e banche o posta, con saldo iniziale e data.
+- **Rendiconto per cassa (Modello D)** con l'anno precedente, la quadratura
+  con cassa e banca, stampa e CSV.
+- **Ricevute** per quote, erogazioni liberali, corsi e altre attività:
+  numerazione progressiva per anno senza buchi, annullamento con motivo,
+  bollo secondo la Configurazione (esente RUNTS o dovuto sopra soglia, con
+  marca o virtuale), importo in lettere, stampa, registro e CSV.
+- **Configurazione**: dati dell'ente e regime del bollo.
+- **Aggiornamento automatico** del database: le tabelle nuove si creano alla
+  prima richiesta dopo l'aggiornamento dei file.
+- Copie di sicurezza e importazione comprendono la contabilità.
+
 ## 0.9.0 — 2026-12-17
 
 Pianificazione delle uscite: con questa versione la conversione

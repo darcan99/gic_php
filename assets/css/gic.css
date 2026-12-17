@@ -5,7 +5,7 @@
  *  Descrizione ..: Stile proprio sopra Bootstrap. I quattro colori del gruppo
  *                  arrivano come variabili CSS dal layout, letti dalla
  *                  configurazione.
- *  Versione .....: 0.9.0
+ *  Versione .....: 0.10.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ============================================================================ */
@@ -88,3 +88,9 @@
 
 /* 0.9.0 — pianificazione: priorità media. */
 .gic-badge-media { background: #fde2c4; color: #8a4b08; }
+
+/* 0.10.0 — contabilità: righe del Modello D. */
+table.modello-d tr.sezione td { font-weight: 600; color: var(--gic-blu); background: var(--bs-tertiary-bg); }
+table.modello-d tr.totale td { font-weight: 600; border-top: 2px solid var(--bs-border-color); }
+table.modello-d tr.avanzo td { font-weight: 600; font-style: italic; }
+table.modello-d tr.voce td:first-child { padding-left: 1rem; }

@@ -5,22 +5,34 @@ declare(strict_types=1);
  *  GIC-PHP — Gestionale per gruppi speleologici
  * ============================================================================
  *  File .........: app/lib/Schema.php
- *  Descrizione ..: Installa database/001_installazione.sql su un database
- *                  vuoto. La usa l'installazione dal browser, per chi non ha
- *                  accesso a phpMyAdmin o alla riga di comando.
- *  Versione .....: 0.2.0
+ *  Descrizione ..: Installa gli script di database/ su un database vuoto e
+ *                  aggiorna quelli già installati. La usa l'installazione dal
+ *                  browser, per chi non ha accesso a phpMyAdmin o alla riga
+ *                  di comando, e index.php a ogni richiesta (aggiorna()).
+ *  Versione .....: 0.10.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
- *  0.2.0  2026-12-16  D.Candela  Prima stesura.
+ *  0.2.0   2026-12-16  D.Candela  Prima stesura.
+ *  0.10.0  2026-12-17  D.Candela  Script 002 della contabilità; aggiorna()
+ *                                 per le installazioni esistenti.
  * ============================================================================
  */
 
 final class Schema
 {
-    /** Numero di tabelle che lo schema crea: lo controlla l'installazione. */
-    public const TABELLE = 23;
+    /** Numero di tabelle che gli script creano: lo controlla l'installazione. */
+    public const TABELLE = 27;
+
+    /**
+     * Gli aggiornamenti dopo il primo script: file → una tabella che lo
+     * script crea. Se la tabella manca, lo script non è ancora stato
+     * eseguito su questo database.
+     */
+    private const AGGIORNAMENTI = [
+        '002_contabilita.sql' => 'ricevute',
+    ];
 
     /** Quante tabelle ha già il database collegato. */
     public static function tabellePresenti(PDO $pdo): int
@@ -32,7 +44,7 @@ final class Schema
     }
 
     /**
-     * Esegue lo script. Rifiuta un database che contiene già tabelle: lo
+     * Esegue gli script. Rifiuta un database che contiene già tabelle: lo
      * script non è fatto per sovrapporsi a niente, e su un database
      * condiviso con un altro programma farebbe danni.
      *
@@ -43,7 +55,44 @@ final class Schema
         if (self::tabellePresenti($pdo) > 0) {
             throw new RegolaEccezione('Il database scelto non è vuoto. Usa un database nuovo, dedicato a GIC-PHP.');
         }
-        $sql = (string) file_get_contents(GIC_ROOT . '/database/001_installazione.sql');
+        self::esegui($pdo, '001_installazione.sql');
+        foreach (array_keys(self::AGGIORNAMENTI) as $file) {
+            self::esegui($pdo, $file);
+        }
+        if (self::tabellePresenti($pdo) !== self::TABELLE) {
+            throw new RuntimeException('Lo schema non si è installato per intero: '
+                . self::tabellePresenti($pdo) . ' tabelle invece di ' . self::TABELLE . '.');
+        }
+    }
+
+    /**
+     * Porta un database già installato all'ultima versione: esegue gli
+     * script la cui tabella manca. Costa una query leggera per script, e
+     * così chi aggiorna i file sull'hosting non deve fare altro.
+     *
+     * @return list<string> gli script eseguiti
+     */
+    public static function aggiorna(PDO $pdo): array
+    {
+        $eseguiti = [];
+        foreach (self::AGGIORNAMENTI as $file => $tabella) {
+            try {
+                $pdo->query("SELECT 1 FROM `$tabella` LIMIT 0")->fetchAll();
+                continue;
+            } catch (PDOException $e) {
+                if ($e->getCode() !== '42S02') {
+                    throw $e;
+                }
+            }
+            self::esegui($pdo, $file);
+            $eseguiti[] = $file;
+        }
+        return $eseguiti;
+    }
+
+    private static function esegui(PDO $pdo, string $file): void
+    {
+        $sql = (string) file_get_contents(GIC_ROOT . '/database/' . $file);
         // Via i commenti di riga, poi si divide su ";" a fine riga (LF o CRLF).
         $sql = (string) preg_replace('/^\s*--.*$/m', '', $sql);
         foreach (preg_split('/;\s*\R/', $sql) ?: [] as $istruzione) {
@@ -53,10 +102,6 @@ final class Schema
                 // verifica, e un risultato non letto blocca la successiva.
                 $pdo->query($istruzione)->fetchAll();
             }
-        }
-        if (self::tabellePresenti($pdo) !== self::TABELLE) {
-            throw new RuntimeException('Lo schema non si è installato per intero: '
-                . self::tabellePresenti($pdo) . ' tabelle invece di ' . self::TABELLE . '.');
         }
     }
 }

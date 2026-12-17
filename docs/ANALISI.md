@@ -732,3 +732,79 @@ ne erano toccati (usano altri alias); ora gli alias sono `gic_nomi_p` e
 | Disponibili a magazzino nella scheda | no | sì, in rosso se non bastano | il dato c'è e serve a preparare l'uscita |
 | Pianificate nel calendario del rendiconto | testo | link alla scheda | comodo |
 | Scorciatoia «Nuova attività pianificata» dal menu | sì | no | le scorciatoie del menu restano fuori (§12) |
+
+---
+
+## 16. Contabilità dell'APS e ricevute (0.10.0)
+
+Modulo **nuovo**: nell'originale non c'è. Lo ha chiesto Dario, con queste
+scelte:
+
+- rendiconto **per cassa, Modello D** del DM 5 marzo 2020 (enti con entrate
+  sotto i 220.000 euro);
+- ricevute per **quote associative, erogazioni liberali, corsi e altre
+  attività**;
+- numerazione **progressiva per anno**, un'unica serie, senza buchi;
+- regime del bollo **scelto in Configurazione**: APS iscritta al RUNTS ed
+  esente (art. 82, c. 5, D.Lgs. 117/2017) oppure bollo dovuto sopra la
+  soglia (77,47 euro, modificabile), con marca o in modo virtuale.
+
+Le voci del Modello D sono trascritte dallo schema pubblicato nella GU n. 102
+del 18-4-2020 (Allegato 1, MOD. D), con le colonne dell'esercizio e di quello
+precedente. Sono fisse per decreto: stanno in `Contabilita::VOCI`, non in una
+tabella, e un movimento ne salva il codice (`E-A4`, `U-IMP`…). I costi e
+proventi figurativi, facoltativi, non ci sono.
+
+### Tabelle (`database/002_contabilita.sql`)
+
+| Tabella | Contenuto |
+|---|---|
+| `contabilita_impostazioni` | una riga: dati dell'ente, regime e soglia del bollo, testo per le liberalità |
+| `contabilita_conti` | cassa e conti in banca o in posta, con saldo iniziale e data |
+| `contabilita_movimenti` | la prima nota: entrate, uscite e giroconti |
+| `ricevute` | il registro, con dati dell'ente e bollo fissati all'emissione |
+
+Lo script si può ripetere senza danni. `Schema::aggiorna()` lo esegue da sé,
+alla prima richiesta, sulle installazioni che non hanno ancora la tabella
+`ricevute`: chi aggiorna i file sull'hosting non deve fare altro.
+
+### Regole
+
+| Codice | Regola | Dove |
+|---|---|---|
+| R-CONT-1 | La voce è del tipo del movimento; il giroconto non ha voce e va fra due conti diversi. | `Contabilita::salvaMovimento()` e vincolo CHECK |
+| R-CONT-2 | Niente movimenti prima della data del saldo iniziale del conto. | `salvaMovimento()`, `salvaConto()` |
+| R-CONT-3 | Una cassa non va sotto zero, giorno per giorno (anche eliminando un movimento). | `Contabilita::verificaCassa()` |
+| R-CONT-4 | Un movimento con una ricevuta valida non si elimina e non cambia data, importo, tipo. | `salvaMovimento()`, `eliminaMovimento()` |
+| R-CONT-5 | Un conto con movimenti non si elimina: si segna come non più in uso. | `eliminaConto()` e chiave esterna |
+| R-RIC-1 | Numero progressivo per anno solare, assegnato all'emissione. | `Ricevute::emetti()`, chiave unica (anno, numero) |
+| R-RIC-2 | La numerazione segue le date; niente date future. | `emetti()` |
+| R-RIC-3 | Una ricevuta non si modifica né si cancella: si annulla con un motivo e il numero resta. | `Ricevute::annulla()` |
+| R-RIC-4 | Ogni ricevuta è legata a un'entrata; un'entrata ha al più una ricevuta valida. | `emetti()` |
+| R-RIC-5 | Bollo e dati dell'ente si fissano all'emissione (una ristampa è identica). | colonne `bollo`, `testo_bollo`, `dati_ente` |
+
+Una ricevuta nuova registra anche l'entrata nella prima nota, nella stessa
+transazione; dalla scheda di un'entrata già registrata si emette la ricevuta
+per quella. La voce si propone dal tipo: quota → A1, erogazione liberale → A4,
+corso → A3 (socio) o A7 (non socio).
+
+Il rendiconto controlla la **quadratura**: la variazione di cassa e banca
+nell'anno dev'essere l'avanzo complessivo. Se non torna (di solito per il
+saldo iniziale di un conto aperto nell'anno) lo dice sotto il prospetto.
+
+### Accesso, copie, importazione
+
+- Tutto è riservato agli **amministratori**: un ruolo «tesoriere» richiederebbe
+  di cambiare i ruoli delle utenze, e per ora non c'è.
+- La copia di sicurezza comprende le quattro tabelle. L'importazione le
+  sostituisce **solo se il file le contiene**: una copia dell'originale o di
+  GIC-PHP prima della 0.10.0 lascia la contabilità com'è, e avvisa se dei
+  movimenti perdono il legame con un socio sostituito (nomi e importi restano).
+
+### Da far verificare a chi segue i conti
+
+Le diciture stampate (esenzione dal bollo, testo per le erogazioni liberali)
+sono modificabili in Configurazione e vanno controllate da chi segue la
+contabilità dell'associazione: GIC-PHP le riporta, non dà consulenza fiscale.
+Sulle erogazioni liberali in contanti il modulo ricorda che le agevolazioni
+richiedono di norma un pagamento tracciabile.

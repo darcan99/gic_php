@@ -10,7 +10,7 @@ declare(strict_types=1);
  *
  *                  Il collegamento al sorgente non è un ornamento: la AGPL
  *                  chiede di offrirlo a chi usa l'applicativo in rete.
- *  Versione .....: 0.9.0
+ *  Versione .....: 0.10.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -24,6 +24,7 @@ declare(strict_types=1);
  *  0.7.0  2026-12-16  D.Candela  Voce Rendiconto nel menu.
  *  0.8.0  2026-12-16  D.Candela  Pulsante «Torna all'avvio guidato».
  *  0.9.0  2026-12-16  D.Candela  Voce Pianificazione nel menu.
+ *  0.10.0 2026-12-17  D.Candela  Voce Contabilità nel menu, solo per gli admin.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -49,6 +50,7 @@ if ($utente !== null && !$utente['deve_cambiare_password']) {
     }
     if (Permessi::isAdmin()) {
         $voci['utenze'] = ['Utenze', 'bi-person-gear'];
+        $voci['contabilita'] = ['Contabilità', 'bi-cash-coin'];
         $voci['configurazione'] = ['Configurazione', 'bi-gear'];
     }
 }

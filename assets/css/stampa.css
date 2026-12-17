@@ -3,7 +3,7 @@
  *  File .........: assets/css/stampa.css
  *  Descrizione ..: Pagine da stampare (giacenza): A4 orizzontale, righe
  *                  sottili, intestazione della tabella ripetuta su ogni foglio.
- *  Versione .....: 0.9.0
+ *  Versione .....: 0.10.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ============================================================================ */
@@ -41,3 +41,21 @@ dl.campi { display: grid; grid-template-columns: 11rem 1fr; margin: 0 0 1rem; }
 dl.campi dt { font-weight: bold; color: var(--gic-blu, #1F3A5F); padding: 3px 0; border-bottom: 1px solid #ddd; }
 dl.campi dd { margin: 0; padding: 3px 0; border-bottom: 1px solid #ddd; white-space: pre-wrap; }
 .casella { display: inline-block; width: 10px; height: 10px; border: 1px solid var(--gic-blu, #1F3A5F); }
+
+/* 0.10.0 — contabilità: Modello D e ricevute. */
+table.modello-d { margin-bottom: .8rem; }
+table.modello-d .num { text-align: right; width: 6.5rem; }
+table.modello-d tr.sezione td { font-weight: bold; color: var(--gic-blu, #1F3A5F); padding-top: 8px; }
+table.modello-d tr.totale td { font-weight: bold; border-top: 1px solid #999; }
+table.modello-d tr.avanzo td { font-style: italic; font-weight: bold; }
+table.modello-d tr.voce td:first-child { padding-left: 14px; }
+.text-danger { color: #b00020; }
+body.ricevuta { max-width: 17cm; }
+.titolo-ricevuta { font-size: 15pt; margin-top: 1.5rem; }
+.corpo { line-height: 1.6; }
+.bollo { font-size: 9pt; }
+.bollo.marca { border: 1px dashed #999; display: inline-block; padding: 1.2cm .6cm; }
+.firma { margin-top: 2rem; margin-left: auto; width: 7cm; text-align: center; }
+.riga-firma { border-bottom: 1px solid #333; height: 1.5cm; }
+.timbro { border: 2px solid #b00020; color: #b00020; font-weight: bold; padding: 4px 8px; display: inline-block; }
+body.annullata .corpo { text-decoration: line-through; color: #777; }

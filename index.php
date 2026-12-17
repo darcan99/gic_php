@@ -11,7 +11,7 @@ declare(strict_types=1);
  *
  *                  Pagine via querystring e non URL riscritti: niente
  *                  mod_rewrite, quindi funziona su qualunque hosting.
- *  Versione .....: 0.9.0
+ *  Versione .....: 0.10.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -24,6 +24,7 @@ declare(strict_types=1);
  *  0.7.0  2026-12-16  D.Candela  Rotte di rendiconto, CSV, stampa e importazione.
  *  0.8.0  2026-12-16  D.Candela  Rotta dell'avvio guidato; lo si propone all'admin dopo l'accesso.
  *  0.9.0  2026-12-16  D.Candela  Rotte della pianificazione.
+ *  0.10.0 2026-12-17  D.Candela  Rotte della contabilità e delle ricevute; aggiornamento automatico dello schema.
  * ============================================================================
  */
 
@@ -33,6 +34,9 @@ if (!Config::caricata()) {
     header('Location: installa.php');
     exit;
 }
+
+// Dopo un aggiornamento dei file, le tabelle nuove si creano da sé.
+Schema::aggiorna(Db::pdo());
 
 /**
  * Le pagine ammesse. Il parametro ?p= non diventa mai un percorso: si sceglie
@@ -81,6 +85,18 @@ $pagine = [
     'rendiconto'      => ['file' => 'rendiconto.php',      'accesso' => 'utente', 'titolo' => 'Rendiconto'],
     'rendiconto-csv'  => ['file' => 'rendiconto-csv.php',  'accesso' => 'utente', 'titolo' => 'Rendiconto', 'grezza' => true],
     'rendiconto-stampa' => ['file' => 'rendiconto-stampa.php', 'accesso' => 'utente', 'titolo' => 'Rendiconto', 'grezza' => true],
+    'contabilita'     => ['file' => 'contabilita.php',     'accesso' => 'admin',  'titolo' => 'Contabilità'],
+    'contabilita-csv' => ['file' => 'contabilita-csv.php', 'accesso' => 'admin',  'titolo' => 'Contabilità', 'grezza' => true],
+    'contabilita-movimento' => ['file' => 'contabilita-movimento.php', 'accesso' => 'admin', 'titolo' => 'Movimento', 'menu' => 'contabilita'],
+    'contabilita-conti'     => ['file' => 'contabilita-conti.php',     'accesso' => 'admin', 'titolo' => 'Conti', 'menu' => 'contabilita'],
+    'contabilita-rendiconto' => ['file' => 'contabilita-rendiconto.php', 'accesso' => 'admin', 'titolo' => 'Rendiconto per cassa', 'menu' => 'contabilita'],
+    'contabilita-rendiconto-stampa' => ['file' => 'contabilita-rendiconto-stampa.php', 'accesso' => 'admin', 'titolo' => 'Rendiconto per cassa', 'grezza' => true],
+    'contabilita-rendiconto-csv'    => ['file' => 'contabilita-rendiconto-csv.php',    'accesso' => 'admin', 'titolo' => 'Rendiconto per cassa', 'grezza' => true],
+    'ricevute'        => ['file' => 'ricevute.php',        'accesso' => 'admin',  'titolo' => 'Ricevute', 'menu' => 'contabilita'],
+    'ricevute-csv'    => ['file' => 'ricevute-csv.php',    'accesso' => 'admin',  'titolo' => 'Ricevute', 'grezza' => true],
+    'ricevuta'        => ['file' => 'ricevuta.php',        'accesso' => 'admin',  'titolo' => 'Ricevuta', 'menu' => 'contabilita'],
+    'ricevuta-modulo' => ['file' => 'ricevuta-modulo.php', 'accesso' => 'admin',  'titolo' => 'Nuova ricevuta', 'menu' => 'contabilita'],
+    'ricevuta-stampa' => ['file' => 'ricevuta-stampa.php', 'accesso' => 'admin',  'titolo' => 'Ricevuta', 'grezza' => true],
     'importa'         => ['file' => 'importa.php',         'accesso' => 'admin',  'titolo' => 'Importa una copia', 'menu' => 'configurazione'],
     'soci'            => ['file' => 'soci.php',            'accesso' => 'utente', 'titolo' => 'Soci'],
     'soci-csv'        => ['file' => 'soci-csv.php',        'accesso' => 'utente', 'titolo' => 'Soci', 'grezza' => true],
