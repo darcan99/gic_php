@@ -37,6 +37,8 @@ $base = rtrim($urlRadice, '/') . "/$sigla/";
 $base2 = rtrim($urlRadice, '/') . "/$sigla2/";
 $esito = ['ok' => 0, 'ko' => 0];
 $tmp = sys_get_temp_dir() . '/gic-pac-prova-' . bin2hex(random_bytes(3));
+preg_match("/define\('GIC_VERSIONE', '([0-9.]+)'\)/", (string) file_get_contents(dirname(__DIR__) . '/app/bootstrap.php'), $v);
+$versione = $v[1] ?? '?';
 
 function testo(array $r): string
 {
@@ -112,7 +114,7 @@ try {
     verifica($r['stato'] === 200 && $aperto && str_contains($r['intestazioni'], 'application/zip') && preg_match('/filename="gic-gruppo-grotte-prova-\d{4}-\d\d-\d\d_\d{4}\.zip"/', $r['intestazioni']) === 1,
         'senza parola: si scarica uno ZIP con il nome del gruppo e la data', $esito, substr($r['corpo'], 0, 200));
     $d = $aperto ? json_decode((string) $zip->getFromName('gic-pacchetto.json'), true) : [];
-    verifica(($d['formato'] ?? '') === 'gic-php-pacchetto' && ($d['versione_app'] ?? '') === '0.22.0' && ($d['cifrato'] ?? null) === false
+    verifica(($d['formato'] ?? '') === 'gic-php-pacchetto' && ($d['versione_app'] ?? '') === $versione && ($d['cifrato'] ?? null) === false
           && ($d['gruppo'] ?? '') === 'Gruppo Grotte Prova' && ($d['tabelle']['soci'] ?? 0) === 2 && ($d['file'] ?? 0) >= 1, 'la descrizione: formato, versione, gruppo, conteggi', $esito, json_encode($d));
     $utenti = $aperto ? json_decode((string) $zip->getFromName('database/utenti.json'), true) : [];
     $iHash = array_search('password_hash', $utenti['colonne'] ?? [], true);

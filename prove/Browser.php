@@ -11,13 +11,14 @@ declare(strict_types=1);
  *                  farebbe un modulo vero.
  *
  *                  Usa gli stream di PHP e non cURL, che non è detto ci sia.
- *  Versione .....: 0.5.0
+ *  Versione .....: 0.22.1
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.2.0  2026-12-16  D.Candela  Prima stesura.
  *  0.5.0  2026-12-16  D.Candela  postFile(): moduli con un file (multipart).
+ *  0.22.1 2026-12-17  D.Candela  Attesa massima regolabile ($timeout), per le richieste lunghe come l'installatore della demo.
  * ============================================================================
  */
 
@@ -26,6 +27,8 @@ final class Browser
     /** @var array<string,string> */
     private array $cookie = [];
     private string $gettone = '';
+    /** Secondi di attesa massima per una risposta. */
+    public int $timeout = 30;
 
     public function __construct(private string $base)
     {
@@ -94,7 +97,7 @@ final class Browser
             'content'         => $corpo ?? '',
             'follow_location' => 0,
             'ignore_errors'   => true,
-            'timeout'         => 30,
+            'timeout'         => $this->timeout,
         ]]);
         $risposta = (string) file_get_contents($this->base . $percorso, false, $contesto);
         $righe = $http_response_header ?? [];

@@ -1,5 +1,14 @@
 # Cronologia
 
+## 0.22.1 — 2026-12-17
+
+- **Cartella `demo/`** con un installatore dal browser: aperto
+  `indirizzo-del-sito/demo/` su un GIC non ancora installato, crea tutto con
+  il gruppo inventato e le utenze di prova. Istruzioni in `demo/LEGGIMI.md`.
+- I dati della demo stanno in `demo/dati-demo.php`, in comune con
+  `strumenti/demo.php` (riga di comando), che resta com'era.
+- Prova `prove/prova-demo.php` (12 verifiche).
+
 ## 0.22.0 — 2026-12-17
 
 Backup completo in un file unico, sul modello di Akeeba Backup. Dettagli

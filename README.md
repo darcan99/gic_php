@@ -76,16 +76,28 @@ copia di sicurezza: si salvano copiando la cartella `dati/`.
 
 ## Provare la demo
 
-`strumenti/demo.php` crea un'istanza con dati inventati (soci, magazzino,
-attività, progetti, pianificazione, prima nota, ricevute, note spese in tutti
-gli stati, direttivo eletto in assemblea, verbali chiusi e una prossima
-assemblea). Con XAMPP:
+La cartella `demo/` installa GIC-PHP con un gruppo speleologico inventato:
+soci, magazzino, attività e progetti, pianificazione, prima nota e ricevute,
+note spese in tutti gli stati, direttivo eletto in assemblea, verbali,
+archivio dei documenti, scuola di speleologia con corsi e allievi.
+
+**Dal browser**, al posto dell'installazione normale:
+
+1. Carica i file sul sito (o in `C:\xampp\htdocs\gic`) e crea un database
+   **vuoto**.
+2. Apri `indirizzo-del-sito/demo/` (es. `http://localhost/gic/demo/`),
+   scrivi i dati del database e premi «Installa la demo». Ci vuole meno di
+   un minuto.
+
+**Da riga di comando**, con XAMPP: crea (o ricrea da zero) la cartella e il
+database `gic_demo`:
 
     php strumenti/demo.php C:/xampp/htdocs http://localhost 127.0.0.1 3306 root
 
-Poi si apre `http://localhost/gic_demo/` con `admin@demo.it` / `Demo-Admin-1`
-(amministratore) o `anna@demo.it` / `Demo-Socio-1` (socia). Ogni volta
-ricrea da zero la cartella e il database `gic_demo`: non usarlo su dati veri.
+Utenze: `admin@demo.it` / `Demo-Admin-1` (amministratore), `anna@demo.it`
+e `luca@demo.it` / `Demo-Socio-1` (soci). Le password sono pubbliche: la
+demo serve solo a provare, mai per i dati veri. Dettagli in
+[`demo/LEGGIMI.md`](demo/LEGGIMI.md).
 
 ## Requisiti
 
@@ -151,6 +163,7 @@ cancellano copia e database.
 | --- | --- |
 | `index.php` | Unico punto d'ingresso, pagine scelte con `?p=` |
 | `installa.php` | Installazione dal browser |
+| `demo/` | Installatore della demo con dati inventati |
 | `app/lib/` | Una classe per file |
 | `app/pagine/`, `app/view/` | Pagine e layout |
 | `assets/` | CSS, Bootstrap e icone serviti dal sito (niente CDN) |
