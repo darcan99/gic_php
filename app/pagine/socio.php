@@ -17,7 +17,7 @@ declare(strict_types=1);
  *                  Niente finestre modali: i piccoli moduli si aprono con
  *                  <details>, che funziona senza JavaScript e con la CSP
  *                  che vieta gli script nella pagina.
- *  Versione .....: 0.15.0
+ *  Versione .....: 0.18.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -26,6 +26,7 @@ declare(strict_types=1);
  *  0.6.0  2026-12-16  D.Candela  Progetti, attività e uscite portano alle loro schede.
  *  0.13.0 2026-12-17  D.Candela  Cariche sociali del socio.
  *  0.15.0 2026-12-17  D.Candela  Codice socio, foto, dati anagrafici completi, iscrizioni a SSI, CAI e altri enti.
+ *  0.18.0 2026-12-17  D.Candela  Pulsante «Tesserino» per l'admin e per il socio stesso.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -145,8 +146,10 @@ $e = static fn($v): string => Testo::esc($v === null ? null : (string) $v);
     </div>
     </div>
   </div>
-  <?php if ($admin): ?>
+  <?php if (Tesserini::puoStampare($id)): ?>
   <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-outline-secondary btn-sm" href="index.php?p=tesserino&amp;socio=<?= $id ?>" target="_blank" data-gic="tesserino"><i class="bi bi-person-vcard" aria-hidden="true"></i> Tesserino</a>
+  <?php if ($admin): ?>
     <a class="btn btn-outline-primary btn-sm" href="index.php?p=socio-modulo&amp;id=<?= $id ?>"><i class="bi bi-pencil" aria-hidden="true"></i> Modifica</a>
     <?php if ($socio['ruolo'] === null): ?>
     <a class="btn btn-outline-secondary btn-sm" href="index.php?p=utenze#socio-<?= $id ?>"><i class="bi bi-person-gear" aria-hidden="true"></i> Crea utenza</a>
@@ -162,6 +165,7 @@ $e = static fn($v): string => Testo::esc($v === null ? null : (string) $v);
       </form>
     </details>
     <?php endif; ?>
+  <?php endif; ?>
   </div>
   <?php endif; ?>
 </div>

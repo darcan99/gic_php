@@ -13,13 +13,14 @@ declare(strict_types=1);
  *                  preferiti, ed esportare in CSV con gli stessi filtri.
  *                  Email, telefono e data di nascita si vedono e si cercano
  *                  solo da amministratore.
- *  Versione .....: 0.15.0
+ *  Versione .....: 0.18.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.3.0  2026-12-16  D.Candela  Prima stesura.
  *  0.15.0 2026-12-17  D.Candela  Codice socio nell'elenco; per gli admin codice fiscale e comune di residenza.
+ *  0.18.0 2026-12-17  D.Candela  Pulsante «Tesserini» per stamparli tutti (admin).
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -40,6 +41,7 @@ $csv = 'index.php?' . http_build_query(['p' => 'soci-csv'] + array_filter($filtr
   <div class="d-flex gap-2">
     <a class="btn btn-outline-secondary" href="<?= Testo::esc($csv) ?>"><i class="bi bi-filetype-csv" aria-hidden="true"></i> Esporta CSV</a>
     <?php if ($admin): ?>
+    <a class="btn btn-outline-secondary" href="index.php?p=tesserino&amp;blocco=1" target="_blank"><i class="bi bi-person-vcard" aria-hidden="true"></i> Tesserini</a>
     <a class="btn btn-primary" href="index.php?p=socio-modulo"><i class="bi bi-person-plus" aria-hidden="true"></i> Nuovo socio</a>
     <?php endif; ?>
   </div>

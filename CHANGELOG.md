@@ -1,5 +1,18 @@
 # Cronologia
 
+## 0.18.0 — 2026-12-17
+
+Tesserino del socio. Dettagli in `docs/ANALISI.md` §24.
+
+- Formato carta di credito (85,6 × 54 mm), dieci per foglio A4, da stampare
+  o salvare in PDF: logo e nome del gruppo, anno, foto, cognome e nome,
+  codice socio, nascita, socio dal, tessere SSI/CAI/altri enti dell'anno,
+  firma del presidente in carica.
+- Il socio stampa il proprio dalla sua scheda; l'admin quello di chiunque, o
+  tutti insieme dalla pagina Soci (tutti gli attivi, oppure solo gli iscritti
+  a un ente in un anno).
+- Nessuna tabella nuova.
+
 ## 0.17.0 — 2026-12-17
 
 Stato del materiale: perché manca e quando scade. Dettagli in

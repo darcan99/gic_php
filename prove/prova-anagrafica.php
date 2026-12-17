@@ -9,12 +9,13 @@ declare(strict_types=1);
  *                  (R-SOCI-7), foto (R-SOCI-8) e tesseramenti (R-TESS-1…5)
  *                  su un'istanza vera: installa in una cartella e in un
  *                  database temporanei, prova dal browser, poi cancella.
- *  Versione .....: 0.15.0
+ *  Versione .....: 0.18.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.15.0 2026-12-17  D.Candela  Prima stesura.
+ *  0.18.0 2026-12-17  D.Candela  Tesserino del socio (R-TESSERINO-1/2).
  * ============================================================================
  *
  *  Uso: php prove/prova-anagrafica.php RADICE_WEB URL_RADICE DB_HOST DB_PORTA DB_UTENTE [DB_PASSWORD]
@@ -274,6 +275,36 @@ try {
     verifica($r['stato'] === 302 && !$uno("SELECT 1 FROM iscrizioni_enti WHERE id_iscrizione = '$id'"), 'iscrizione eliminata', $esito, errore($r));
     $r = $admin->post('index.php?p=socio&id=3', ['azione' => 'elimina']);
     verifica(str_contains(errore($r), 'iscrizioni'), 'un socio con iscrizioni non si elimina', $esito, errore($r));
+
+    echo "\n5b. Tesserino (R-TESSERINO)\n";
+    $r = $anna->get('index.php?p=tesserino');
+    verifica($r['stato'] === 200 && substr_count($r['corpo'], 'class="tesserino"') === 1 && str_contains($r['corpo'], 'data-socio="2"')
+          && str_contains(testo($r), 'Socio n. 0012') && str_contains(testo($r), 'Tessera socio ' . $Y), 'Anna stampa il suo tesserino, con codice e anno', $esito);
+    verifica(str_contains(testo($r), 'nessun presidente in carica'), '...senza presidente in carica la firma resta vuota, con avviso', $esito);
+    verifica(!str_contains($r['corpo'], 'name="blocco"') && !str_contains($r['corpo'], 'name="quali"'), '...e non vede la scelta dei soci', $esito);
+    $r = $anna->get('index.php?p=tesserino&socio=3');
+    verifica($r['stato'] === 403, 'il tesserino di un altro socio: 403', $esito);
+    $r = $anna->get('index.php?p=tesserino&blocco=1');
+    verifica($r['stato'] === 200 && substr_count($r['corpo'], 'class="tesserino"') === 1, 'in blocco solo per gli admin: Anna riceve il suo', $esito);
+    $r = $anna->get('index.php?p=socio&id=2');
+    verifica(str_contains($r['corpo'], 'data-gic="tesserino"'), 'pulsante «Tesserino» nella propria scheda', $esito);
+    $r = $anna->get('index.php?p=socio&id=3');
+    verifica(!str_contains($r['corpo'], 'data-gic="tesserino"'), '...non in quella di un altro', $esito);
+    $db->exec("INSERT INTO cariche (id_carica, id_ruolo, id_socio, nome_socio, dal) SELECT 'c-pres', r.id_ruolo, 1, 'Rossi, Mario', '2020-01-01'
+                 FROM organi_ruoli r JOIN organi o ON o.id_organo = r.id_organo WHERE r.nome = 'Presidente' ORDER BY o.posizione LIMIT 1");
+    $r = $admin->get('index.php?p=tesserino&blocco=1');
+    $attivi = (int) $uno('SELECT COUNT(*) FROM soci WHERE attivo = 1');
+    verifica($r['stato'] === 200 && substr_count($r['corpo'], 'class="tesserino"') === $attivi && substr_count(testo($r), 'Rossi, Mario') === $attivi,
+        "l'admin stampa i $attivi soci attivi, firmati dal presidente", $esito);
+    $db->exec("INSERT INTO iscrizioni_enti (id_iscrizione, id_socio, id_ente, anno, numero_tessera) VALUES ('t-x', 1, 2, 1999, 'CAI-1999')");
+    $r = $admin->get('index.php?p=tesserino&blocco=1&quali=iscritti&ente=2&anno=1999');
+    verifica(substr_count($r['corpo'], 'class="tesserino"') === 1 && str_contains(testo($r), 'CAI n. CAI-1999') && str_contains(testo($r), 'Tessera socio 1999'),
+        'solo gli iscritti a un ente in un anno, con la tessera di quell\'anno', $esito);
+    verifica(str_contains(testo($r), 'nessun presidente in carica'), '...nel 1999 il presidente di oggi non firma', $esito);
+    $db->exec("DELETE FROM iscrizioni_enti WHERE id_iscrizione = 't-x'");
+    $db->exec("DELETE FROM cariche WHERE id_carica = 'c-pres'");
+    $r = $admin->get('index.php?p=soci');
+    verifica(str_contains($r['corpo'], 'p=tesserino&amp;blocco=1'), 'pulsante «Tesserini» nella pagina dei soci', $esito);
 
     echo "\n6. Copia di sicurezza e importazione\n";
     $r = $admin->post('index.php?p=configurazione', ['azione' => 'crea-backup']);

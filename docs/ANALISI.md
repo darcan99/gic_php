@@ -1162,3 +1162,19 @@ motivo dello scarico; scaduto si calcola.
 ### Prove
 
 `prove/prova-magazzino.php` sezioni 3b e 3c; `strumenti/prova_schema.php`.
+
+## 24. Tesserino del socio (0.18.0)
+
+Pagina `index.php?p=tesserino` (grezza, da stampare), classe `Tesserini`.
+
+- **R-TESSERINO-1**: l'admin stampa il tesserino di chiunque, anche in blocco
+  (`blocco=1`: soci attivi, oppure iscritti a un ente in un anno); il socio
+  solo il proprio, perché sopra c'è la data di nascita. Altrimenti 403.
+- **R-TESSERINO-2**: firma il presidente del primo organo in ordine (il
+  direttivo) in carica oggi, se l'anno è quello in corso, o al 1° gennaio
+  dell'anno scelto. Se non c'è, la firma resta vuota e la pagina lo dice.
+- Le tessere degli enti sono quelle dell'anno del tesserino.
+- Niente QR code: richiederebbe una libreria e una pagina pubblica di
+  verifica; si valuterà a parte.
+
+Prove: `prove/prova-anagrafica.php` sezione 5b.

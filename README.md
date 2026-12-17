@@ -35,6 +35,7 @@ convocazioni per email, anagrafica con codice fiscale e foto, tesseramenti.
 | Soci e periodi di attività | fatto, 85 prove via HTTP |
 | Attività, progetti e uscite, con i partecipanti | fatto, 73 prove via HTTP (con la movimentazione) |
 | Pianificazione delle uscite | fatta, 59 prove via HTTP |
+| Tesserino del socio, singolo o in blocco | fatto, nella prova dell'anagrafica |
 | Magazzino: articoli, carichi e scarichi con il motivo, tipologie con la vita e scadenza degli articoli, magazzinieri | fatto, 100 prove via HTTP |
 | Movimentazione del materiale su attività e progetti | fatta |
 | Configurazione del gruppo (nome, colori, loghi, permessi) e copie di sicurezza | fatto, 56 prove via HTTP |
@@ -45,7 +46,7 @@ convocazioni per email, anagrafica con codice fiscale e foto, tesseramenti.
 | Rimborsi spese ai soci (anche senza scontrino, art. 17 CTS), anno e spesa d'acquisto del materiale | fatti, 79 prove via HTTP; non c'è nell'originale |
 | Organi sociali e cariche; assemblee e riunioni con convocazione, presenze e deleghe, numero legale, verbale, delibere ed elezioni | fatti, 67 prove via HTTP; non c'è nell'originale |
 | Convocazioni per email (SMTP o posta dell'hosting) con registro degli invii | fatte, 35 prove via HTTP con un server SMTP finto; non c'è nell'originale |
-| Codice socio, anagrafica con codice fiscale controllato, foto; tesseramenti SSI, CAI e altri enti | fatti, 71 prove via HTTP; non c'è nell'originale |
+| Codice socio, anagrafica con codice fiscale controllato, foto; tesseramenti SSI, CAI e altri enti | fatti, 82 prove via HTTP; non c'è nell'originale |
 
 ## Aggiornare un'installazione
 

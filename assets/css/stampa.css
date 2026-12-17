@@ -3,7 +3,7 @@
  *  File .........: assets/css/stampa.css
  *  Descrizione ..: Pagine da stampare (giacenza): A4 orizzontale, righe
  *                  sottili, intestazione della tabella ripetuta su ogni foglio.
- *  Versione .....: 0.10.0
+ *  Versione .....: 0.18.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ============================================================================ */
@@ -59,3 +59,26 @@ body.ricevuta { max-width: 17cm; }
 .riga-firma { border-bottom: 1px solid #333; height: 1.5cm; }
 .timbro { border: 2px solid #b00020; color: #b00020; font-weight: bold; padding: 4px 8px; display: inline-block; }
 body.annullata .corpo { text-decoration: line-through; color: #777; }
+
+/* 0.18.0 — tesserini: formato carta di credito (ISO/IEC 7810 ID-1,
+   85,6 × 54 mm), due colonne per cinque righe su A4 verticale. */
+body.tesserini { page: tesserini; font-size: 7pt; }
+@page tesserini { size: A4 portrait; margin: 10mm 15mm; }
+.comandi .scelta { display: flex; flex-wrap: wrap; gap: .6rem; margin: .5rem 0; }
+.fogli { display: grid; grid-template-columns: repeat(2, 85.6mm); grid-auto-rows: 54mm; gap: 3mm 6mm; }
+.tesserino { box-sizing: border-box; width: 85.6mm; height: 54mm; border: .3mm dashed #999; border-radius: 3mm;
+  padding: 2.5mm 3mm; display: flex; flex-direction: column; overflow: hidden; break-inside: avoid; page-break-inside: avoid; }
+.t-testa { display: flex; align-items: center; gap: 2mm; border-bottom: .5mm solid var(--gic-blu, #1F3A5F); padding-bottom: 1.2mm;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.t-logo { height: 8mm; width: auto; }
+.t-testa strong { display: block; color: var(--gic-blu, #1F3A5F); font-size: 8pt; line-height: 1.1; }
+.t-testa span { color: #555; }
+.t-corpo { display: flex; gap: 3mm; flex: 1; padding-top: 2mm; min-height: 0; }
+.t-foto { width: 20mm; height: 26mm; object-fit: cover; border: .2mm solid #ccc; flex: none; }
+.t-senza { display: flex; align-items: center; justify-content: center; color: #bbb; }
+.t-dati { display: flex; flex-direction: column; gap: .6mm; min-width: 0; }
+.t-nome { font-size: 9pt; color: #111; }
+.t-ente { color: var(--gic-blu, #1F3A5F); font-weight: bold; }
+.t-firma { display: flex; justify-content: flex-end; align-items: baseline; gap: 2mm; border-top: .2mm solid #ccc; padding-top: 1mm; }
+.t-firma span { color: #777; }
+@media print { .tesserino { border-style: solid; border-color: #ccc; } }

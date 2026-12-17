@@ -11,7 +11,7 @@ declare(strict_types=1);
  *
  *                  Pagine via querystring e non URL riscritti: niente
  *                  mod_rewrite, quindi funziona su qualunque hosting.
- *  Versione .....: 0.16.0
+ *  Versione .....: 0.18.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -29,6 +29,7 @@ declare(strict_types=1);
  *  0.13.0 2026-12-17  D.Candela  Rotte di organi sociali e riunioni.
  *  0.15.0 2026-12-17  D.Candela  Tesseramenti e foto del socio.
  *  0.16.0 2026-12-17  D.Candela  Prima nota, rendiconto per cassa e ricevute (le proprie) in lettura a tutti i soci.
+ *  0.18.0 2026-12-17  D.Candela  Rotta del tesserino.
  * ============================================================================
  */
 
@@ -104,6 +105,7 @@ $pagine = [
     'tesseramenti'    => ['file' => 'tesseramenti.php',    'accesso' => 'admin',  'titolo' => 'Tesseramenti'],
     'tesseramenti-csv' => ['file' => 'tesseramenti-csv.php', 'accesso' => 'admin', 'titolo' => 'Tesseramenti', 'grezza' => true],
     'tesseramenti-stampa' => ['file' => 'tesseramenti-stampa.php', 'accesso' => 'admin', 'titolo' => 'Tesseramenti', 'grezza' => true],
+    'tesserino'       => ['file' => 'tesserino.php',       'accesso' => 'utente', 'titolo' => 'Tesserino', 'grezza' => true],
     'foto-socio'      => ['file' => 'foto-socio.php',      'accesso' => 'utente', 'titolo' => 'Foto', 'grezza' => true],
     'organi'          => ['file' => 'organi.php',          'accesso' => 'utente', 'titolo' => 'Organi sociali'],
     'carica-modulo'   => ['file' => 'carica-modulo.php',   'accesso' => 'admin',  'titolo' => 'Carica', 'menu' => 'organi'],
