@@ -17,12 +17,13 @@ declare(strict_types=1);
  *                  nell'originale le teneva insieme il trigger, qui la
  *                  transazione, così un errore a metà non lascia un socio
  *                  attivo senza periodo aperto.
- *  Versione .....: 0.3.0
+ *  Versione .....: 0.11.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.3.0  2026-12-16  D.Candela  Prima stesura.
+ *  0.11.0 2026-12-17  D.Candela  Un socio con note spese non si elimina.
  * ============================================================================
  */
 
@@ -367,6 +368,9 @@ final class Soci
         if ($dove !== []) {
             throw new RegolaEccezione("Il socio $label compare come partecipante in: " . implode(', ', $dove)
                 . '. Segnalo come non attivo invece di eliminarlo.');
+        }
+        if (Db::valore('SELECT 1 FROM note_spese WHERE id_socio = ? LIMIT 1', [$idSocio])) {
+            throw new RegolaEccezione("Il socio $label ha delle note spese. Segnalo come non attivo invece di eliminarlo.");
         }
         try {
             Db::esegui('DELETE FROM soci WHERE id_socio = ?', [$idSocio]);

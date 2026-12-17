@@ -19,6 +19,7 @@ declare(strict_types=1);
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.10.0 2026-12-17  D.Candela  Prima stesura.
+ *  0.11.0 2026-12-17  D.Candela  29 tabelle; il database della 0.9.0 prende anche i rimborsi.
  * ============================================================================
  */
 
@@ -67,13 +68,17 @@ try {
     $oggi = date('Y-m-d');
 
     echo "\n1. Schema\n";
-    verifica((int) $uno("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = '$sigla'") === 27, 'installazione nuova: 27 tabelle, contabilità compresa', $esito);
+    verifica((int) $uno("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = '$sigla'") === 29, 'installazione nuova: 29 tabelle, contabilità e rimborsi compresi', $esito);
     verifica($uno('SELECT GROUP_CONCAT(nome ORDER BY id_conto) FROM contabilita_conti') === 'Cassa,Banca', '...con i conti Cassa e Banca', $esito);
     // Un database della 0.9.0: senza le tabelle nuove. Alla prima richiesta si aggiorna da sé.
+    $db->exec('DROP TABLE note_spese_righe, note_spese');
+    $db->exec('ALTER TABLE materiale DROP FOREIGN KEY materiale_movimento_acquisto_fk');
+    $db->exec('ALTER TABLE materiale DROP CONSTRAINT materiale_anno_acquisto_check, DROP COLUMN id_movimento_acquisto, DROP COLUMN anno_acquisto');
     $db->exec('DROP TABLE ricevute, contabilita_movimenti, contabilita_conti, contabilita_impostazioni');
     $db->exec('UPDATE configurazione_gruppo SET avvio_completato = 1');
     $r = $admin->get('index.php?p=login');
-    verifica($r['stato'] === 200 && (int) $uno("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = '$sigla'") === 27,
+    verifica($r['stato'] === 200 && (int) $uno("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = '$sigla'") === 29
+          && (int) $uno("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = '$sigla' AND table_name = 'materiale' AND column_name = 'anno_acquisto'") === 1,
         'database della 0.9.0: le tabelle si creano alla prima richiesta', $esito);
     $admin->post('index.php?p=login', ['email' => 'admin@prova.it', 'password' => 'Admin-Prova-1']);
     $db->exec("INSERT INTO soci (id_socio, nome, cognome, anno_di_associazione, attivo) VALUES (1, 'Mario', 'Rossi', 2000, 1), (2, 'Anna', 'Bianchi', 2010, 1)");

@@ -18,13 +18,14 @@ declare(strict_types=1);
  *                  stesso, con un avviso, come nell'originale: chi rottama
  *                  il materiale lo sta guardando, il conteggio può essere
  *                  quello sbagliato.
- *  Versione .....: 0.6.0
+ *  Versione .....: 0.11.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.4.0  2026-12-16  D.Candela  Prima stesura.
  *  0.6.0  2026-12-16  D.Candela  sqlArticoli() per la movimentazione.
+ *  0.11.0 2026-12-17  D.Candela  Carichi dei rimborsi protetti; un articolo in una nota spese non si elimina. Anno di acquisto e spesa d'acquisto dell'articolo.
  * ============================================================================
  */
 
@@ -222,9 +223,9 @@ final class Magazzino
         try {
             Db::esegui(
                 'INSERT INTO materiale (codice_articolo, codice_tipologia, marca, modello, anno_fabbricazione,
-                                        lunghezza_corda, tipo_ancoraggio, forma_moschettone, sicura_moschettone, note)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-                [$codice, ...$v]
+                                        lunghezza_corda, tipo_ancoraggio, forma_moschettone, sicura_moschettone, note, anno_acquisto, id_movimento_acquisto)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                [$codice, ...$v, self::spesaAcquisto($d, null)]
             );
         } catch (PDOException $e) {
             if (($e->errorInfo[1] ?? 0) === 1062) {
@@ -247,13 +248,43 @@ final class Magazzino
         $v = self::validaArticolo($d);
         $n = Db::esegui(
             'UPDATE materiale SET codice_tipologia = ?, marca = ?, modello = ?, anno_fabbricazione = ?, lunghezza_corda = ?,
-                    tipo_ancoraggio = ?, forma_moschettone = ?, sicura_moschettone = ?, note = ?
+                    tipo_ancoraggio = ?, forma_moschettone = ?, sicura_moschettone = ?, note = ?, anno_acquisto = ?, id_movimento_acquisto = ?
               WHERE codice_articolo = ?',
-            [...$v, $codice]
+            [...$v, self::spesaAcquisto($d, $codice), $codice]
         )->rowCount();
         if ($n === 0 && Db::valore('SELECT 1 FROM materiale WHERE codice_articolo = ?', [$codice]) === null) {
             throw new RegolaEccezione('Articolo non trovato.');
         }
+    }
+
+    /**
+     * L'uscita della prima nota che ha pagato l'articolo. La contabilità è
+     * dell'admin: chi non lo è non la vede e non la cambia (resta quella).
+     *
+     * @throws RegolaEccezione
+     */
+    private static function spesaAcquisto(array $d, ?string $codice): ?string
+    {
+        if (!Permessi::isAdmin()) {
+            return $codice === null ? null : Db::valore('SELECT id_movimento_acquisto FROM materiale WHERE codice_articolo = ?', [$codice]);
+        }
+        $id = trim((string) ($d['id_movimento_acquisto'] ?? ''));
+        if ($id === '') {
+            return null;
+        }
+        if (!Db::valore("SELECT 1 FROM contabilita_movimenti WHERE id_movimento = ? AND tipo = 'uscita'", [$id])) {
+            throw new RegolaEccezione('La spesa scelta non è un\'uscita della prima nota.');
+        }
+        return $id;
+    }
+
+    /** Uscite proponibili come spesa d'acquisto: le più recenti, più quella già scelta. @return list<array<string,mixed>> */
+    public static function speseSceglibili(?string $attuale): array
+    {
+        Permessi::esigiAdmin();
+        return Db::righe("SELECT id_movimento, data, importo, descrizione, controparte FROM contabilita_movimenti
+                           WHERE tipo = 'uscita' AND (data >= DATE_SUB(CURDATE(), INTERVAL 3 YEAR) OR id_movimento = ?)
+                           ORDER BY data DESC, creato_il DESC LIMIT 500", [$attuale ?? '']);
     }
 
     /** @throws RegolaEccezione R-MAG-2 */
@@ -266,11 +297,12 @@ final class Magazzino
         $n = (int) Db::valore(
             'SELECT (SELECT COUNT(*) FROM carico_scarico_magazzino WHERE codice_articolo = :a)
                   + (SELECT COUNT(*) FROM dettaglio_trasferimento_attivita WHERE codice_articolo = :b)
-                  + (SELECT COUNT(*) FROM dettaglio_trasferimento_progetti WHERE codice_articolo = :c)',
-            ['a' => $codice, 'b' => $codice, 'c' => $codice]
+                  + (SELECT COUNT(*) FROM dettaglio_trasferimento_progetti WHERE codice_articolo = :c)
+                  + (SELECT COUNT(*) FROM note_spese_righe WHERE codice_articolo = :d)',
+            ['a' => $codice, 'b' => $codice, 'c' => $codice, 'd' => $codice]
         );
         if ($n > 0) {
-            throw new RegolaEccezione("Impossibile eliminare l'articolo $codice: ha $n movimenti registrati (carico/scarico, attività o progetti).");
+            throw new RegolaEccezione("Impossibile eliminare l'articolo $codice: ha $n movimenti registrati (carico/scarico, attività, progetti o note spese).");
         }
         Db::esegui('DELETE FROM materiale WHERE codice_articolo = ?', [$codice]);
     }
@@ -351,6 +383,9 @@ final class Magazzino
         if ($data === '' || $d === false || $d->format('Y-m-d') !== $data) {
             throw new RegolaEccezione('La data è obbligatoria.');
         }
+        if ($id !== null && Db::valore('SELECT 1 FROM note_spese_righe WHERE id_carico = ?', [$id])) {
+            throw new RegolaEccezione('Questo carico viene dal rimborso di una nota spese: si cambia annullando il rimborso dalla nota.');
+        }
         return Db::transazione(static function () use ($id, $tipo, $codice, $n, $data): ?int {
             if (Db::valore('SELECT 1 FROM materiale WHERE codice_articolo = ? FOR UPDATE', [$codice]) === null) {
                 throw new RegolaEccezione('Articolo non trovato.');
@@ -385,6 +420,9 @@ final class Magazzino
     public static function eliminaMovimento(string $id): void
     {
         Permessi::esigi('carico_scarico');
+        if (Db::valore('SELECT 1 FROM note_spese_righe WHERE id_carico = ?', [$id])) {
+            throw new RegolaEccezione('Questo carico viene dal rimborso di una nota spese: per toglierlo annulla il rimborso dalla nota.');
+        }
         Db::esegui('DELETE FROM carico_scarico_magazzino WHERE id_carico_scarico_materiale = ?', [$id]);
     }
 
@@ -395,7 +433,7 @@ final class Magazzino
      * I campi che non riguardano la tipologia scelta si azzerano.
      *
      * @param array<string,mixed> $d
-     * @return array<int,mixed> tipologia, marca, modello, anno, lunghezza, ancoraggio, forma, sicura, note
+     * @return array<int,mixed> tipologia, marca, modello, anno, lunghezza, ancoraggio, forma, sicura, note, anno di acquisto
      * @throws RegolaEccezione
      */
     private static function validaArticolo(array $d): array
@@ -407,6 +445,10 @@ final class Magazzino
         $anno = trim((string) ($d['anno_fabbricazione'] ?? ''));
         if (!ctype_digit($anno) || (int) $anno < 1950 || (int) $anno > 9999) {
             throw new RegolaEccezione("L'anno di fabbricazione è obbligatorio (intero ≥ 1950).");
+        }
+        $acquisto = trim((string) ($d['anno_acquisto'] ?? ''));
+        if ($acquisto !== '' && (!ctype_digit($acquisto) || (int) $acquisto < (int) $anno || (int) $acquisto > (int) date('Y'))) {
+            throw new RegolaEccezione("L'anno di acquisto va da quello di fabbricazione a quello in corso.");
         }
         $prefisso = substr($tip, 0, 3);
         $lunghezza = $ancoraggio = $forma = $sicura = null;
@@ -438,6 +480,6 @@ final class Magazzino
             throw new RegolaEccezione('Marca e modello non possono superare i 100 caratteri.');
         }
         $note = trim((string) ($d['note'] ?? ''));
-        return [$tip, $marca ?: null, $modello ?: null, (int) $anno, $lunghezza, $ancoraggio, $forma, $sicura, $note ?: null];
+        return [$tip, $marca ?: null, $modello ?: null, (int) $anno, $lunghezza, $ancoraggio, $forma, $sicura, $note ?: null, $acquisto === '' ? null : (int) $acquisto];
     }
 }

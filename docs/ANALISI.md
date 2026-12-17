@@ -808,3 +808,79 @@ sono modificabili in Configurazione e vanno controllate da chi segue la
 contabilità dell'associazione: GIC-PHP le riporta, non dà consulenza fiscale.
 Sulle erogazioni liberali in contanti il modulo ricorda che le agevolazioni
 richiedono di norma un pagamento tracciabile.
+
+## 17. Rimborsi spese ai soci e acquisto del materiale (0.11.0)
+
+Non c'è nell'originale. Caso tipico: un socio compra una corda per il gruppo,
+il gruppo gli rimborsa lo scontrino e la corda entra in magazzino. Prima si
+faceva a mano, con un'uscita in prima nota e un carico in magazzino senza
+legame tra loro.
+
+### Flusso
+
+1. **Nota spese.** La inserisce il socio (solo per sé: il socio è quello
+   collegato alla sua utenza) oppure un admin (per qualunque socio). Ogni
+   riga è una spesa: data, descrizione, importo, scontrino e, se è materiale
+   che entra in magazzino, articolo e pezzi. L'articolo deve già esistere.
+2. **Approvazione.** La nota del socio nasce «da approvare»; quella
+   dell'admin nasce già approvata. L'admin può respingerla con un motivo: il
+   socio la vede, la corregge e salvandola la ripresenta.
+3. **Rimborso.** L'admin sceglie data, conto e mezzo di pagamento. In una
+   sola transazione nascono un'uscita della prima nota per ogni voce del
+   Modello D (legata al socio) e un carico di magazzino per ogni spesa con un
+   articolo; la nota diventa «rimborsata».
+4. **Annullamento** (per un rimborso registrato per errore): toglie uscite e
+   carichi e riporta la nota a «da rimborsare». Si ferma se il materiale è
+   già stato scaricato o se la cassa andrebbe sotto zero.
+
+### Tabelle (`database/003_rimborsi.sql`)
+
+- `note_spese`: socio (con il nome copiato, per non perderlo), data, stato,
+  chi l'ha inserita e approvata, motivo del rifiuto, data, conto e mezzo del
+  rimborso.
+- `note_spese_righe`: le spese, con voce (A1 se non la cambia l'admin),
+  articolo e pezzi, e dopo il rimborso il carico e l'uscita nati da ognuna.
+- `materiale` prende `anno_acquisto` e `id_movimento_acquisto` (l'uscita che
+  ha pagato l'articolo; se l'uscita si elimina il legame si svuota).
+
+### Regole
+
+| Codice | Regola |
+| --- | --- |
+| R-RIMB-1 | Una nota ha almeno una spesa; ogni spesa ha data non futura, descrizione e importo positivo; con l'articolo servono i pezzi. |
+| R-RIMB-2 | Il socio inserisce solo note sue, le corregge o elimina finché sono da approvare o respinte; correggere una respinta la ripresenta. Non sceglie la voce del rendiconto. |
+| R-RIMB-3 | Una nota inserita da un admin è già approvata. |
+| R-RIMB-4 | Si respinge solo con un motivo. |
+| R-RIMB-5 | Si rimborsa solo una nota approvata, non prima dell'ultima spesa; vale la regola della cassa (R-CONT-3). |
+| R-RIMB-6 | Una nota rimborsata non si modifica né si elimina. Le sue uscite non si eliminano e non cambiano data, importo, tipo o conto dalla prima nota (voce e descrizione sì); i suoi carichi non si toccano dal magazzino. |
+
+Inoltre: un socio con note spese non si elimina (si segna non attivo); un
+articolo usato in una nota spese non si elimina.
+
+### Anno e spesa d'acquisto
+
+L'anno di acquisto, facoltativo, va da quello di fabbricazione all'anno in
+corso; lo vede e lo cambia chi gestisce gli articoli. La spesa d'acquisto è
+un'uscita della prima nota: la scelgono e la vedono solo gli admin, perché la
+contabilità è loro; chi modifica l'articolo senza essere admin la lascia
+com'è. Il rimborso li compila da sé se l'articolo non li ha già (l'anno è
+quello della spesa). Se più spese della stessa nota hanno la stessa voce,
+l'uscita è una sola e l'articolo rimanda a quella: il costo del singolo
+articolo si legge nella riga della nota spese, che la scheda dell'articolo
+elenca.
+
+### Accesso, copie, importazione
+
+- La voce «Rimborsi» compare agli admin e a chi ha un socio collegato
+  all'utenza; gli altri non possono presentare note.
+- Le due tabelle fanno parte del gruppo della contabilità: l'importazione le
+  sostituisce insieme a essa, solo se il file la contiene. Il materiale
+  arriva prima delle uscite, quindi il legame alla spesa d'acquisto si
+  rimette dopo, se l'uscita c'è.
+
+### Lasciato fuori, di proposito
+
+- Le **autocertificazioni** dei volontari senza scontrino (art. 17 del CTS):
+  hanno limiti e una delibera a monte, si valuteranno a parte.
+- Il **costo** nel magazzino come colonna a sé: resta nella riga della nota
+  spese o nell'uscita collegata.

@@ -1,5 +1,28 @@
 # Cronologia
 
+## 0.11.0 — 2026-12-17
+
+Rimborsi spese ai soci e acquisto del materiale: modulo nuovo, non c'è
+nell'originale. Dettagli e regole in `docs/ANALISI.md` §17.
+
+- **Note spese**: il socio inserisce le spese anticipate per l'associazione
+  (con scontrino e, se è materiale, articolo e pezzi); un admin la approva o
+  la respinge con un motivo, e il socio può correggerla e ripresentarla. Una
+  nota inserita da un admin è già approvata.
+- **Rimborso**: in un colpo solo registra le uscite nella prima nota (una per
+  voce del Modello D, legate al socio) e carica in magazzino il materiale
+  comprato. Si annulla dalla nota, se è stato registrato per errore.
+- Le uscite e i carichi di un rimborso non si eliminano né cambiano importo
+  dalla prima nota o dal magazzino: si passa dalla nota.
+- Riepilogo per l'admin di quanto si deve a ogni socio; stampa della nota da
+  far firmare; voce «Rimborsi» nel menu per chi ha un socio collegato.
+- **Magazzino**: anno di acquisto dell'articolo, per le verifiche periodiche,
+  e (per l'admin) l'uscita della prima nota che l'ha pagato. Il rimborso li
+  compila da sé; la scheda dell'articolo mostra la spesa e le note spese da
+  cui viene, la scheda dell'uscita gli articoli che ha pagato.
+- Un socio con note spese, o un articolo comprato con una nota, non si
+  eliminano. Copie di sicurezza e importazione comprendono le note spese.
+
 ## 0.10.0 — 2026-12-17
 
 Contabilità per cassa dell'APS e ricevute: modulo nuovo, non c'è

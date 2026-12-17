@@ -10,7 +10,7 @@ declare(strict_types=1);
  *
  *                  Il collegamento al sorgente non è un ornamento: la AGPL
  *                  chiede di offrirlo a chi usa l'applicativo in rete.
- *  Versione .....: 0.10.0
+ *  Versione .....: 0.11.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -25,6 +25,7 @@ declare(strict_types=1);
  *  0.8.0  2026-12-16  D.Candela  Pulsante «Torna all'avvio guidato».
  *  0.9.0  2026-12-16  D.Candela  Voce Pianificazione nel menu.
  *  0.10.0 2026-12-17  D.Candela  Voce Contabilità nel menu, solo per gli admin.
+ *  0.11.0 2026-12-17  D.Candela  Voce Rimborsi nel menu, per gli admin e per chi ha un socio collegato.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -38,6 +39,9 @@ if ($utente !== null && !$utente['deve_cambiare_password']) {
     $voci['attivita'] = ['Attività', 'bi-signpost-2'];
     $voci['progetti'] = ['Progetti', 'bi-kanban'];
     $voci['pianificazione'] = ['Pianificazione', 'bi-clipboard'];
+    if (Rimborsi::accessibile()) {
+        $voci['rimborsi'] = ['Rimborsi', 'bi-receipt-cutoff'];
+    }
     $voci['rendiconto'] = ['Rendiconto', 'bi-bar-chart'];
     $voci['magazzino'] = ['Magazzino', 'bi-box-seam'];
     $voci['carico-scarico'] = ['Carico/Scarico', 'bi-arrow-left-right'];

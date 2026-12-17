@@ -18,13 +18,16 @@ declare(strict_types=1);
  *                    R-CONT-3  una cassa non va mai sotto zero;
  *                    R-CONT-4  un movimento con una ricevuta valida non si
  *                              elimina e non cambia data, importo, tipo;
- *                    R-CONT-5  un conto con movimenti non si elimina.
- *  Versione .....: 0.10.0
+ *                    R-CONT-5  un conto con movimenti non si elimina;
+ *                    R-RIMB-6  l'uscita di un rimborso non si elimina e non
+ *                              cambia data, importo, tipo (vedi Rimborsi).
+ *  Versione .....: 0.11.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.10.0  2026-12-17  D.Candela  Prima stesura.
+ *  0.11.0 2026-12-17  D.Candela  Le uscite dei rimborsi si cambiano solo dalla nota spese.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -446,6 +449,12 @@ final class Contabilita
                         . ' con il suo saldo iniziale: un movimento precedente non si può registrare. Se serve, sposta indietro la data del saldo iniziale.');
                 }
             }
+            if ($vecchio !== null && Db::valore('SELECT 1 FROM note_spese_righe WHERE id_movimento = ?', [$id])) {
+                if ($vecchio['data'] !== $riga['data'] || $vecchio['tipo'] !== $riga['tipo'] || !self::stessoImporto($vecchio['importo'], $riga['importo'])
+                    || (int) $vecchio['id_conto'] !== (int) $riga['id_conto']) {
+                    throw new RegolaEccezione('Il movimento è il rimborso di una nota spese: data, importo e conto si cambiano annullando il rimborso dalla nota.');
+                }
+            }
             if ($vecchio !== null && Db::valore('SELECT 1 FROM ricevute WHERE id_movimento = ? AND annullata = 0', [$id])) {
                 if ($vecchio['data'] !== $riga['data'] || $vecchio['tipo'] !== $riga['tipo'] || !self::stessoImporto($vecchio['importo'], $riga['importo'])) {
                     throw new RegolaEccezione('Il movimento ha una ricevuta: data, importo e tipo non si cambiano. Se sono sbagliati, annulla prima la ricevuta.');
@@ -479,6 +488,9 @@ final class Contabilita
             $r = Db::riga('SELECT anno, numero FROM ricevute WHERE id_movimento = ? AND annullata = 0', [$id]);
             if ($r !== null) {
                 throw new RegolaEccezione("Il movimento ha la ricevuta n. {$r['numero']}/{$r['anno']}: annulla prima la ricevuta.");
+            }
+            if (Db::valore('SELECT 1 FROM note_spese_righe WHERE id_movimento = ?', [$id])) {
+                throw new RegolaEccezione('Il movimento è il rimborso di una nota spese: per toglierlo annulla il rimborso dalla nota.');
             }
             Db::esegui('DELETE FROM contabilita_movimenti WHERE id_movimento = ?', [$id]);
             foreach (array_filter([$m['id_conto'], $m['id_conto_destinazione']]) as $c) {

@@ -32,13 +32,14 @@ declare(strict_types=1);
  *                  copia di sicurezza dei dati attuali; tutto in una
  *                  transazione con le chiavi esterne attive, quindi un
  *                  errore lascia i dati com'erano.
- *  Versione .....: 0.10.0
+ *  Versione .....: 0.11.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.7.0  2026-12-16  D.Candela  Prima stesura.
  *  0.10.0 2026-12-17  D.Candela  La contabilità si importa solo se il file la contiene.
+ *  0.11.0 2026-12-17  D.Candela  Le note spese seguono la contabilità nell'importazione. Il legame dell'articolo alla spesa d'acquisto si rimette dopo la contabilità.
  * ============================================================================
  */
 
@@ -58,7 +59,7 @@ final class Importazione
      * Una copia dell'originale, o di GIC-PHP prima della 0.10.0, non ne
      * ha: allora la contabilità attuale resta com'è.
      */
-    public const CONTABILITA = ['contabilita_impostazioni', 'contabilita_conti', 'contabilita_movimenti', 'ricevute'];
+    public const CONTABILITA = ['contabilita_impostazioni', 'contabilita_conti', 'contabilita_movimenti', 'ricevute', 'note_spese', 'note_spese_righe'];
 
     /** Schede con partecipanti: tabella → [tipo per Partecipanti, colonna id]. */
     private const SCHEDE = [
@@ -190,7 +191,8 @@ final class Importazione
             $contabilita = self::conContabilita($t);
             // Senza contabilità nel file, i legami ai soci di movimenti e ricevute
             // cadranno con i soci (ON DELETE SET NULL): si contano per dirlo.
-            $legamiSoci = $contabilita ? 0 : (int) Db::valore('SELECT (SELECT COUNT(*) FROM contabilita_movimenti WHERE id_socio IS NOT NULL) + (SELECT COUNT(*) FROM ricevute WHERE id_socio IS NOT NULL)');
+            $legamiSoci = $contabilita ? 0 : (int) Db::valore('SELECT (SELECT COUNT(*) FROM contabilita_movimenti WHERE id_socio IS NOT NULL) + (SELECT COUNT(*) FROM ricevute WHERE id_socio IS NOT NULL)
+                 + (SELECT COUNT(*) FROM note_spese WHERE id_socio IS NOT NULL) + (SELECT COUNT(*) FROM note_spese_righe WHERE codice_articolo IS NOT NULL OR id_carico IS NOT NULL)');
             if ($contabilita) {
                 foreach (array_reverse(self::CONTABILITA) as $nome) {
                     Db::esegui("DELETE FROM `$nome`");
@@ -201,6 +203,15 @@ final class Importazione
                 Db::esegui("DELETE FROM `$nome`");
             }
             $contate = [];
+            $spese = [];
+            foreach ((array) ($t['materiale'] ?? []) as $i => $r) {
+                if (!empty($r['id_movimento_acquisto'])) {
+                    $spese[(string) $r['codice_articolo']] = (string) $r['id_movimento_acquisto'];
+                }
+                if (is_array($r)) {
+                    unset($t['materiale'][$i]['id_movimento_acquisto']);
+                }
+            }
             foreach (self::TABELLE as $nome) {
                 $contate[$nome] = self::caricaTabella($nome, (array) ($t[$nome] ?? []));
             }
@@ -210,8 +221,13 @@ final class Importazione
                 foreach (self::CONTABILITA as $nome) {
                     $contate[$nome] = self::caricaTabella($nome, (array) ($t[$nome] ?? []));
                 }
-            } elseif ($legamiSoci > 0) {
-                $avvisi[] = "$legamiSoci movimenti o ricevute erano legati a un socio: il legame si è perso con la sostituzione dei soci (nomi e importi restano).";
+            }
+            // Il materiale è arrivato prima delle uscite: il legame alla spesa d'acquisto si rimette ora, se l'uscita c'è.
+            foreach ($spese as $codice => $mov) {
+                Db::esegui('UPDATE materiale SET id_movimento_acquisto = ? WHERE codice_articolo = ? AND EXISTS (SELECT 1 FROM contabilita_movimenti WHERE id_movimento = ?)', [$mov, $codice, $mov]);
+            }
+            if (!$contabilita && $legamiSoci > 0) {
+                $avvisi[] = "$legamiSoci movimenti o ricevute erano legati a un socio o a un articolo: il legame si è perso con la sostituzione dei dati (nomi e importi restano).";
             }
 
             $persi = 0;

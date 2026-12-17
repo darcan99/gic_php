@@ -11,7 +11,7 @@ declare(strict_types=1);
  *
  *                  Pagine via querystring e non URL riscritti: niente
  *                  mod_rewrite, quindi funziona su qualunque hosting.
- *  Versione .....: 0.10.0
+ *  Versione .....: 0.11.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -25,6 +25,7 @@ declare(strict_types=1);
  *  0.8.0  2026-12-16  D.Candela  Rotta dell'avvio guidato; lo si propone all'admin dopo l'accesso.
  *  0.9.0  2026-12-16  D.Candela  Rotte della pianificazione.
  *  0.10.0 2026-12-17  D.Candela  Rotte della contabilità e delle ricevute; aggiornamento automatico dello schema.
+ *  0.11.0 2026-12-17  D.Candela  Rotte dei rimborsi spese.
  * ============================================================================
  */
 
@@ -97,6 +98,10 @@ $pagine = [
     'ricevuta'        => ['file' => 'ricevuta.php',        'accesso' => 'admin',  'titolo' => 'Ricevuta', 'menu' => 'contabilita'],
     'ricevuta-modulo' => ['file' => 'ricevuta-modulo.php', 'accesso' => 'admin',  'titolo' => 'Nuova ricevuta', 'menu' => 'contabilita'],
     'ricevuta-stampa' => ['file' => 'ricevuta-stampa.php', 'accesso' => 'admin',  'titolo' => 'Ricevuta', 'grezza' => true],
+    'rimborsi'        => ['file' => 'rimborsi.php',        'accesso' => 'utente', 'titolo' => 'Rimborsi spese'],
+    'rimborso'        => ['file' => 'rimborso.php',        'accesso' => 'utente', 'titolo' => 'Nota spese', 'menu' => 'rimborsi'],
+    'rimborso-modulo' => ['file' => 'rimborso-modulo.php', 'accesso' => 'utente', 'titolo' => 'Nota spese', 'menu' => 'rimborsi'],
+    'rimborso-stampa' => ['file' => 'rimborso-stampa.php', 'accesso' => 'utente', 'titolo' => 'Nota spese', 'grezza' => true],
     'importa'         => ['file' => 'importa.php',         'accesso' => 'admin',  'titolo' => 'Importa una copia', 'menu' => 'configurazione'],
     'soci'            => ['file' => 'soci.php',            'accesso' => 'utente', 'titolo' => 'Soci'],
     'soci-csv'        => ['file' => 'soci-csv.php',        'accesso' => 'utente', 'titolo' => 'Soci', 'grezza' => true],

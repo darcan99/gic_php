@@ -3,7 +3,7 @@
 Gestionale gratuito e open source per gruppi speleologici: soci, attività e
 progetti, pianificazione, magazzino del materiale (chi ha preso cosa e quando
 lo riporta), rendiconto annuale e, per le associazioni di promozione sociale,
-contabilità per cassa con le ricevute.
+contabilità per cassa con le ricevute e i rimborsi spese ai soci.
 
 È la riscrittura in **PHP + MySQL** di
 [Gestionale Speleo (GIC)](https://github.com/poporni/GIC-gestionale-speleo) di
@@ -18,11 +18,12 @@ loro uscite e movimentazione del materiale, rendiconto con CSV e stampa,
 importazione delle copie di sicurezza (anche dall'originale su Supabase).
 Avvio guidato del primo accesso per l'admin, pianificazione delle uscite.
 La conversione dell'originale è completa. In più rispetto all'originale:
-contabilità per cassa dell'APS con il rendiconto Modello D e le ricevute.
+contabilità per cassa dell'APS con il rendiconto Modello D e le ricevute,
+rimborsi spese ai soci collegati al magazzino.
 
 | Parte | Stato |
 | --- | --- |
-| Schema MySQL (`database/001_installazione.sql`, `002_contabilita.sql`) | fatto, 74 prove |
+| Schema MySQL (`database/001_installazione.sql`, `002_contabilita.sql`, `003_rimborsi.sql`) | fatto, 88 prove |
 | Mappa delle regole dell'originale (`docs/ANALISI.md`) | fatta |
 | Installazione dal browser | fatta |
 | Accesso, utenze e permessi | fatto, 70 prove via HTTP |
@@ -36,12 +37,14 @@ contabilità per cassa dell'APS con il rendiconto Modello D e le ricevute.
 | Rendiconto ed esportazioni (CSV, stampa) | fatto, 55 prove via HTTP (con l'importazione) |
 | Importazione da un'installazione Supabase o da una copia di GIC-PHP | fatta |
 | Contabilità per cassa dell'APS (prima nota, conti, Modello D) e ricevute | fatta, 65 prove via HTTP; non c'è nell'originale |
+| Rimborsi spese ai soci, anno e spesa d'acquisto del materiale | fatti, 63 prove via HTTP; non c'è nell'originale |
 
 ## Aggiornare un'installazione
 
 Si sostituiscono i file sul server lasciando `config.php` e la cartella
-`dati/`. Alla prima pagina aperta GIC-PHP crea da sé le tabelle nuove (per
-la 0.10.0 quelle della contabilità, `database/002_contabilita.sql`): non
+`dati/`. Alla prima pagina aperta GIC-PHP crea da sé le tabelle nuove (la
+0.10.0 quelle della contabilità, `database/002_contabilita.sql`; la 0.11.0
+quelle dei rimborsi e due colonne del materiale, `database/003_rimborsi.sql`): non
 serve phpMyAdmin. Prima di aggiornare conviene scaricare una copia di
 sicurezza da Configurazione.
 

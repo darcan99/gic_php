@@ -13,19 +13,20 @@ declare(strict_types=1);
  *                  automatico mentre si scrive. Senza JavaScript il modulo
  *                  funziona lo stesso: si vedono tutti i campi, e un codice
  *                  lasciato vuoto lo calcola il server con la stessa regola.
- *  Versione .....: 0.4.0
+ *  Versione .....: 0.11.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.4.0  2026-12-16  D.Candela  Prima stesura.
+ *  0.11.0 2026-12-17  D.Candela  Anno di acquisto; per l'admin, la spesa d'acquisto.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
 
 Permessi::esigi('articoli');
 $codice = is_string($_GET['codice'] ?? null) && $_GET['codice'] !== '' ? $_GET['codice'] : null;
-$campi = ['codice_tipologia' => '', 'marca' => '', 'modello' => '', 'anno_fabbricazione' => '', 'lunghezza_corda' => '',
+$campi = ['codice_tipologia' => '', 'marca' => '', 'modello' => '', 'anno_fabbricazione' => '', 'anno_acquisto' => '', 'id_movimento_acquisto' => '', 'lunghezza_corda' => '',
           'tipo_ancoraggio' => '', 'forma_moschettone' => '', 'sicura_moschettone' => '', 'note' => '', 'codice_articolo' => ''];
 $errore = '';
 
@@ -98,6 +99,15 @@ $azione = 'index.php?p=articolo-modulo' . ($codice !== null ? '&codice=' . rawur
       <input class="form-control" id="modello" name="modello" maxlength="100" placeholder="Es. Grigri" value="<?= $v('modello') ?>"></div>
     <div class="col-sm-6"><label class="form-label" for="anno">Anno di fabbricazione <span class="text-danger">*</span></label>
       <input class="form-control" id="anno" name="anno_fabbricazione" inputmode="numeric" required placeholder="Es. 2024" value="<?= $v('anno_fabbricazione') ?>"></div>
+    <div class="col-sm-6"><label class="form-label" for="anno_acquisto">Anno di acquisto</label>
+      <input class="form-control" id="anno_acquisto" name="anno_acquisto" inputmode="numeric" placeholder="Es. 2025" value="<?= $v('anno_acquisto') ?>">
+      <div class="form-text">Per le verifiche periodiche: si compila da sé quando l'articolo arriva da un rimborso spese.</div></div>
+    <?php if (Permessi::isAdmin()): ?>
+    <div class="col-sm-6"><label class="form-label" for="spesa">Spesa d'acquisto</label>
+      <select class="form-select" id="spesa" name="id_movimento_acquisto"><option value="">— nessuna —</option>
+        <?php foreach (Magazzino::speseSceglibili($campi['id_movimento_acquisto'] ?: null) as $s): ?><option value="<?= Testo::esc($s['id_movimento']) ?>"<?= $s['id_movimento'] === $campi['id_movimento_acquisto'] ? ' selected' : '' ?>><?= Viste::data($s['data']) ?> · € <?= Contabilita::euro($s['importo']) ?> · <?= Testo::esc(mb_strimwidth((string) ($s['descrizione'] ?: $s['controparte']), 0, 60, '…')) ?></option><?php endforeach; ?>
+      </select><div class="form-text">L'uscita della prima nota che l'ha pagato, se c'è.</div></div>
+    <?php endif; ?>
 
     <div class="col-sm-6" data-gruppo="CRD CDN FTT">
       <label class="form-label" for="lunghezza">Lunghezza <span class="text-danger">*</span> <span class="small text-body-secondary">(corde, cordini, fettucce)</span></label>

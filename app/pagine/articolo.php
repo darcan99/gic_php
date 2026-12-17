@@ -12,13 +12,14 @@ declare(strict_types=1);
  *                  Dalla 0.6.0 anche la sezione «Attività e progetti»:
  *                  dove è in giro l'articolo e tutti i suoi movimenti su
  *                  attività e progetti (MaterialeArticoloTab).
- *  Versione .....: 0.6.0
+ *  Versione .....: 0.11.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.4.0  2026-12-16  D.Candela  Prima stesura.
  *  0.6.0  2026-12-16  D.Candela  Sezione «Attività e progetti».
+ *  0.11.0 2026-12-17  D.Candela  Per l'admin, le note spese con cui l'articolo è stato acquistato. Anno di acquisto e spesa d'acquisto. I carichi dei rimborsi rimandano alla nota.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -97,6 +98,10 @@ $c = rawurlencode($codice);
       <dt class="col-5">Modello</dt><dd class="col-7"><?= $e($a['modello']) ?: '—' ?></dd>
       <dt class="col-5">Tipologia</dt><dd class="col-7"><?= $e($a['tipologia'] ?? $a['codice_tipologia']) ?: '—' ?></dd>
       <dt class="col-5">Anno di fabbricazione</dt><dd class="col-7"><?= $e($a['anno_fabbricazione']) ?: '—' ?></dd>
+      <dt class="col-5">Anno di acquisto</dt><dd class="col-7" data-gic="anno-acquisto"><?= $e($a['anno_acquisto']) ?: '—' ?></dd>
+      <?php if (Permessi::isAdmin() && $a['id_movimento_acquisto'] !== null && ($spesa = Contabilita::movimento($a['id_movimento_acquisto'])) !== null): ?>
+      <dt class="col-5">Spesa d'acquisto</dt><dd class="col-7" data-gic="spesa-acquisto"><a href="index.php?p=contabilita-movimento&amp;id=<?= $e(rawurlencode($spesa['id_movimento'])) ?>"><?= Viste::data($spesa['data']) ?> · € <?= Contabilita::euro($spesa['importo']) ?></a> · <?= $e($spesa['descrizione']) ?></dd>
+      <?php endif; ?>
       <dt class="col-5">Note</dt><dd class="col-7"><?= nl2br($e($a['note'])) ?: '—' ?></dd>
     </dl>
   </div>
@@ -136,6 +141,7 @@ $c = rawurlencode($codice);
 </section>
 
 <h2 class="h5">Carichi e scarichi</h2>
+<?php $daRimborsi = array_column(Db::righe('SELECT r.id_carico, r.id_nota FROM note_spese_righe r WHERE r.codice_articolo = ? AND r.id_carico IS NOT NULL', [$codice]), 'id_nota', 'id_carico'); ?>
 <?php if ($movimenti === []): ?>
 <p class="text-body-secondary small">Nessun movimento.</p>
 <?php else: ?>
@@ -147,7 +153,9 @@ $c = rawurlencode($codice);
       <td><?= $e(Csv::data($m['data'])) ?></td>
       <td><?= $m['carico_scarico'] === 'Carico' ? '<span class="badge text-bg-success">Carico</span>' : '<span class="badge text-bg-warning">Scarico</span>' ?></td>
       <td class="text-center"><?= $m['carico_scarico'] === 'Carico' ? '+' : '−' ?><?= (int) $m['pezzi'] ?></td>
-      <?php if ($puoMovimenti): ?>
+      <?php if ($puoMovimenti && isset($daRimborsi[$m['id']])): ?>
+      <td class="text-end small" data-gic="da-rimborso"><a href="index.php?p=rimborso&amp;id=<?= $e(rawurlencode($daRimborsi[$m['id']])) ?>">da una nota spese</a></td>
+      <?php elseif ($puoMovimenti): ?>
       <td class="text-end text-nowrap">
         <a class="btn btn-sm btn-link" href="index.php?p=movimento&amp;id=<?= $e($m['id']) ?>" title="Modifica"><i class="bi bi-pencil" aria-hidden="true"></i><span class="visually-hidden">Modifica</span></a>
         <details class="d-inline-block">
@@ -164,4 +172,14 @@ $c = rawurlencode($codice);
   <?php endforeach; ?>
   </tbody>
 </table></div>
+<?php endif; ?>
+<?php $acquisti = Permessi::isAdmin() ? Rimborsi::perArticolo($codice) : []; if ($acquisti !== []): ?>
+<h2 class="h5 mt-4">Acquistato con note spese</h2>
+<ul class="list-group mb-3" data-gic="acquisti">
+  <?php foreach ($acquisti as $q): ?>
+  <li class="list-group-item d-flex justify-content-between gap-2"><span><a href="index.php?p=rimborso&amp;id=<?= $e(rawurlencode($q['id_nota'])) ?>"><?= $e($q['nome_socio']) ?></a>
+    · <?= $e($q['descrizione']) ?> · <?= (int) $q['pezzi'] ?> pezzi<?= $q['rimborsata_il'] !== null ? ' · rimborsata il ' . Viste::data($q['rimborsata_il']) : ' · ' . Rimborsi::STATI[$q['stato']] ?></span>
+    <span class="text-nowrap">€ <?= Contabilita::euro($q['importo']) ?></span></li>
+  <?php endforeach; ?>
+</ul>
 <?php endif; ?>

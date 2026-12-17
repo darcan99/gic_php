@@ -2,6 +2,7 @@
 declare(strict_types=1);
 /**
  *  0.10.0 2026-12-17  D.Candela  Vincoli di 002_contabilita.sql.
+ *  0.11.0 2026-12-17  D.Candela  Vincoli di 003_rimborsi.sql.
  * ============================================================================
  *  GIC-PHP — Gestionale per gruppi speleologici
  * ============================================================================
@@ -213,6 +214,12 @@ try {
     }
     deve_valere($pdo, '27 tabelle; lo script si può ripetere senza danni',
         "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()", 27, $esito);
+    $sql003 = preg_replace('/^\s*--.*$/m', '', file_get_contents(__DIR__ . '/../database/003_rimborsi.sql'));
+    foreach (array_filter(array_map('trim', preg_split('/;\s*\R/', $sql003))) as $istruzione) {
+        $pdo->query($istruzione)->fetchAll();
+    }
+    deve_valere($pdo, '003_rimborsi.sql: 29 tabelle',
+        "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()", 29, $esito);
     deve_valere($pdo, 'due conti iniziali, non duplicati', 'SELECT COUNT(*) FROM contabilita_conti', 2, $esito);
     deve_riuscire($pdo, 'entrata valida',
         "INSERT INTO contabilita_movimenti VALUES ('m1', '2026-01-10', 'entrata', 'E-A1', 50, 1, NULL, 'Quota', NULL, NULL, 'contanti', NULL, NULL, NOW(), NOW())", $esito);
@@ -234,6 +241,22 @@ try {
     deve_fallire($pdo, 'conto con movimenti: non si cancella', 'DELETE FROM contabilita_conti WHERE id_conto = 1', $esito);
     deve_riuscire($pdo, 'eliminata l\'entrata, la ricevuta resta', "DELETE FROM contabilita_movimenti WHERE id_movimento = 'm1'", $esito);
     deve_valere($pdo, '...con il legame vuoto', "SELECT COUNT(*) FROM ricevute WHERE id_ricevuta = 'r1' AND id_movimento IS NULL", 1, $esito);
+    echo "\nRimborsi (003_rimborsi.sql)\n";
+    $pdo->exec("INSERT INTO contabilita_movimenti (id_movimento, data, tipo, voce, importo, id_conto, descrizione, creato_il, modificato_il) VALUES ('m9', '2026-02-01', 'uscita', 'U-A1', 40, 2, 'Corda', NOW(), NOW())");
+    deve_fallire($pdo, 'anno di acquisto 1900', "UPDATE materiale SET anno_acquisto = 1900 WHERE codice_articolo = 'CRD-001'", $esito);
+    deve_riuscire($pdo, 'articolo con anno e spesa d\'acquisto', "UPDATE materiale SET anno_acquisto = 2026, id_movimento_acquisto = 'm9' WHERE codice_articolo = 'CRD-001'", $esito);
+    deve_fallire($pdo, 'spesa d\'acquisto inesistente', "UPDATE materiale SET id_movimento_acquisto = 'nessuno' WHERE codice_articolo = 'CRD-001'", $esito);
+    deve_riuscire($pdo, 'nota spese valida', "INSERT INTO note_spese (id_nota, nome_socio, data, stato, creata_il, modificata_il) VALUES ('n1', 'Rossi, Mario', '2026-02-01', 'presentata', NOW(), NOW())", $esito);
+    deve_fallire($pdo, 'stato inesistente', "INSERT INTO note_spese (id_nota, nome_socio, data, stato, creata_il, modificata_il) VALUES ('n2', 'x', '2026-02-01', 'pagata', NOW(), NOW())", $esito);
+    $spesa = "INSERT INTO note_spese_righe (id_riga, id_nota, posizione, data_spesa, descrizione, importo, codice_articolo, pezzi, id_movimento) VALUES ('%s', 'n1', %d, '2026-02-01', 'Corda', %s, %s, %s, 'm9')";
+    deve_riuscire($pdo, 'spesa con articolo', sprintf($spesa, 's1', 0, '40', "'CRD-001'", '1'), $esito);
+    deve_fallire($pdo, 'spesa a importo zero', sprintf($spesa, 's2', 1, '0', 'NULL', 'NULL'), $esito);
+    deve_fallire($pdo, 'zero pezzi', sprintf($spesa, 's3', 2, '5', "'CRD-001'", '0'), $esito);
+    deve_fallire($pdo, 'due spese nella stessa posizione', sprintf($spesa, 's4', 0, '5', 'NULL', 'NULL'), $esito);
+    deve_riuscire($pdo, 'eliminata l\'uscita', "DELETE FROM contabilita_movimenti WHERE id_movimento = 'm9'", $esito);
+    deve_valere($pdo, '...l\'articolo e la spesa perdono il legame, non i dati', "SELECT (SELECT COUNT(*) FROM materiale WHERE codice_articolo = 'CRD-001' AND id_movimento_acquisto IS NULL AND anno_acquisto = 2026) + (SELECT COUNT(*) FROM note_spese_righe WHERE id_riga = 's1' AND id_movimento IS NULL)", 2, $esito);
+    deve_riuscire($pdo, 'eliminata la nota, via le sue spese', "DELETE FROM note_spese WHERE id_nota = 'n1'", $esito);
+    deve_valere($pdo, '...tutte', 'SELECT COUNT(*) FROM note_spese_righe', 0, $esito);
 } finally {
     $pdo->exec("DROP DATABASE IF EXISTS `$nomeDb`");
 }

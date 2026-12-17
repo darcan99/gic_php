@@ -8,12 +8,13 @@ declare(strict_types=1);
  *  Descrizione ..: Prima nota dell'anno: saldi dei conti, movimenti con
  *                  filtri e totali, accesso a ricevute, conti, Modello D.
  *                  Solo per gli amministratori.
- *  Versione .....: 0.10.0
+ *  Versione .....: 0.11.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.10.0  2026-12-17  D.Candela  Prima stesura.
+ *  0.11.0 2026-12-17  D.Candela  Pulsante Rimborsi.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -37,6 +38,7 @@ foreach ($movimenti as $m) {
   <div class="d-flex flex-wrap gap-2">
     <a class="btn btn-outline-secondary btn-sm" href="index.php?p=contabilita-rendiconto&amp;anno=<?= $f['anno'] ?>" data-gic="modello-d"><i class="bi bi-journal-text" aria-hidden="true"></i> Rendiconto per cassa (Mod. D)</a>
     <a class="btn btn-outline-secondary btn-sm" href="index.php?p=ricevute&amp;anno=<?= $f['anno'] ?>"><i class="bi bi-receipt" aria-hidden="true"></i> Ricevute</a>
+    <a class="btn btn-outline-secondary btn-sm" href="index.php?p=rimborsi"><i class="bi bi-receipt-cutoff" aria-hidden="true"></i> Rimborsi</a>
     <a class="btn btn-outline-secondary btn-sm" href="index.php?p=contabilita-conti"><i class="bi bi-wallet2" aria-hidden="true"></i> Conti</a>
     <a class="btn btn-outline-secondary btn-sm" href="index.php?p=contabilita-csv<?= $qf !== '' ? '&amp;' . $e($qf) : '' ?>"><i class="bi bi-filetype-csv" aria-hidden="true"></i> Esporta CSV</a>
   </div>

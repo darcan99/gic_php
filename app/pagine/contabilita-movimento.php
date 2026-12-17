@@ -8,12 +8,13 @@ declare(strict_types=1);
  *  Descrizione ..: Un movimento della prima nota: ?tipo=entrata|uscita|
  *                  giroconto per uno nuovo, ?id= per vederlo e correggerlo.
  *                  Dalla scheda di un'entrata si emette la ricevuta.
- *  Versione .....: 0.10.0
+ *  Versione .....: 0.11.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.10.0  2026-12-17  D.Candela  Prima stesura.
+ *  0.11.0 2026-12-17  D.Candela  Collegamento alla nota spese di un rimborso. Articoli pagati dall'uscita.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -74,6 +75,15 @@ $ricevuta = $m !== null && $m['id_ricevuta'] !== null;
   <a class="btn btn-sm btn-primary ms-auto" href="index.php?p=ricevuta-modulo&amp;movimento=<?= $e(rawurlencode($id)) ?>" data-gic="emetti"><i class="bi bi-receipt" aria-hidden="true"></i> Emetti ricevuta</a>
   <?php endif; ?>
 </div>
+<?php endif; ?>
+
+<?php if ($m !== null && ($nota = Rimborsi::notaDi('id_movimento', $id)) !== null): ?>
+<div class="alert alert-light border" data-gic="nota-spese"><i class="bi bi-receipt-cutoff" aria-hidden="true"></i> Rimborso della
+  <a href="index.php?p=rimborso&amp;id=<?= $e(rawurlencode($nota['id_nota'])) ?>">nota spese di <?= $e($nota['nome_socio']) ?> del <?= Viste::data($nota['data']) ?></a>: data, importo e conto si cambiano dalla nota.</div>
+<?php endif; ?>
+<?php if ($m !== null && ($articoli = Db::righe('SELECT codice_articolo FROM materiale WHERE id_movimento_acquisto = ? ORDER BY codice_articolo', [$id])) !== []): ?>
+<div class="alert alert-light border" data-gic="articoli-acquistati"><i class="bi bi-box-seam" aria-hidden="true"></i> Ha pagato in magazzino:
+  <?php foreach ($articoli as $i => $x): ?><?= $i ? ', ' : '' ?><a href="index.php?p=articolo&amp;codice=<?= $e(rawurlencode($x['codice_articolo'])) ?>"><?= $e($x['codice_articolo']) ?></a><?php endforeach; ?></div>
 <?php endif; ?>
 
 <form method="post" action="index.php?p=contabilita-movimento&amp;<?= $id !== null ? 'id=' . $e(rawurlencode($id)) : 'tipo=' . $tipo ?>" class="card card-body mb-3" style="max-width: 48rem">
