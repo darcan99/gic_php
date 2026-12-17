@@ -11,7 +11,7 @@ declare(strict_types=1);
  *
  *                  Pagine via querystring e non URL riscritti: niente
  *                  mod_rewrite, quindi funziona su qualunque hosting.
- *  Versione .....: 0.13.0
+ *  Versione .....: 0.15.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -27,6 +27,7 @@ declare(strict_types=1);
  *  0.10.0 2026-12-17  D.Candela  Rotte della contabilità e delle ricevute; aggiornamento automatico dello schema.
  *  0.11.0 2026-12-17  D.Candela  Rotte dei rimborsi spese.
  *  0.13.0 2026-12-17  D.Candela  Rotte di organi sociali e riunioni.
+ *  0.15.0 2026-12-17  D.Candela  Tesseramenti e foto del socio.
  * ============================================================================
  */
 
@@ -99,6 +100,10 @@ $pagine = [
     'ricevuta'        => ['file' => 'ricevuta.php',        'accesso' => 'admin',  'titolo' => 'Ricevuta', 'menu' => 'contabilita'],
     'ricevuta-modulo' => ['file' => 'ricevuta-modulo.php', 'accesso' => 'admin',  'titolo' => 'Nuova ricevuta', 'menu' => 'contabilita'],
     'ricevuta-stampa' => ['file' => 'ricevuta-stampa.php', 'accesso' => 'admin',  'titolo' => 'Ricevuta', 'grezza' => true],
+    'tesseramenti'    => ['file' => 'tesseramenti.php',    'accesso' => 'admin',  'titolo' => 'Tesseramenti'],
+    'tesseramenti-csv' => ['file' => 'tesseramenti-csv.php', 'accesso' => 'admin', 'titolo' => 'Tesseramenti', 'grezza' => true],
+    'tesseramenti-stampa' => ['file' => 'tesseramenti-stampa.php', 'accesso' => 'admin', 'titolo' => 'Tesseramenti', 'grezza' => true],
+    'foto-socio'      => ['file' => 'foto-socio.php',      'accesso' => 'utente', 'titolo' => 'Foto', 'grezza' => true],
     'organi'          => ['file' => 'organi.php',          'accesso' => 'utente', 'titolo' => 'Organi sociali'],
     'carica-modulo'   => ['file' => 'carica-modulo.php',   'accesso' => 'admin',  'titolo' => 'Carica', 'menu' => 'organi'],
     'organi-configura' => ['file' => 'organi-configura.php', 'accesso' => 'admin', 'titolo' => 'Organi, ruoli e regole', 'menu' => 'organi'],

@@ -17,7 +17,7 @@ declare(strict_types=1);
  *                  nell'originale le teneva insieme il trigger, qui la
  *                  transazione, così un errore a metà non lascia un socio
  *                  attivo senza periodo aperto.
- *  Versione .....: 0.13.0
+ *  Versione .....: 0.15.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -25,6 +25,7 @@ declare(strict_types=1);
  *  0.3.0  2026-12-16  D.Candela  Prima stesura.
  *  0.11.0 2026-12-17  D.Candela  Un socio con note spese non si elimina.
  *  0.13.0 2026-12-17  D.Candela  Un socio con cariche o presenze alle riunioni non si elimina.
+ *  0.15.0 2026-12-17  D.Candela  Codice socio, anagrafica completa con il controllo del codice fiscale (R-SOCI-7), foto (R-SOCI-8); un socio con iscrizioni agli enti non si elimina.
  * ============================================================================
  */
 
@@ -32,6 +33,11 @@ final class Soci
 {
     public const ANNO_MINIMO = 1950;
     public const STATI = ['attivi' => 'Attivi', 'non-attivi' => 'Non attivi', 'tutti' => 'Tutti'];
+
+    /** I dati riservati che si scrivono dal modulo (cf_forzato e foto a parte). */
+    public const CAMPI_RISERVATI = ['email', 'numero_telefono', 'data_di_nascita', 'sesso', 'luogo_nascita', 'provincia_nascita',
+                                    'codice_fiscale', 'indirizzo', 'cap', 'comune', 'provincia'];
+    public const FOTO_MAX_BYTE = 8 * 1024 * 1024;
 
     // ------------------------------------------------------------ lettura
 
@@ -93,18 +99,19 @@ final class Soci
             // accenti, come lower() nell'originale. I caratteri jolly di LIKE
             // scritti dall'utente valgono come testo.
             $like = '%' . addcslashes($testo, '%_\\') . '%';
-            $campi = ['s.label_socio', 's.nome', 's.cognome'];
+            $campi = ['s.label_socio', 's.nome', 's.cognome', 's.codice_socio'];
             if ($admin) {
                 $campi[] = 'r.email';
                 $campi[] = 'r.numero_telefono';
+                $campi[] = 'r.codice_fiscale';
             }
             $dove[] = '(' . implode(' OR ', array_map(static fn($c) => "$c LIKE ?", $campi)) . ')';
             array_push($par, ...array_fill(0, count($campi), $like));
         }
 
-        $colonne = 's.id_socio, s.nome, s.cognome, s.label_socio, s.anno_di_associazione, s.attivo';
+        $colonne = 's.id_socio, s.codice_socio, s.nome, s.cognome, s.label_socio, s.anno_di_associazione, s.attivo';
         if ($admin) {
-            $colonne .= ', r.email, r.numero_telefono, r.data_di_nascita, u.ruolo';
+            $colonne .= ', r.email, r.numero_telefono, r.data_di_nascita, r.codice_fiscale, r.comune, r.provincia, u.ruolo';
         }
         return Db::righe(
             "SELECT $colonne
@@ -134,7 +141,7 @@ final class Soci
             throw new AuthEccezione('La pagina dei soci è riservata agli amministratori.');
         }
         return Db::riga(
-            'SELECT s.id_socio, s.nome, s.cognome, s.label_socio, s.anno_di_associazione, s.attivo,
+            'SELECT s.id_socio, s.codice_socio, s.nome, s.cognome, s.label_socio, s.anno_di_associazione, s.attivo,
                     u.ruolo, m.attivo AS magazziniere_attivo
                FROM soci s
                LEFT JOIN utenti u ON u.id_socio = s.id_socio
@@ -165,10 +172,11 @@ final class Soci
         } else {
             return null;
         }
-        $r = Db::riga('SELECT email, numero_telefono, data_di_nascita FROM soci_riservati WHERE id_socio = ?', [$idSocio])
-            ?? ['email' => null, 'numero_telefono' => null, 'data_di_nascita' => null];
+        $r = Db::riga('SELECT ' . implode(', ', self::CAMPI_RISERVATI) . ', cf_forzato, foto_file FROM soci_riservati WHERE id_socio = ?', [$idSocio])
+            ?? array_fill_keys([...self::CAMPI_RISERVATI, 'cf_forzato', 'foto_file'], null);
         if ($livello === 'contatti') {
-            $r['data_di_nascita'] = null;
+            // Agli altri soci solo i contatti: mai nascita, residenza, codice fiscale, foto.
+            $r = ['email' => $r['email'], 'numero_telefono' => $r['numero_telefono']] + array_fill_keys(array_diff([...self::CAMPI_RISERVATI, 'cf_forzato', 'foto_file'], ['email', 'numero_telefono']), null);
         }
         return ['livello' => $livello] + $r;
     }
@@ -279,17 +287,18 @@ final class Soci
         }
         $anno = self::annoFacoltativo($dati['anno_di_associazione'] ?? '', "L'anno di associazione");
         $attivo = !empty($dati['attivo']);
-        $riservati = self::validaRiservati($dati);
+        $codice = self::validaCodice($dati['codice_socio'] ?? '');
+        $riservati = self::validaRiservati($dati, $cognome, $nome, $idSocio);
 
         try {
-            return Db::transazione(static function () use ($idSocio, $nome, $cognome, $anno, $attivo, $riservati): int {
+            return Db::transazione(static function () use ($idSocio, $nome, $cognome, $anno, $attivo, $riservati, $codice): int {
                 if ($idSocio === null) {
                     // R-SOCI-1: senza anno di associazione nasce non attivo.
                     if ($anno === null) {
                         $attivo = false;
                     }
-                    Db::esegui('INSERT INTO soci (nome, cognome, anno_di_associazione, attivo) VALUES (?, ?, ?, ?)',
-                        [$nome, $cognome, $anno, (int) $attivo]);
+                    Db::esegui('INSERT INTO soci (codice_socio, nome, cognome, anno_di_associazione, attivo) VALUES (?, ?, ?, ?, ?)',
+                        [$codice, $nome, $cognome, $anno, (int) $attivo]);
                     $id = (int) Db::pdo()->lastInsertId();
                     // R-SOCI-2, inserimento: un attivo con anno ha un periodo aperto da quell'anno.
                     if ($attivo && $anno !== null) {
@@ -308,8 +317,8 @@ final class Soci
                             throw new RegolaEccezione("L'anno di associazione ($anno) è posteriore al primo anno di attività ($primo): correggi prima i periodi di attività.");
                         }
                     }
-                    Db::esegui('UPDATE soci SET nome = ?, cognome = ?, anno_di_associazione = ?, attivo = ? WHERE id_socio = ?',
-                        [$nome, $cognome, $anno, (int) $attivo, $idSocio]);
+                    Db::esegui('UPDATE soci SET codice_socio = ?, nome = ?, cognome = ?, anno_di_associazione = ?, attivo = ? WHERE id_socio = ?',
+                        [$codice, $nome, $cognome, $anno, (int) $attivo, $idSocio]);
                     if ($attivo !== (bool) $prima['attivo']) {
                         self::cambiaStato($idSocio, $attivo);
                     }
@@ -376,8 +385,15 @@ final class Soci
         if (Db::valore('SELECT 1 FROM note_spese WHERE id_socio = ? LIMIT 1', [$idSocio])) {
             throw new RegolaEccezione("Il socio $label ha delle note spese. Segnalo come non attivo invece di eliminarlo.");
         }
+        if (Db::valore('SELECT 1 FROM iscrizioni_enti WHERE id_socio = ? LIMIT 1', [$idSocio])) {
+            throw new RegolaEccezione("Il socio $label ha iscrizioni a SSI, CAI o altri enti. Segnalo come non attivo invece di eliminarlo.");
+        }
+        $foto = self::fileFoto($idSocio);
         try {
             Db::esegui('DELETE FROM soci WHERE id_socio = ?', [$idSocio]);
+            if ($foto !== null) {
+                @unlink($foto);
+            }
         } catch (PDOException $e) {
             // Compilatore di schede, magazziniere, trasferimenti di materiale:
             // le chiavi esterne senza CASCADE fermano la cancellazione.
@@ -400,10 +416,12 @@ final class Soci
         if (!Permessi::isAdmin() && !self::eIlMio($idSocio)) {
             throw new AuthEccezione('Puoi modificare solo i tuoi dati.');
         }
-        if (Db::valore('SELECT 1 FROM soci WHERE id_socio = ?', [$idSocio]) === null) {
-            throw new RegolaEccezione('Socio non trovato.');
+        $s = Db::riga('SELECT nome, cognome FROM soci WHERE id_socio = ?', [$idSocio]) ?? throw new RegolaEccezione('Socio non trovato.');
+        try {
+            self::scriviRiservati($idSocio, self::validaRiservati($dati, (string) $s['cognome'], (string) $s['nome'], $idSocio));
+        } catch (PDOException $e) {
+            throw self::traduci($e);
         }
-        self::scriviRiservati($idSocio, self::validaRiservati($dati));
     }
 
     /**
@@ -512,45 +530,239 @@ final class Soci
         return (int) $t;
     }
 
+    /** Codice socio: libero, corto, unico (l'unicità la garantisce l'indice). */
+    private static function validaCodice(mixed $v): ?string
+    {
+        $c = trim(is_string($v) ? $v : '');
+        if ($c === '') {
+            return null;
+        }
+        if (!preg_match('#^[A-Za-z0-9][A-Za-z0-9./-]{0,19}$#', $c)) {
+            throw new RegolaEccezione('Il codice socio va da 1 a 20 caratteri fra lettere, cifre, punto, trattino e barra.');
+        }
+        return $c;
+    }
+
     /**
+     * Il codice da proporre a un socio nuovo: se i codici usati sono tutti
+     * numeri, il successivo con le stesse cifre (0042 → 0043); altrimenti
+     * niente, perché non si sa indovinare lo schema del gruppo.
+     */
+    public static function prossimoCodice(): string
+    {
+        $codici = array_column(Db::righe('SELECT codice_socio FROM soci WHERE codice_socio IS NOT NULL'), 'codice_socio');
+        if ($codici === [] || array_filter($codici, static fn(string $c): bool => !ctype_digit($c)) !== []) {
+            return $codici === [] ? '1' : '';
+        }
+        $massimo = max(array_map('intval', $codici));
+        return str_pad((string) ($massimo + 1), max(array_map('strlen', $codici)), '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * R-SOCI-7. Valida i dati riservati. Il codice fiscale: formato e
+     * carattere di controllo sempre (un errore di battitura non si forza);
+     * l'omocodia è già prevista; se non torna con cognome, nome, data di
+     * nascita o sesso, o è un codice provvisorio di 11 cifre, lo accetta
+     * solo un admin con «forza_cf». Un codice già accettato e non cambiato
+     * resta accettato. Data di nascita e sesso mancanti si prendono dal
+     * codice.
+     *
      * @param array<string,mixed> $dati
-     * @return array{0:?string,1:?string,2:?string} email, telefono, data di nascita
+     * @return array<string,mixed> i campi di CAMPI_RISERVATI più cf_forzato
      * @throws RegolaEccezione
      */
-    private static function validaRiservati(array $dati): array
+    private static function validaRiservati(array $dati, string $cognome, string $nome, ?int $idSocio): array
     {
-        $email = trim((string) ($dati['email'] ?? ''));
-        $telefono = trim((string) ($dati['numero_telefono'] ?? ''));
-        $nascita = trim((string) ($dati['data_di_nascita'] ?? ''));
-        if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+        $t = static fn(string $k): string => trim(is_string($dati[$k] ?? null) ? $dati[$k] : '');
+        $r = [];
+        foreach (self::CAMPI_RISERVATI as $k) {
+            $r[$k] = $t($k);
+        }
+        if ($r['email'] !== '' && filter_var($r['email'], FILTER_VALIDATE_EMAIL) === false) {
             throw new RegolaEccezione("L'email non è valida.");
         }
-        if (mb_strlen($telefono) > 40) {
+        if (mb_strlen($r['numero_telefono']) > 40) {
             throw new RegolaEccezione('Il numero di telefono è troppo lungo.');
         }
-        if ($nascita !== '') {
-            $d = DateTimeImmutable::createFromFormat('!Y-m-d', $nascita);
-            if ($d === false || $d->format('Y-m-d') !== $nascita) {
+        if ($r['data_di_nascita'] !== '') {
+            $d = DateTimeImmutable::createFromFormat('!Y-m-d', $r['data_di_nascita']);
+            if ($d === false || $d->format('Y-m-d') !== $r['data_di_nascita'] || $r['data_di_nascita'] < '1900-01-01' || $r['data_di_nascita'] > date('Y-m-d')) {
                 throw new RegolaEccezione('La data di nascita non è valida.');
             }
         }
-        return [$email ?: null, $telefono ?: null, $nascita ?: null];
+        if ($r['sesso'] !== '' && !in_array($r['sesso'], ['M', 'F'], true)) {
+            throw new RegolaEccezione('Il sesso è M o F.');
+        }
+        foreach (['provincia_nascita' => 'di nascita', 'provincia' => 'di residenza'] as $k => $cosa) {
+            $r[$k] = strtoupper($r[$k]);
+            if ($r[$k] !== '' && !preg_match('/^[A-Z]{2}$/', $r[$k])) {
+                throw new RegolaEccezione("La provincia $cosa è la sigla di due lettere (EE per l'estero).");
+            }
+        }
+        foreach (['luogo_nascita' => [100, 'Il luogo di nascita'], 'indirizzo' => [200, "L'indirizzo"], 'comune' => [100, 'Il comune']] as $k => [$max, $cosa]) {
+            if (mb_strlen($r[$k]) > $max) {
+                throw new RegolaEccezione("$cosa supera i $max caratteri.");
+            }
+        }
+        if ($r['cap'] !== '' && ($r['provincia'] === 'EE' ? mb_strlen($r['cap']) > 10 : !preg_match('/^[0-9]{5}$/', $r['cap']))) {
+            throw new RegolaEccezione('Il CAP è di 5 cifre.');
+        }
+        $r['cf_forzato'] = 0;
+        $cf = CodiceFiscale::normalizza($r['codice_fiscale']);
+        $r['codice_fiscale'] = $cf;
+        if ($cf !== '') {
+            $prima = $idSocio === null ? null : Db::riga('SELECT codice_fiscale, cf_forzato FROM soci_riservati WHERE id_socio = ?', [$idSocio]);
+            $giaAccettato = $prima !== null && $prima['codice_fiscale'] === $cf && (int) $prima['cf_forzato'] === 1;
+            $forza = !empty($dati['forza_cf']) && Permessi::isAdmin();
+            if (strlen($cf) === 11 && ctype_digit($cf)) {
+                if (!CodiceFiscale::provvisorioValido($cf)) {
+                    throw new RegolaEccezione('Il codice fiscale provvisorio di 11 cifre ha un errore di battitura: l\'ultima cifra non torna.');
+                }
+                $problemi = ['è un codice provvisorio di 11 cifre'];
+            } else {
+                CodiceFiscale::valida($cf);
+                $nascita = CodiceFiscale::decodifica($cf);
+                $r['data_di_nascita'] = $r['data_di_nascita'] !== '' ? $r['data_di_nascita'] : $nascita['data'];
+                $r['sesso'] = $r['sesso'] !== '' ? $r['sesso'] : $nascita['sesso'];
+                $problemi = CodiceFiscale::incongruenze($cf, $cognome, $nome, $r['data_di_nascita'], $r['sesso']);
+            }
+            if ($problemi !== []) {
+                if (!$giaAccettato && !$forza) {
+                    throw new RegolaEccezione('Il codice fiscale non torna: ' . implode('; ', $problemi) . '. Controlla i dati. Se il codice è giusto così, '
+                        . (Permessi::isAdmin() ? 'spunta «Accetta comunque il codice fiscale».' : 'chiedi a un amministratore di accettarlo.'));
+                }
+                $r['cf_forzato'] = 1;
+            }
+        }
+        return array_map(static fn($v) => $v === '' ? null : $v, $r);
     }
 
-    /** @param array{0:?string,1:?string,2:?string} $r */
+    /** @param array<string,mixed> $r */
     private static function scriviRiservati(int $idSocio, array $r): void
     {
+        $campi = [...self::CAMPI_RISERVATI, 'cf_forzato'];
         Db::esegui(
-            'INSERT INTO soci_riservati (id_socio, email, numero_telefono, data_di_nascita) VALUES (?, ?, ?, ?)
-             ON DUPLICATE KEY UPDATE email = VALUES(email), numero_telefono = VALUES(numero_telefono),
-                                     data_di_nascita = VALUES(data_di_nascita)',
-            [$idSocio, ...$r]
+            'INSERT INTO soci_riservati (id_socio, ' . implode(', ', $campi) . ') VALUES (?' . str_repeat(', ?', count($campi)) . ')
+             ON DUPLICATE KEY UPDATE ' . implode(', ', array_map(static fn(string $c): string => "$c = VALUES($c)", $campi)),
+            [$idSocio, ...array_map(static fn(string $c) => $c === 'cf_forzato' ? (int) $r[$c] : $r[$c], $campi)]
         );
+    }
+
+    // ---------------------------------------------------------------- foto
+
+    public static function puoVedereFoto(int $idSocio): bool
+    {
+        return Permessi::isAdmin() || self::eIlMio($idSocio);
+    }
+
+    /** Il file della foto, o null. Il nome viene dal database e si ricontrolla. */
+    public static function fileFoto(int $idSocio): ?string
+    {
+        $nome = Db::valore('SELECT foto_file FROM soci_riservati WHERE id_socio = ?', [$idSocio]);
+        if (!is_string($nome) || !preg_match('/^foto-' . $idSocio . '-[0-9]{14}-[0-9a-f]{8}\.jpg$/', $nome)) {
+            return null;
+        }
+        $percorso = GIC_ROOT . '/dati/foto/' . $nome;
+        return is_file($percorso) ? $percorso : null;
+    }
+
+    public static function urlFoto(int $idSocio): ?string
+    {
+        $f = self::fileFoto($idSocio);
+        return $f === null ? null : 'index.php?p=foto-socio&id=' . $idSocio . '&v=' . substr(basename($f), -12, 8);
+    }
+
+    /**
+     * R-SOCI-8. JPEG, PNG o WebP fino a 8 MB; si controlla il contenuto, si
+     * raddrizza secondo l'EXIF, si riduce a 600×800 e si salva di nuovo in
+     * JPEG: dal file nuovo spariscono i metadati (posizione GPS compresa) e
+     * qualunque cosa non sia l'immagine.
+     *
+     * @param array<string,mixed> $file una voce di $_FILES
+     */
+    public static function caricaFoto(int $idSocio, array $file): void
+    {
+        Permessi::esigiAccesso();
+        if (!self::puoVedereFoto($idSocio)) {
+            throw new AuthEccezione('Puoi cambiare solo la tua foto.');
+        }
+        if (Db::valore('SELECT 1 FROM soci WHERE id_socio = ?', [$idSocio]) === null) {
+            throw new RegolaEccezione('Socio non trovato.');
+        }
+        if (!function_exists('imagecreatefromjpeg')) {
+            throw new RegolaEccezione('Sul server manca l\'estensione GD di PHP: le foto non si possono caricare.');
+        }
+        $errore = (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE);
+        if ($errore === UPLOAD_ERR_NO_FILE) {
+            throw new RegolaEccezione('Scegli la foto da caricare.');
+        }
+        if ($errore === UPLOAD_ERR_INI_SIZE || $errore === UPLOAD_ERR_FORM_SIZE || ($errore === UPLOAD_ERR_OK && (int) $file['size'] > self::FOTO_MAX_BYTE)) {
+            throw new RegolaEccezione('La foto è troppo pesante: massimo 8 MB.');
+        }
+        $tmp = (string) ($file['tmp_name'] ?? '');
+        if ($errore !== UPLOAD_ERR_OK || !is_uploaded_file($tmp)) {
+            throw new RegolaEccezione('Caricamento non riuscito: riprova.');
+        }
+        $info = @getimagesize($tmp);
+        $img = match ($info[2] ?? null) {
+            IMAGETYPE_JPEG => @imagecreatefromjpeg($tmp),
+            IMAGETYPE_PNG  => @imagecreatefrompng($tmp),
+            IMAGETYPE_WEBP => function_exists('imagecreatefromwebp') ? @imagecreatefromwebp($tmp) : false,
+            default        => false,
+        };
+        if ($img === false) {
+            throw new RegolaEccezione('La foto deve essere un\'immagine JPEG, PNG o WebP.');
+        }
+        if (($info[2] ?? null) === IMAGETYPE_JPEG && function_exists('exif_read_data')) {
+            $gradi = [3 => 180, 6 => -90, 8 => 90][(int) ((@exif_read_data($tmp) ?: [])['Orientation'] ?? 1)] ?? 0;
+            if ($gradi !== 0) {
+                $img = imagerotate($img, $gradi, 0) ?: $img;
+            }
+        }
+        $l = imagesx($img);
+        $a = imagesy($img);
+        $scala = min(1, 600 / $l, 800 / $a);
+        $nl = max(1, (int) round($l * $scala));
+        $na = max(1, (int) round($a * $scala));
+        $nuova = imagecreatetruecolor($nl, $na);
+        imagefill($nuova, 0, 0, (int) imagecolorallocate($nuova, 255, 255, 255));
+        imagecopyresampled($nuova, $img, 0, 0, 0, 0, $nl, $na, $l, $a);
+        $cartella = Configurazione::cartellaDati('foto');
+        $nome = 'foto-' . $idSocio . '-' . date('YmdHis') . '-' . bin2hex(random_bytes(4)) . '.jpg';
+        if (!imagejpeg($nuova, $cartella . '/' . $nome, 85)) {
+            throw new RuntimeException("Impossibile scrivere la foto in $cartella");
+        }
+        self::sostituisciFoto($idSocio, $nome);
+    }
+
+    public static function togliFoto(int $idSocio): void
+    {
+        Permessi::esigiAccesso();
+        if (!self::puoVedereFoto($idSocio)) {
+            throw new AuthEccezione('Puoi togliere solo la tua foto.');
+        }
+        self::sostituisciFoto($idSocio, null);
+    }
+
+    private static function sostituisciFoto(int $idSocio, ?string $nome): void
+    {
+        $vecchia = self::fileFoto($idSocio);
+        Db::esegui('INSERT INTO soci_riservati (id_socio, foto_file) VALUES (?, ?) ON DUPLICATE KEY UPDATE foto_file = VALUES(foto_file)', [$idSocio, $nome]);
+        if ($vecchia !== null && basename($vecchia) !== $nome) {
+            @unlink($vecchia);
+        }
     }
 
     private static function traduci(PDOException $e): RuntimeException
     {
         if (($e->errorInfo[1] ?? 0) === 1062) {
+            $messaggio = (string) ($e->errorInfo[2] ?? '');
+            if (str_contains($messaggio, 'soci_codice_uq')) {
+                return new RegolaEccezione('Il codice socio è già di un altro socio.');
+            }
+            if (str_contains($messaggio, 'soci_riservati_cf_uq')) {
+                return new RegolaEccezione('Questo codice fiscale è già di un altro socio.');
+            }
             return new RegolaEccezione('Esiste già un socio con lo stesso cognome e nome.');
         }
         return $e;

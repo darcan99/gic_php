@@ -15,12 +15,13 @@ declare(strict_types=1);
  *
  *                  Uso:
  *                    php prove/prova-soci.php RADICE_WEB URL_RADICE DB_HOST DB_PORTA DB_UTENTE [DB_PASSWORD]
- *  Versione .....: 0.3.0
+ *  Versione .....: 0.15.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.3.0  2026-12-16  D.Candela  Prima stesura.
+ *  0.15.0 2026-12-17  D.Candela  Il CSV dei soci ha il codice socio e, per gli admin, codice fiscale e residenza.
  * ============================================================================
  */
 
@@ -135,7 +136,7 @@ try {
     $r = $admin->get('index.php?p=soci-csv&stato=tutti');
     verifica(str_contains($r['intestazioni'], 'Content-Type: text/csv') && str_contains($r['intestazioni'], 'filename="gic_soci_'),
         'CSV: tipo e nome del file', $esito);
-    verifica(str_starts_with($r['corpo'], "\u{FEFF}Cognome;Nome;Anno di associazione;Attivo;Email;Telefono;Data di nascita\r\n"),
+    verifica(str_starts_with($r['corpo'], "\u{FEFF}Codice socio;Cognome;Nome;Anno di associazione;Attivo;Email;Telefono;Data di nascita;Codice fiscale;Comune;Provincia\r\n"),
         'CSV: BOM, punto e virgola, colonne riservate per l\'admin', $esito, substr($r['corpo'], 0, 120));
     verifica(str_contains($r['corpo'], "Rossi;Mario;2001;Sì;mario@prova.it;+39 333 1234567;17/05/1980"), 'CSV: riga di Rossi con data all\'italiana', $esito);
     verifica(str_contains($r['corpo'], "Bianchi;Anna;;No;anna@prova.it;;"), 'CSV: rispetta il filtro (qui «tutti»)', $esito);
@@ -260,7 +261,7 @@ try {
     $r = $anna->get('index.php?p=soci&testo=' . urlencode('mario@prova'));
     verifica(str_contains(testo($r), 'Nessun socio trovato'), 'cercare un\'email non rivela di chi è', $esito);
     $r = $anna->get('index.php?p=soci-csv');
-    verifica(str_starts_with($r['corpo'], "\u{FEFF}Cognome;Nome;Anno di associazione;Attivo\r\n") && !str_contains($r['corpo'], 'mario@'), 'CSV senza colonne riservate', $esito);
+    verifica(str_starts_with($r['corpo'], "\u{FEFF}Codice socio;Cognome;Nome;Anno di associazione;Attivo\r\n") && !str_contains($r['corpo'], 'mario@'), 'CSV senza colonne riservate', $esito);
 
     $r = $anna->get($qui);
     verifica(str_contains(testo($r), 'li vedono solo gli amministratori') && !str_contains($r['corpo'], 'mario@prova.it'), 'scheda di un altro: contatti nascosti', $esito);

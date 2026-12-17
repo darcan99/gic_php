@@ -17,7 +17,7 @@ declare(strict_types=1);
  *                  Niente finestre modali: i piccoli moduli si aprono con
  *                  <details>, che funziona senza JavaScript e con la CSP
  *                  che vieta gli script nella pagina.
- *  Versione .....: 0.13.0
+ *  Versione .....: 0.15.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -25,6 +25,7 @@ declare(strict_types=1);
  *  0.3.0  2026-12-16  D.Candela  Prima stesura.
  *  0.6.0  2026-12-16  D.Candela  Progetti, attività e uscite portano alle loro schede.
  *  0.13.0 2026-12-17  D.Candela  Cariche sociali del socio.
+ *  0.15.0 2026-12-17  D.Candela  Codice socio, foto, dati anagrafici completi, iscrizioni a SSI, CAI e altri enti.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -41,10 +42,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
         switch ($azione) {
             case 'riservati':
-                Soci::salvaRiservati($id, ['email' => $testo('email'), 'numero_telefono' => $testo('numero_telefono'),
-                                           'data_di_nascita' => $testo('data_di_nascita')]);
+                $dati = ['forza_cf' => $testo('forza_cf')];
+                foreach (Soci::CAMPI_RISERVATI as $c) {
+                    $dati[$c] = $testo($c);
+                }
+                Soci::salvaRiservati($id, $dati);
                 Auth::messaggio('successo', 'Dati riservati salvati.');
                 break;
+            case 'foto':
+                Soci::caricaFoto($id, is_array($_FILES['foto'] ?? null) ? $_FILES['foto'] : []);
+                Auth::messaggio('successo', 'Foto salvata.');
+                break;
+            case 'togli-foto':
+                Soci::togliFoto($id);
+                Auth::messaggio('successo', 'Foto tolta.');
+                break;
+            case 'iscrizione':
+                $idIscr = $testo('id_iscrizione');
+                Tesseramenti::salvaIscrizione($idIscr !== '' ? $idIscr : null, ['id_socio' => $id, 'id_ente' => $testo('id_ente'), 'anno' => $testo('anno'),
+                    'numero_tessera' => $testo('numero_tessera'), 'categoria' => $testo('categoria'), 'data_rinnovo' => $testo('data_rinnovo'), 'note' => $testo('note')]);
+                Auth::messaggio('successo', 'Iscrizione salvata.');
+                header('Location: ' . $qui . '#iscrizioni');
+                exit;
+            case 'elimina-iscrizione':
+                $iscr = Tesseramenti::iscrizione($testo('id_iscrizione'));
+                if ($iscr === null || (int) $iscr['id_socio'] !== $id) {
+                    throw new RegolaEccezione('Iscrizione non trovata.');
+                }
+                Tesseramenti::eliminaIscrizione($iscr['id_iscrizione']);
+                Auth::messaggio('successo', 'Iscrizione eliminata.');
+                header('Location: ' . $qui . '#iscrizioni');
+                exit;
             case 'periodo':
                 Soci::salvaPeriodo($id, $idPeriodo, $testo('anno_inizio'), $testo('anno_fine'));
                 Auth::messaggio('successo', 'Periodo salvato.');
@@ -85,6 +113,9 @@ $ris = Soci::riservati($id);
 $periodi = Soci::periodi($id);
 $progetti = Soci::progetti($id);
 $cariche = Organi::diSocio($id);
+$iscrizioni = Tesseramenti::diSocio($id);
+$enti = $admin ? Tesseramenti::enti() : [];
+$foto = Soci::puoVedereFoto($id) ? Soci::urlFoto($id) : null;
 $tutte = Soci::partecipazioni($id);
 
 $anniStorico = array_values(array_unique(array_filter(array_map(static fn($p) => substr((string) $p['data'], 0, 4), $tutte))));
@@ -101,13 +132,17 @@ $e = static fn($v): string => Testo::esc($v === null ? null : (string) $v);
 ?>
 <nav aria-label="Percorso" class="small mb-2"><a href="index.php?p=soci">Soci</a></nav>
 <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
-  <div>
+  <div class="d-flex gap-3 align-items-start">
+    <?php if ($foto !== null): ?><img class="gic-foto-socio rounded border" src="<?= $e($foto) ?>" alt="Foto di <?= $e($socio['label_socio']) ?>" width="96"><?php endif; ?>
+    <div>
     <h1 class="h3 mb-1"><?= $e($socio['label_socio']) ?></h1>
     <div class="d-flex flex-wrap gap-1">
+      <?php if ($socio['codice_socio'] !== null): ?><span class="badge text-bg-primary" data-gic="codice-socio">n. <?= $e($socio['codice_socio']) ?></span><?php endif; ?>
       <?= $socio['attivo'] ? '<span class="badge text-bg-success">attivo</span>' : '<span class="badge text-bg-secondary">non attivo</span>' ?>
       <?php if ($socio['anno_di_associazione'] !== null): ?><span class="badge text-bg-light border">socio dal <?= (int) $socio['anno_di_associazione'] ?></span><?php endif; ?>
       <?php if ($admin && $socio['ruolo'] !== null): ?><span class="badge text-bg-light border">utenza: <?= $e(Utenti::RUOLI[$socio['ruolo']] ?? $socio['ruolo']) ?></span><?php endif; ?>
       <?php if ($admin && $socio['magazziniere_attivo'] !== null): ?><span class="badge text-bg-light border">magazziniere<?= $socio['magazziniere_attivo'] ? '' : ' (non attivo)' ?></span><?php endif; ?>
+    </div>
     </div>
   </div>
   <?php if ($admin): ?>
@@ -148,7 +183,7 @@ $e = static fn($v): string => Testo::esc($v === null ? null : (string) $v);
   <div class="col-lg-5">
     <section class="card mb-4" data-gic="contatti">
       <div class="card-header d-flex justify-content-between align-items-center">
-        <span>Contatti</span>
+        <span><?= $ris !== null && $ris['livello'] === 'tutto' ? 'Dati personali' : 'Contatti' ?></span>
         <?php if ($ris !== null && $ris['livello'] === 'tutto'): ?>
         <span class="small text-body-secondary"><i class="bi bi-lock" aria-hidden="true"></i> <?= $mio && !$admin ? 'visibili solo a te e agli admin' : 'visibili solo al socio e agli admin' ?></span>
         <?php endif; ?>
@@ -160,8 +195,13 @@ $e = static fn($v): string => Testo::esc($v === null ? null : (string) $v);
         <dl class="row mb-0 small">
           <dt class="col-5">Email</dt><dd class="col-7"><?= $ris['email'] !== null ? '<a href="mailto:' . $e($ris['email']) . '">' . $e($ris['email']) . '</a>' : '—' ?></dd>
           <dt class="col-5">Telefono</dt><dd class="col-7"><?= $e($ris['numero_telefono']) ?: '—' ?></dd>
-          <?php if ($ris['livello'] === 'tutto'): ?>
-          <dt class="col-5">Data di nascita</dt><dd class="col-7"><?= $e(Csv::data($ris['data_di_nascita'])) ?: '—' ?></dd>
+          <?php if ($ris['livello'] === 'tutto'):
+              $nascita = trim(Csv::data($ris['data_di_nascita']) . ($ris['luogo_nascita'] !== null ? ' a ' . $ris['luogo_nascita'] . ($ris['provincia_nascita'] !== null ? ' (' . $ris['provincia_nascita'] . ')' : '') : ''));
+              $residenza = trim(implode(', ', array_filter([$ris['indirizzo'], trim(($ris['cap'] ?? '') . ' ' . ($ris['comune'] ?? '') . ($ris['provincia'] !== null ? ' (' . $ris['provincia'] . ')' : ''))]))); ?>
+          <dt class="col-5">Nascita</dt><dd class="col-7"><?= $e($nascita) ?: '—' ?><?= $ris['sesso'] !== null ? ' <span class="text-body-secondary">· ' . $e($ris['sesso']) . '</span>' : '' ?></dd>
+          <dt class="col-5">Codice fiscale</dt><dd class="col-7 font-monospace" data-gic="cf"><?= $e($ris['codice_fiscale']) ?: '—' ?>
+            <?php if ((int) $ris['cf_forzato'] === 1): ?><span class="badge text-bg-warning" title="Non torna con i dati anagrafici o è provvisorio: accettato da un amministratore">accettato</span><?php endif; ?></dd>
+          <dt class="col-5">Residenza</dt><dd class="col-7"><?= $e($residenza) ?: '—' ?></dd>
           <?php endif; ?>
         </dl>
         <?php if ($mio && !$admin): ?>
@@ -170,19 +210,104 @@ $e = static fn($v): string => Testo::esc($v === null ? null : (string) $v);
           <form method="post" action="<?= $e($qui) ?>" class="mt-2">
             <?= Auth::campoToken() ?>
             <input type="hidden" name="azione" value="riservati">
-            <label class="form-label small" for="r-email">Email</label>
-            <input class="form-control form-control-sm mb-2" type="email" id="r-email" name="email" value="<?= $e($ris['email']) ?>">
-            <label class="form-label small" for="r-tel">Numero di telefono</label>
-            <input class="form-control form-control-sm mb-2" type="tel" id="r-tel" name="numero_telefono" maxlength="40" value="<?= $e($ris['numero_telefono']) ?>">
-            <label class="form-label small" for="r-nascita">Data di nascita</label>
-            <input class="form-control form-control-sm mb-2" type="date" id="r-nascita" name="data_di_nascita" value="<?= $e($ris['data_di_nascita']) ?>">
-            <button class="btn btn-sm btn-primary" type="submit">Salva</button>
+            <?php $valori = array_map(static fn($v): string => (string) $v, $ris); $prefisso = 'r'; require GIC_ROOT . '/app/view/campi-riservati.php'; ?>
+            <button class="btn btn-sm btn-primary mt-3" type="submit">Salva</button>
           </form>
+        </details>
+        <?php endif; ?>
+        <?php if (Soci::puoVedereFoto($id)): ?>
+        <details class="mt-3" data-gic="foto">
+          <summary class="btn btn-sm btn-outline-secondary"><i class="bi bi-camera" aria-hidden="true"></i> <?= $foto !== null ? 'Cambia la foto' : 'Aggiungi una foto' ?></summary>
+          <form method="post" action="<?= $e($qui) ?>" enctype="multipart/form-data" class="mt-2">
+            <?= Auth::campoToken() ?>
+            <input type="hidden" name="azione" value="foto">
+            <input class="form-control form-control-sm mb-1" type="file" name="foto" accept="image/jpeg,image/png,image/webp" required aria-label="Foto">
+            <div class="form-text mb-2">JPEG, PNG o WebP fino a 8 MB. Si riduce a 600×800 e si tolgono i metadati (posizione compresa). La vedono solo il socio e gli amministratori.</div>
+            <button class="btn btn-sm btn-primary" type="submit">Carica</button>
+          </form>
+          <?php if ($foto !== null): ?>
+          <form method="post" action="<?= $e($qui) ?>" class="mt-2">
+            <?= Auth::campoToken() ?>
+            <input type="hidden" name="azione" value="togli-foto">
+            <button class="btn btn-sm btn-outline-danger" type="submit">Togli la foto</button>
+          </form>
+          <?php endif; ?>
         </details>
         <?php endif; ?>
       <?php endif; ?>
       </div>
     </section>
+
+    <?php if ($admin || $mio): ?>
+    <section class="card mb-4" id="iscrizioni" data-gic="iscrizioni">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span>Iscrizioni a SSI, CAI e altri enti</span>
+        <?php if ($admin): ?><a class="small" href="index.php?p=tesseramenti">Tesseramenti</a><?php endif; ?>
+      </div>
+      <div class="card-body">
+      <?php if ($iscrizioni === []): ?>
+        <p class="text-body-secondary small mb-2">Nessuna iscrizione registrata.</p>
+      <?php else: ?>
+        <table class="table table-sm small mb-2">
+          <thead><tr><th>Anno</th><th>Ente</th><th>Tessera</th><th>Rinnovo</th><?php if ($admin): ?><th></th><?php endif; ?></tr></thead>
+          <tbody>
+          <?php foreach ($iscrizioni as $is): ?>
+            <tr><td><?= (int) $is['anno'] ?></td><td title="<?= $e($is['ente']) ?>"><?= $e($is['sigla']) ?><?= $is['categoria'] !== null ? ' <span class="text-body-secondary">' . $e($is['categoria']) . '</span>' : '' ?></td>
+                <td><?= $e($is['numero_tessera']) ?></td><td><?= $e(Csv::data($is['data_rinnovo'])) ?></td>
+                <?php if ($admin): ?>
+                <td class="text-end">
+                  <details>
+                    <summary class="btn btn-sm btn-link py-0" title="Modifica"><i class="bi bi-pencil" aria-hidden="true"></i><span class="visually-hidden">Modifica</span></summary>
+                    <form method="post" action="<?= $e($qui) ?>" class="row g-1 mt-1 text-start">
+                      <?= Auth::campoToken() ?>
+                      <input type="hidden" name="azione" value="iscrizione"><input type="hidden" name="id_iscrizione" value="<?= $e($is['id_iscrizione']) ?>">
+                      <input type="hidden" name="id_ente" value="<?= (int) $is['id_ente'] ?>">
+                      <div class="col-4"><input class="form-control form-control-sm" name="anno" inputmode="numeric" aria-label="Anno" value="<?= (int) $is['anno'] ?>"></div>
+                      <div class="col-8"><input class="form-control form-control-sm" type="date" name="data_rinnovo" aria-label="Data di rinnovo" value="<?= $e($is['data_rinnovo']) ?>"></div>
+                      <div class="col-6"><input class="form-control form-control-sm" name="numero_tessera" maxlength="50" placeholder="Tessera" aria-label="Numero di tessera" value="<?= $e($is['numero_tessera']) ?>"></div>
+                      <div class="col-6"><input class="form-control form-control-sm" name="categoria" maxlength="50" placeholder="Categoria" aria-label="Categoria" value="<?= $e($is['categoria']) ?>"></div>
+                      <div class="col-12"><input class="form-control form-control-sm" name="note" maxlength="255" placeholder="Note" aria-label="Note" value="<?= $e($is['note']) ?>"></div>
+                      <div class="col-12"><button class="btn btn-sm btn-primary" type="submit">Salva</button></div>
+                    </form>
+                    <form method="post" action="<?= $e($qui) ?>" class="mt-1">
+                      <?= Auth::campoToken() ?>
+                      <input type="hidden" name="azione" value="elimina-iscrizione"><input type="hidden" name="id_iscrizione" value="<?= $e($is['id_iscrizione']) ?>">
+                      <button class="btn btn-sm btn-outline-danger" type="submit">Elimina</button>
+                    </form>
+                  </details>
+                </td>
+                <?php endif; ?></tr>
+          <?php endforeach; ?>
+          </tbody>
+        </table>
+      <?php endif; ?>
+      <?php if ($admin && array_filter($enti, static fn($x) => (int) $x['attivo'] === 1) !== []): ?>
+        <details>
+          <summary class="btn btn-sm btn-outline-primary"><i class="bi bi-plus" aria-hidden="true"></i> Registra un'iscrizione</summary>
+          <form method="post" action="<?= $e($qui) ?>" class="row g-2 mt-1">
+            <?= Auth::campoToken() ?>
+            <input type="hidden" name="azione" value="iscrizione">
+            <div class="col-6"><label class="form-label small" for="i-ente">Ente</label>
+              <select class="form-select form-select-sm" id="i-ente" name="id_ente">
+              <?php foreach ($enti as $en): if ((int) $en['attivo'] !== 1) { continue; } ?><option value="<?= (int) $en['id_ente'] ?>"><?= $e($en['sigla']) ?></option><?php endforeach; ?>
+              </select></div>
+            <div class="col-6"><label class="form-label small" for="i-anno">Anno</label>
+              <input class="form-control form-control-sm" id="i-anno" name="anno" inputmode="numeric" value="<?= (int) date('Y') ?>"></div>
+            <div class="col-6"><label class="form-label small" for="i-tessera">Numero di tessera</label>
+              <input class="form-control form-control-sm" id="i-tessera" name="numero_tessera" maxlength="50" value="<?= $e($iscrizioni[0]['numero_tessera'] ?? '') ?>"></div>
+            <div class="col-6"><label class="form-label small" for="i-cat">Categoria</label>
+              <input class="form-control form-control-sm" id="i-cat" name="categoria" maxlength="50" placeholder="ordinario, giovane…" value="<?= $e($iscrizioni[0]['categoria'] ?? '') ?>"></div>
+            <div class="col-6"><label class="form-label small" for="i-data">Data di rinnovo</label>
+              <input class="form-control form-control-sm" type="date" id="i-data" name="data_rinnovo" value="<?= date('Y-m-d') ?>"></div>
+            <div class="col-6"><label class="form-label small" for="i-note">Note</label>
+              <input class="form-control form-control-sm" id="i-note" name="note" maxlength="255"></div>
+            <div class="col-12"><button class="btn btn-sm btn-primary" type="submit">Registra</button></div>
+          </form>
+        </details>
+      <?php endif; ?>
+      </div>
+    </section>
+    <?php endif; ?>
 
     <section class="card" data-gic="periodi">
       <div class="card-header">Anni di attività</div>

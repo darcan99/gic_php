@@ -19,7 +19,7 @@ declare(strict_types=1);
  *                  (predefinito gic_demo) se ci sono già.
  *                  Accessi: admin@demo.it / Demo-Admin-1 (amministratore),
  *                  anna@demo.it / Demo-Socio-1 (socia).
- *  Versione .....: 0.14.0
+ *  Versione .....: 0.15.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -28,6 +28,7 @@ declare(strict_types=1);
  *  0.12.0 2026-12-17  D.Candela  Spese autocertificate.
  *  0.13.0 2026-12-17  D.Candela  Organi sociali, assemblea con elezione, riunione del direttivo, prossima assemblea.
  *  0.14.0 2026-12-17  D.Candela  Indirizzi email dei soci su example.org, dominio riservato agli esempi.
+ *  0.15.0 2026-12-17  D.Candela  Codici socio, dati anagrafici con codici fiscali calcolati, iscrizioni SSI e CAI su due anni.
  * ============================================================================
  */
 
@@ -73,6 +74,32 @@ $db->exec("INSERT INTO soci (id_socio, nome, cognome, anno_di_associazione, atti
 $db->exec("INSERT INTO soci_riservati (id_socio, email, numero_telefono) VALUES
   (1, 'marco.ferri@example.org', '333 0000001'), (2, 'anna.bianchi@example.org', '333 0000002'), (3, 'luca.verdi@example.org', NULL),
   (4, 'giulia.neri@example.org', NULL), (5, 'paolo.galli@example.org', NULL), (6, 'sara.conti@example.org', NULL)");
+// Codici socio, nascita, residenza e codici fiscali (inventati, ma con il carattere di controllo giusto).
+require_once dirname(__DIR__) . '/app/lib/CodiceFiscale.php';
+$anagrafe = [
+    1 => ['Ferri', 'Marco', '1975-04-12', 'M', 'Roma', 'RM', 'H501', 'Via Appia Nuova 120', '00183', 'Roma', 'RM'],
+    2 => ['Bianchi', 'Anna', '1990-03-15', 'F', 'Roma', 'RM', 'H501', 'Via dei Volsci 8', '00185', 'Roma', 'RM'],
+    3 => ['Verdi', 'Luca', '1996-11-02', 'M', 'Tivoli', 'RM', 'L182', 'Via del Colle 3', '00019', 'Tivoli', 'RM'],
+    4 => ['Neri', 'Giulia', '2001-07-21', 'F', 'Rieti', 'RI', 'H282', 'Piazza Vittorio Emanuele 5', '02100', 'Rieti', 'RI'],
+    5 => ['Galli', 'Paolo', '1968-01-30', 'M', 'Frosinone', 'FR', 'D810', 'Via Marittima 44', '03100', 'Frosinone', 'FR'],
+    6 => ['Conti', 'Sara', '2003-09-09', 'F', 'Roma', 'RM', 'H501', 'Via Tiburtina 900', '00156', 'Roma', 'RM'],
+];
+$mesi = 'ABCDEHLMPRST';
+foreach ($anagrafe as $id => [$cognome, $nomeS, $nascita, $sesso, $luogo, $provN, $belfiore, $ind, $cap, $comune, $prov]) {
+    [$a, $m, $g] = array_map('intval', explode('-', $nascita));
+    $primi = CodiceFiscale::parte($cognome, false) . CodiceFiscale::parte($nomeS, true) . sprintf('%02d', $a % 100) . $mesi[$m - 1]
+           . sprintf('%02d', $g + ($sesso === 'F' ? 40 : 0)) . $belfiore;
+    $db->prepare('UPDATE soci_riservati SET data_di_nascita = ?, sesso = ?, luogo_nascita = ?, provincia_nascita = ?, codice_fiscale = ?, indirizzo = ?, cap = ?, comune = ?, provincia = ? WHERE id_socio = ?')
+       ->execute([$nascita, $sesso, $luogo, $provN, $primi . CodiceFiscale::controllo($primi), $ind, $cap, $comune, $prov, $id]);
+}
+$db->exec("UPDATE soci SET codice_socio = LPAD(id_socio, 3, '0')");
+// Tesseramenti: SSI l'anno scorso per quasi tutti, quest'anno ancora da rinnovare per alcuni; CAI per due soci.
+foreach ([[1, 1, $P, 'SSI-4410'], [2, 1, $P, 'SSI-5521'], [3, 1, $P, 'SSI-6632'], [4, 1, $P, 'SSI-7743'], [5, 1, $P, 'SSI-3301'],
+          [1, 1, $Y, 'SSI-4410'], [2, 1, $Y, 'SSI-5521'], [5, 1, $Y, 'SSI-3301'],
+          [1, 2, $P, 'CAI-RM-118'], [1, 2, $Y, 'CAI-RM-118'], [4, 2, $P, 'CAI-RI-022']] as [$s, $e, $a, $t]) {
+    $db->prepare('INSERT INTO iscrizioni_enti (id_iscrizione, id_socio, id_ente, anno, numero_tessera, categoria, data_rinnovo) VALUES (?, ?, ?, ?, ?, ?, ?)')
+       ->execute([bin2hex(random_bytes(16)), $s, $e, $a, $t, $s === 6 ? 'giovane' : 'ordinario', min(date('Y-m-d'), "$a-02-" . sprintf('%02d', 1 + $s * 3))]);
+}
 $db->exec("UPDATE utenti SET id_socio = 1 WHERE email = 'admin@demo.it'");
 $hash = password_hash('Demo-Socio-1', PASSWORD_DEFAULT);
 $db->exec("INSERT INTO utenti (id_utente, email, password_hash, ruolo, id_socio, deve_cambiare_password) VALUES

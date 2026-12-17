@@ -1,5 +1,34 @@
 # Cronologia
 
+## 0.15.0 — 2026-12-17
+
+Anagrafica completa dei soci e tesseramenti. Dettagli in `docs/ANALISI.md` §21.
+
+- **Codice socio**: unico, visibile a tutti, si cerca nell'elenco. Per un
+  socio nuovo si propone il successivo (0042 → 0043) se i codici sono numeri.
+- **Dati personali**: sesso, luogo e provincia di nascita, codice fiscale,
+  indirizzo, CAP, comune e provincia di residenza. Li vedono solo il socio e
+  gli admin, anche quando i contatti sono condivisi.
+- **Codice fiscale controllato per intero**: formato, carattere di controllo,
+  omocodia, coerenza con cognome, nome, data di nascita e sesso. Se non torna
+  si rifiuta; un admin può accettarlo lo stesso (codici provvisori di 11
+  cifre, casi particolari) e la scheda lo segnala. Un errore di battitura non
+  si forza. Data di nascita e sesso mancanti si prendono dal codice.
+- **Foto del socio**: JPEG, PNG o WebP fino a 8 MB, ridotta a 600×800 e
+  salvata di nuovo senza metadati (posizione GPS compresa). La vedono solo il
+  socio e gli admin; sta in `dati/foto` e **non entra nelle copie di
+  sicurezza**.
+- **Tesseramenti** (Associazione, solo admin): iscrizioni annuali a SSI, CAI o
+  altri enti configurabili, con numero di tessera, categoria e data di
+  rinnovo. Per ente e anno: rinnovati, da rinnovare, fermi da più anni, mai
+  iscritti; rinnovo di più soci insieme con le tessere dell'anno prima; CSV e
+  stampa con i dati da mandare all'ente. Nessun movimento di denaro.
+- Il socio vede le proprie iscrizioni nella scheda. Un socio con iscrizioni
+  non si elimina.
+- Copie di sicurezza e importazione comprendono enti e iscrizioni; un file
+  senza tesseramenti lascia le iscrizioni ai soci che restano.
+- **Demo**: codici socio, codici fiscali calcolati, iscrizioni SSI e CAI.
+
 ## 0.14.0 — 2026-12-17
 
 Convocazioni per email. Dettagli in `docs/ANALISI.md` §20.

@@ -9,12 +9,13 @@ declare(strict_types=1);
  *                  pagina e le stesse colonne dell'originale. I dati
  *                  riservati entrano solo se scarica un amministratore:
  *                  li decide Soci::elenco(), non questa pagina.
- *  Versione .....: 0.3.0
+ *  Versione .....: 0.15.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.3.0  2026-12-16  D.Candela  Prima stesura.
+ *  0.15.0 2026-12-17  D.Candela  Codice socio; per gli admin anche nascita, codice fiscale e residenza.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -27,15 +28,15 @@ $filtri = [
 $soci = Soci::elenco($filtri);
 $admin = Permessi::isAdmin();
 
-$intestazioni = ['Cognome', 'Nome', 'Anno di associazione', 'Attivo'];
+$intestazioni = ['Codice socio', 'Cognome', 'Nome', 'Anno di associazione', 'Attivo'];
 if ($admin) {
-    array_push($intestazioni, 'Email', 'Telefono', 'Data di nascita');
+    array_push($intestazioni, 'Email', 'Telefono', 'Data di nascita', 'Codice fiscale', 'Comune', 'Provincia');
 }
 $righe = [];
 foreach ($soci as $s) {
-    $r = [$s['cognome'], $s['nome'], $s['anno_di_associazione'], (bool) $s['attivo']];
+    $r = [$s['codice_socio'], $s['cognome'], $s['nome'], $s['anno_di_associazione'], (bool) $s['attivo']];
     if ($admin) {
-        array_push($r, $s['email'], $s['numero_telefono'], Csv::data($s['data_di_nascita']));
+        array_push($r, $s['email'], $s['numero_telefono'], Csv::data($s['data_di_nascita']), $s['codice_fiscale'], $s['comune'], $s['provincia']);
     }
     $righe[] = $r;
 }

@@ -1060,3 +1060,57 @@ prova».
 
 Niente coda: gli invii partono nella richiesta, adatto a qualche centinaio
 di soci. Molti hosting condivisi limitano i messaggi l'ora.
+
+## 21. Anagrafica e tesseramenti (0.15.0)
+
+Richiesta di Dario: l'anagrafica dei soci era scarna. Si aggiungono codice
+socio, nascita, residenza, codice fiscale, foto e il registro delle
+iscrizioni annuali a SSI, CAI o altri enti. Non c'è nell'originale.
+
+### Schema (`database/007_anagrafica.sql`)
+
+- `soci.codice_socio` VARCHAR(20), UNIQUE: è un'informazione pubblica come
+  il nome.
+- `soci_riservati`: `sesso`, `luogo_nascita`, `provincia_nascita`,
+  `codice_fiscale` (16 caratteri, o 11 cifre se provvisorio; UNIQUE),
+  `cf_forzato`, `indirizzo`, `cap`, `comune`, `provincia`, `foto_file`.
+- `enti` (SSI e CAI già presenti, altri si aggiungono) e `iscrizioni_enti`
+  (socio, ente, anno, tessera, categoria, data di rinnovo, note; UNIQUE su
+  socio+ente+anno; la riga cade con il socio). 41 tabelle.
+
+### Regole
+
+- **R-SOCI-7** codice fiscale: formato con le lettere di omocodia, carattere
+  di controllo (mai forzabile), coerenza con cognome, nome, data di nascita e
+  sesso (anno a due cifre, lettera del mese, giorno +40 per le donne). Se non
+  torna lo accetta solo un admin con «Accetta comunque» (`cf_forzato = 1`);
+  resta accettato finché il codice non cambia. Il codice provvisorio di 11
+  cifre ha la sua cifra di controllo e richiede sempre la conferma. Il comune
+  di nascita (codice catastale) non si controlla: servirebbe la tabella dei
+  comuni. Provincia: due lettere, EE per l'estero; CAP di 5 cifre in Italia.
+- **R-SOCI-8** foto: si controlla il contenuto (non l'estensione), si ruota
+  secondo l'EXIF, si riduce a 600×800 e si riscrive in JPEG con GD: dal file
+  nuovo spariscono i metadati. Nome casuale in `dati/foto`, servita da
+  `foto-socio` solo all'admin e al socio stesso; la foto vecchia si cancella.
+- **R-TESS-1…5** in `Tesseramenti`: un'iscrizione per socio, ente e anno;
+  anno dal 1950 al prossimo, data di rinnovo fra l'inizio dell'anno prima e
+  la fine dell'anno e non nel futuro; scrivono gli admin, il socio vede le
+  proprie; un ente con iscrizioni si disattiva invece di eliminarsi e un ente
+  non attivo non prende iscrizioni nuove; il rinnovo in blocco copia tessera
+  e categoria dall'ultima iscrizione e salta chi ha già rinnovato.
+- Visibilità: agli altri soci, anche con i contatti condivisi, solo email e
+  telefono; mai nascita, residenza, codice fiscale, foto, iscrizioni.
+
+### Copie e importazione
+
+Enti e iscrizioni sono nel gruppo `TESSERAMENTI`: si sostituiscono solo se il
+file li contiene. Altrimenti le iscrizioni si tengono da parte, si rimettono
+ai soci che ci sono ancora e si dice quante si perdono. Le foto non sono nel
+file JSON.
+
+### Prove
+
+`prove/prova-anagrafica.php`, 71 verifiche via HTTP: codice socio,
+codice fiscale (controllo, omocodia, forzatura, provvisorio, unicità),
+riservatezza, foto (riduzione, metadati tolti, accessi), tesseramenti,
+copia e importazione.

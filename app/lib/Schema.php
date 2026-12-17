@@ -9,7 +9,7 @@ declare(strict_types=1);
  *                  aggiorna quelli già installati. La usa l'installazione dal
  *                  browser, per chi non ha accesso a phpMyAdmin o alla riga
  *                  di comando, e index.php a ogni richiesta (aggiorna()).
- *  Versione .....: 0.14.0
+ *  Versione .....: 0.15.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -21,13 +21,14 @@ declare(strict_types=1);
  *  0.12.0 2026-12-17  D.Candela  Script 004 (solo colonne): segno «tabella.colonna».
  *  0.13.0 2026-12-17  D.Candela  Script 005 di organi e riunioni.
  *  0.14.0 2026-12-17  D.Candela  Script 006 delle email.
+ *  0.15.0 2026-12-17  D.Candela  Script 007 dell'anagrafica e dei tesseramenti.
  * ============================================================================
  */
 
 final class Schema
 {
     /** Numero di tabelle che gli script creano: lo controlla l'installazione. */
-    public const TABELLE = 39;
+    public const TABELLE = 41;
 
     /**
      * Gli aggiornamenti dopo il primo script: file → una tabella che lo
@@ -40,6 +41,7 @@ final class Schema
         '004_autocertificazioni.sql' => 'note_spese_righe.autocertificata',
         '005_organi.sql'      => 'cariche',
         '006_email.sql'       => 'email_invii',
+        '007_anagrafica.sql'  => 'soci_riservati.foto_file',
     ];
 
     /** Quante tabelle ha già il database collegato. */

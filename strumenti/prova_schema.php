@@ -6,6 +6,7 @@ declare(strict_types=1);
  *  0.12.0 2026-12-17  D.Candela  Vincoli di 004_autocertificazioni.sql.
  *  0.13.0 2026-12-17  D.Candela  Vincoli di 005_organi.sql.
  *  0.14.0 2026-12-17  D.Candela  Vincoli di 006_email.sql.
+ *  0.15.0 2026-12-17  D.Candela  Vincoli di 007_anagrafica.sql.
  * ============================================================================
  *  GIC-PHP — Gestionale per gruppi speleologici
  * ============================================================================
@@ -320,6 +321,22 @@ try {
     deve_riuscire($pdo, 'invio nel registro', "INSERT INTO email_invii (id_invio, tipo, id_riunione, id_socio, destinatario, oggetto, esito, inviata_il) VALUES ('e1', 'convocazione', 'a1', 1, 'mario@x.it', 'Convocazione', 'inviata', NOW())", $esito);
     deve_fallire($pdo, 'esito inesistente', "INSERT INTO email_invii (id_invio, tipo, destinatario, oggetto, esito, inviata_il) VALUES ('e2', 'prova', 'x@x.it', 'x', 'persa', NOW())", $esito);
     deve_riuscire($pdo, 'eliminata la riunione', "DELETE FROM riunioni WHERE id_riunione = 'a1'", $esito);
+    echo "\nAnagrafica e tesseramenti (007_anagrafica.sql)\n";
+    $sql = preg_replace('/^\s*--.*$/m', '', file_get_contents(__DIR__ . '/../database/007_anagrafica.sql'));
+    foreach (array_filter(array_map('trim', preg_split('/;\s*\R/', $sql))) as $istruzione) {
+        $pdo->query($istruzione)->fetchAll();
+    }
+    deve_valere($pdo, '41 tabelle; SSI e CAI già pronti', "SELECT CONCAT((SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()), (SELECT GROUP_CONCAT(sigla ORDER BY posizione) FROM enti))", '41SSI,CAI', $esito);
+    deve_riuscire($pdo, 'codice socio', "UPDATE soci SET codice_socio = '001' WHERE id_socio = 1", $esito);
+    deve_fallire($pdo, 'lo stesso codice socio due volte', "UPDATE soci SET codice_socio = '001' WHERE id_socio <> 1 LIMIT 1", $esito);
+    deve_riuscire($pdo, 'codice fiscale di 16', "INSERT INTO soci_riservati (id_socio, codice_fiscale) VALUES (1, 'RSSMRA85T10H501O') ON DUPLICATE KEY UPDATE codice_fiscale = VALUES(codice_fiscale)", $esito);
+    deve_fallire($pdo, 'codice fiscale di 15', "UPDATE soci_riservati SET codice_fiscale = 'RSSMRA85T10H501' WHERE id_socio = 1", $esito);
+    deve_riuscire($pdo, 'codice provvisorio di 11 cifre', "UPDATE soci_riservati SET codice_fiscale = '12345678903' WHERE id_socio = 1", $esito);
+    $iscr = "INSERT INTO iscrizioni_enti (id_iscrizione, id_socio, id_ente, anno) VALUES ('%s', 1, 1, %d)";
+    deve_riuscire($pdo, 'iscrizione SSI', sprintf($iscr, 'i1', 2026), $esito);
+    deve_fallire($pdo, 'la stessa iscrizione due volte', sprintf($iscr, 'i2', 2026), $esito);
+    deve_fallire($pdo, 'anno 1900', sprintf($iscr, 'i3', 1900), $esito);
+    deve_fallire($pdo, 'ente con iscrizioni: non si cancella', 'DELETE FROM enti WHERE id_ente = 1', $esito);
     deve_valere($pdo, '...via punti, delibere e presenze; la carica resta senza il legame', "SELECT CONCAT((SELECT COUNT(*) FROM riunioni_punti), (SELECT COUNT(*) FROM delibere), (SELECT COUNT(*) FROM presenze), (SELECT COUNT(*) FROM cariche WHERE id_riunione IS NULL), (SELECT COUNT(*) FROM email_invii WHERE id_riunione IS NULL))", '00011', $esito);
 } finally {
     $pdo->exec("DROP DATABASE IF EXISTS `$nomeDb`");

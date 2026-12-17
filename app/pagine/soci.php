@@ -13,12 +13,13 @@ declare(strict_types=1);
  *                  preferiti, ed esportare in CSV con gli stessi filtri.
  *                  Email, telefono e data di nascita si vedono e si cercano
  *                  solo da amministratore.
- *  Versione .....: 0.3.0
+ *  Versione .....: 0.15.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.3.0  2026-12-16  D.Candela  Prima stesura.
+ *  0.15.0 2026-12-17  D.Candela  Codice socio nell'elenco; per gli admin codice fiscale e comune di residenza.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -49,7 +50,7 @@ $csv = 'index.php?' . http_build_query(['p' => 'soci-csv'] + array_filter($filtr
   <div class="col-md-5">
     <label class="form-label small" for="testo">Cerca</label>
     <input class="form-control" type="search" id="testo" name="testo" value="<?= Testo::esc($filtri['testo']) ?>"
-           placeholder="<?= $admin ? 'Nome, cognome, email o telefono' : 'Nome o cognome' ?>">
+           placeholder="<?= $admin ? 'Nome, cognome, codice, email, telefono, codice fiscale' : 'Nome, cognome o codice' ?>">
   </div>
   <div class="col-6 col-md-2">
     <label class="form-label small" for="anno">Anno di associazione</label>
@@ -83,12 +84,13 @@ $csv = 'index.php?' . http_build_query(['p' => 'soci-csv'] + array_filter($filtr
 <div class="table-responsive">
 <table class="table table-hover align-middle">
   <thead><tr>
-    <th>Socio</th><th>Anno di associazione</th><th>Attivo</th>
-    <?php if ($admin): ?><th>Email</th><th>Telefono</th><th>Data di nascita</th><th>Utenza</th><?php endif; ?>
+    <th>N.</th><th>Socio</th><th>Anno di associazione</th><th>Attivo</th>
+    <?php if ($admin): ?><th>Email</th><th>Telefono</th><th>Data di nascita</th><th>Codice fiscale</th><th>Comune</th><th>Utenza</th><?php endif; ?>
   </tr></thead>
   <tbody>
   <?php foreach ($soci as $s): ?>
     <tr data-socio="<?= (int) $s['id_socio'] ?>">
+      <td class="text-body-secondary"><?= Testo::esc($s['codice_socio']) ?></td>
       <td><a href="index.php?p=socio&amp;id=<?= (int) $s['id_socio'] ?>"><?= Testo::esc($s['label_socio']) ?></a></td>
       <td><?= $s['anno_di_associazione'] ?? '<span class="text-body-secondary">—</span>' ?></td>
       <td><?= $s['attivo'] ? '<span class="badge text-bg-success">Sì</span>' : '<span class="badge text-bg-secondary">No</span>' ?></td>
@@ -96,6 +98,8 @@ $csv = 'index.php?' . http_build_query(['p' => 'soci-csv'] + array_filter($filtr
       <td><?= Testo::esc($s['email']) ?></td>
       <td><?= Testo::esc($s['numero_telefono']) ?></td>
       <td><?= Testo::esc(Csv::data($s['data_di_nascita'])) ?></td>
+      <td class="font-monospace small"><?= Testo::esc($s['codice_fiscale']) ?></td>
+      <td><?= Testo::esc($s['comune']) ?><?= $s['provincia'] !== null ? ' (' . Testo::esc($s['provincia']) . ')' : '' ?></td>
       <td><?= $s['ruolo'] !== null ? Testo::esc(Utenti::RUOLI[$s['ruolo']] ?? $s['ruolo']) : '<span class="text-body-secondary">nessuna</span>' ?></td>
       <?php endif; ?>
     </tr>

@@ -32,7 +32,7 @@ declare(strict_types=1);
  *                  copia di sicurezza dei dati attuali; tutto in una
  *                  transazione con le chiavi esterne attive, quindi un
  *                  errore lascia i dati com'erano.
- *  Versione .....: 0.14.0
+ *  Versione .....: 0.15.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -42,6 +42,7 @@ declare(strict_types=1);
  *  0.11.0 2026-12-17  D.Candela  Le note spese seguono la contabilità nell'importazione. Il legame dell'articolo alla spesa d'acquisto si rimette dopo la contabilità.
  *  0.13.0 2026-12-17  D.Candela  Organi sociali, cariche e riunioni si importano solo se il file li contiene; altrimenti si dice quanti legami ai soci si perdono.
  *  0.14.0 2026-12-17  D.Candela  Il registro delle email segue le riunioni; le impostazioni della posta restano quelle del server.
+ *  0.15.0 2026-12-17  D.Candela  Enti e iscrizioni si importano se il file li contiene; altrimenti le iscrizioni attuali si rimettono ai soci che restano.
  * ============================================================================
  */
 
@@ -68,6 +69,13 @@ final class Importazione
      * solo se il file li contiene.
      */
     public const ORGANI = ['organi_impostazioni', 'organi', 'organi_ruoli', 'riunioni', 'riunioni_punti', 'delibere', 'presenze', 'cariche', 'email_invii'];
+
+    /**
+     * Tesseramenti (0.15.0): si sostituiscono solo se il file li contiene.
+     * Le iscrizioni cadono con i soci (CASCADE): se il file non le ha, si
+     * tengono da parte e si rimettono ai soci che ci sono ancora.
+     */
+    public const TESSERAMENTI = ['enti', 'iscrizioni_enti'];
 
     /** Schede con partecipanti: tabella → [tipo per Partecipanti, colonna id]. */
     private const SCHEDE = [
@@ -139,8 +147,9 @@ final class Importazione
         $t = $dati['tabelle'];
         $tabelle = [];
         $ignorate = [];
-        foreach ([...self::TABELLE, 'partecipanti', ...self::CONTABILITA, ...self::ORGANI] as $nome) {
-            if ((in_array($nome, self::CONTABILITA, true) && !self::conContabilita($t)) || (in_array($nome, self::ORGANI, true) && !self::conOrgani($t))) {
+        foreach ([...self::TABELLE, 'partecipanti', ...self::CONTABILITA, ...self::ORGANI, ...self::TESSERAMENTI] as $nome) {
+            if ((in_array($nome, self::CONTABILITA, true) && !self::conContabilita($t)) || (in_array($nome, self::ORGANI, true) && !self::conOrgani($t))
+                || (in_array($nome, self::TESSERAMENTI, true) && !self::conTesseramenti($t))) {
                 continue;
             }
             $nelFile = $nome === 'partecipanti' ? self::contaPartecipanti($t) : count($t[$nome] ?? []);
@@ -165,7 +174,10 @@ final class Importazione
         if (!self::conOrgani($t)) {
             $avvisi[] = 'Il file non contiene organi sociali e riunioni: cariche, verbali e delibere attuali restano come sono.';
         }
-        $sconosciute = array_values(array_diff(array_keys($t), self::TABELLE, self::NON_DATI, self::CONTABILITA, self::ORGANI));
+        if (!self::conTesseramenti($t)) {
+            $avvisi[] = 'Il file non contiene i tesseramenti (SSI, CAI…): gli enti restano, e le iscrizioni attuali restano ai soci che hanno lo stesso numero nel file.';
+        }
+        $sconosciute = array_values(array_diff(array_keys($t), self::TABELLE, self::NON_DATI, self::CONTABILITA, self::ORGANI, self::TESSERAMENTI));
         if ($sconosciute !== []) {
             $avvisi[] = 'Tabelle del file che GIC-PHP non conosce e non importa: ' . implode(', ', $sconosciute) . '.';
         }
@@ -211,6 +223,13 @@ final class Importazione
                     Db::esegui("DELETE FROM `$nome`");
                 }
             }
+            $tesseramenti = self::conTesseramenti($t);
+            $iscrizioni = $tesseramenti ? [] : Db::righe('SELECT * FROM iscrizioni_enti');
+            foreach (array_reverse(self::TESSERAMENTI) as $nome) {
+                if ($tesseramenti || $nome === 'iscrizioni_enti') {
+                    Db::esegui("DELETE FROM `$nome`");
+                }
+            }
             if ($contabilita) {
                 foreach (array_reverse(self::CONTABILITA) as $nome) {
                     Db::esegui("DELETE FROM `$nome`");
@@ -247,6 +266,23 @@ final class Importazione
                 Db::esegui('INSERT IGNORE INTO organi_impostazioni (id) VALUES (1)');
             } elseif ($legamiOrgani > 0) {
                 $avvisi[] = "$legamiOrgani cariche o presenze alle riunioni erano legate a un socio: il legame si è perso con la sostituzione dei soci (i nomi restano).";
+            }
+            if ($tesseramenti) {
+                foreach (self::TESSERAMENTI as $nome) {
+                    $contate[$nome] = self::caricaTabella($nome, (array) ($t[$nome] ?? []));
+                }
+            } else {
+                $perse = 0;
+                foreach ($iscrizioni as $i) {
+                    if (Db::valore('SELECT 1 FROM soci WHERE id_socio = ?', [$i['id_socio']]) === null) {
+                        $perse++;
+                        continue;
+                    }
+                    Db::esegui('INSERT INTO iscrizioni_enti (' . implode(', ', array_keys($i)) . ') VALUES (' . implode(', ', array_fill(0, count($i), '?')) . ')', array_values($i));
+                }
+                if ($perse > 0) {
+                    $avvisi[] = "$perse iscrizioni a SSI, CAI o altri enti erano di soci che nel file non ci sono: si sono perse.";
+                }
             }
             // Il materiale è arrivato prima delle uscite: il legame alla spesa d'acquisto si rimette ora, se l'uscita c'è.
             foreach ($spese as $codice => $mov) {
@@ -315,6 +351,11 @@ final class Importazione
     private static function conOrgani(array $t): bool
     {
         return array_key_exists('organi', $t) && array_key_exists('riunioni', $t) && array_key_exists('cariche', $t);
+    }
+
+    private static function conTesseramenti(array $t): bool
+    {
+        return array_key_exists('enti', $t) && array_key_exists('iscrizioni_enti', $t);
     }
 
     private static function daGicPhp(array $t): bool

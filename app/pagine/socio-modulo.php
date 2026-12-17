@@ -11,19 +11,20 @@ declare(strict_types=1);
  *
  *                  Dopo un nuovo socio si propone di creargli l'utenza,
  *                  come faceva l'originale; la si crea dalla pagina Utenze.
- *  Versione .....: 0.3.0
+ *  Versione .....: 0.15.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.3.0  2026-12-16  D.Candela  Prima stesura.
+ *  0.15.0 2026-12-17  D.Candela  Codice socio, nascita, codice fiscale, residenza.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
 
 $id = isset($_GET['id']) && ctype_digit((string) $_GET['id']) ? (int) $_GET['id'] : null;
-$campi = ['nome' => '', 'cognome' => '', 'anno_di_associazione' => '', 'attivo' => '1',
-          'email' => '', 'numero_telefono' => '', 'data_di_nascita' => ''];
+$campi = ['codice_socio' => '', 'nome' => '', 'cognome' => '', 'anno_di_associazione' => '', 'attivo' => '1', 'forza_cf' => '']
+       + array_fill_keys(Soci::CAMPI_RISERVATI, '');
 $errore = '';
 
 if ($id !== null) {
@@ -37,6 +38,9 @@ if ($id !== null) {
     foreach ($campi as $c => $v) {
         $campi[$c] = (string) ($socio[$c] ?? $ris[$c] ?? '');
     }
+    $campi['forza_cf'] = '';
+} else {
+    $campi['codice_socio'] = Soci::prossimoCodice();
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -68,15 +72,18 @@ $v = static fn(string $c): string => Testo::esc($campi[$c]);
 <h1 class="h3 mb-3"><?= $id === null ? 'Nuovo socio' : 'Modifica socio' ?></h1>
 
 <?php if ($errore !== ''): ?>
-<div class="alert alert-danger" role="alert"><?= Testo::esc($errore) ?></div>
+<div class="alert alert-danger" role="alert" data-gic="errore"><?= Testo::esc($errore) ?></div>
 <?php endif; ?>
 
-<form method="post" action="index.php?p=socio-modulo<?= $id !== null ? '&amp;id=' . $id : '' ?>" class="card card-body" style="max-width: 40rem">
+<form method="post" action="index.php?p=socio-modulo<?= $id !== null ? '&amp;id=' . $id : '' ?>" class="card card-body" style="max-width: 44rem">
   <?= Auth::campoToken() ?>
   <div class="row g-3">
-    <div class="col-sm-6"><label class="form-label" for="nome">Nome <span class="text-danger">*</span></label>
+    <div class="col-sm-4"><label class="form-label" for="codice_socio">Codice socio</label>
+      <input class="form-control" id="codice_socio" name="codice_socio" maxlength="20" value="<?= $v('codice_socio') ?>">
+      <?php if ($id === null && $campi['codice_socio'] !== ''): ?><div class="form-text">Proposto il successivo.</div><?php endif; ?></div>
+    <div class="col-sm-4"><label class="form-label" for="nome">Nome <span class="text-danger">*</span></label>
       <input class="form-control" id="nome" name="nome" required maxlength="100" value="<?= $v('nome') ?>"></div>
-    <div class="col-sm-6"><label class="form-label" for="cognome">Cognome <span class="text-danger">*</span></label>
+    <div class="col-sm-4"><label class="form-label" for="cognome">Cognome <span class="text-danger">*</span></label>
       <input class="form-control" id="cognome" name="cognome" required maxlength="100" value="<?= $v('cognome') ?>"></div>
     <div class="col-sm-6"><label class="form-label" for="anno">Anno di associazione</label>
       <input class="form-control" id="anno" name="anno_di_associazione" inputmode="numeric" placeholder="Es. 2015"
@@ -98,14 +105,7 @@ $v = static fn(string $c): string => Testo::esc($campi[$c]);
   </div>
   <hr>
   <p class="small text-body-secondary mb-2"><i class="bi bi-lock" aria-hidden="true"></i> Dati riservati: li vedono solo il socio e gli amministratori.</p>
-  <div class="row g-3">
-    <div class="col-sm-6"><label class="form-label" for="email">Email</label>
-      <input class="form-control" type="email" id="email" name="email" value="<?= $v('email') ?>"></div>
-    <div class="col-sm-6"><label class="form-label" for="telefono">Numero di telefono</label>
-      <input class="form-control" type="tel" id="telefono" name="numero_telefono" maxlength="40" value="<?= $v('numero_telefono') ?>"></div>
-    <div class="col-sm-6"><label class="form-label" for="nascita">Data di nascita</label>
-      <input class="form-control" type="date" id="nascita" name="data_di_nascita" value="<?= $v('data_di_nascita') ?>"></div>
-  </div>
+  <?php $valori = $campi; $prefisso = 'm'; require GIC_ROOT . '/app/view/campi-riservati.php'; ?>
   <div class="d-flex gap-2 mt-4">
     <button class="btn btn-primary" type="submit">Salva</button>
     <a class="btn btn-link" href="<?= $id === null ? 'index.php?p=soci' : 'index.php?p=socio&amp;id=' . $id ?>">Annulla</a>
