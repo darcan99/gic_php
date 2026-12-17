@@ -32,7 +32,7 @@ declare(strict_types=1);
  *                  copia di sicurezza dei dati attuali; tutto in una
  *                  transazione con le chiavi esterne attive, quindi un
  *                  errore lascia i dati com'erano.
- *  Versione .....: 0.15.0
+ *  Versione .....: 0.19.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -43,6 +43,7 @@ declare(strict_types=1);
  *  0.13.0 2026-12-17  D.Candela  Organi sociali, cariche e riunioni si importano solo se il file li contiene; altrimenti si dice quanti legami ai soci si perdono.
  *  0.14.0 2026-12-17  D.Candela  Il registro delle email segue le riunioni; le impostazioni della posta restano quelle del server.
  *  0.15.0 2026-12-17  D.Candela  Enti e iscrizioni si importano se il file li contiene; altrimenti le iscrizioni attuali si rimettono ai soci che restano.
+ *  0.19.0 2026-12-17  D.Candela  L'archivio documenti non si importa: schede e file restano come sono.
  * ============================================================================
  */
 
@@ -90,7 +91,8 @@ final class Importazione
 
     /** Tabelle del file che si leggono a parte o si lasciano fuori di proposito. */
     private const NON_DATI = ['configurazione_gruppo', 'configurazione_permessi', 'partecipanti', 'utenti', 'profili_utenti',
-                              'schema_versione', 'backup_dati', 'tentativi_accesso', 'email_impostazioni'];
+                              'schema_versione', 'backup_dati', 'tentativi_accesso', 'email_impostazioni',
+                              'archivio_cartelle', 'documenti'];
 
     public const MAX_BYTE = 64 * 1024 * 1024;
 
@@ -176,6 +178,9 @@ final class Importazione
         }
         if (!self::conTesseramenti($t)) {
             $avvisi[] = 'Il file non contiene i tesseramenti (SSI, CAI…): gli enti restano, e le iscrizioni attuali restano ai soci che hanno lo stesso numero nel file.';
+        }
+        if ((int) Db::valore('SELECT COUNT(*) FROM documenti') > 0) {
+            $avvisi[] = 'L\'archivio documenti non si importa: documenti e file attuali restano come sono.';
         }
         $sconosciute = array_values(array_diff(array_keys($t), self::TABELLE, self::NON_DATI, self::CONTABILITA, self::ORGANI, self::TESSERAMENTI));
         if ($sconosciute !== []) {

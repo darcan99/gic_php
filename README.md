@@ -24,11 +24,12 @@ La conversione dell'originale è completa. In più rispetto all'originale:
 contabilità per cassa dell'APS con il rendiconto Modello D e le ricevute,
 rimborsi spese ai soci collegati al magazzino, organi sociali e cariche,
 assemblee e riunioni con presenze, deleghe, numero legale, verbali e delibere,
-convocazioni per email, anagrafica con codice fiscale e foto, tesseramenti.
+convocazioni per email, anagrafica con codice fiscale e foto, tesseramenti,
+tesserino del socio, archivio documenti con i file ordinati in cartelle.
 
 | Parte | Stato |
 | --- | --- |
-| Schema MySQL (`database/001_installazione.sql`, `002_contabilita.sql`, `003_rimborsi.sql`, `004_autocertificazioni.sql`, `005_organi.sql`, `006_email.sql`, `007_anagrafica.sql`, `008_magazzino.sql`) | fatto, 142 prove |
+| Schema MySQL (`database/001_installazione.sql`, `002_contabilita.sql`, `003_rimborsi.sql`, `004_autocertificazioni.sql`, `005_organi.sql`, `006_email.sql`, `007_anagrafica.sql`, `008_magazzino.sql`, `009_archivio.sql`) | fatto, 152 prove |
 | Mappa delle regole dell'originale (`docs/ANALISI.md`) | fatta |
 | Installazione dal browser | fatta |
 | Accesso, utenze e permessi | fatto, 70 prove via HTTP |
@@ -36,6 +37,7 @@ convocazioni per email, anagrafica con codice fiscale e foto, tesseramenti.
 | Attività, progetti e uscite, con i partecipanti | fatto, 73 prove via HTTP (con la movimentazione) |
 | Pianificazione delle uscite | fatta, 59 prove via HTTP |
 | Tesserino del socio, singolo o in blocco | fatto, nella prova dell'anagrafica |
+| Archivio documenti in locale: cartelle per argomento e anno, documenti collegati a soci, articoli e riunioni, collegamenti esterni, ZIP | fatto, 45 prove via HTTP |
 | Magazzino: articoli, carichi e scarichi con il motivo, tipologie con la vita e scadenza degli articoli, magazzinieri | fatto, 100 prove via HTTP |
 | Movimentazione del materiale su attività e progetti | fatta |
 | Configurazione del gruppo (nome, colori, loghi, permessi) e copie di sicurezza | fatto, 56 prove via HTTP |
@@ -58,7 +60,8 @@ la 0.12.0 le colonne delle autocertificazioni, `database/004_autocertificazioni.
 la 0.13.0 organi, cariche e riunioni, `database/005_organi.sql`; la 0.14.0
 impostazioni e registro delle email, `database/006_email.sql`; la 0.15.0
 anagrafica, codice socio e tesseramenti, `database/007_anagrafica.sql`; la
-0.17.0 motivo degli scarichi e vita delle tipologie, `database/008_magazzino.sql`): non
+0.17.0 motivo degli scarichi e vita delle tipologie, `database/008_magazzino.sql`;
+la 0.19.0 l'archivio documenti, `database/009_archivio.sql`): non
 serve phpMyAdmin. Prima di aggiornare conviene scaricare una copia di
 sicurezza da Configurazione. Le foto dei soci (`dati/foto`) non sono nella
 copia di sicurezza: si salvano copiando la cartella `dati/`.

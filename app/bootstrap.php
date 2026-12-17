@@ -8,7 +8,7 @@ declare(strict_types=1);
  *  Descrizione ..: Avvio comune a index.php e installa.php: costanti,
  *                  caricamento delle classi, errori, configurazione, fuso
  *                  orario, intestazioni di sicurezza e sessione.
- *  Versione .....: 0.18.0
+ *  Versione .....: 0.19.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -29,6 +29,7 @@ declare(strict_types=1);
  *  0.16.0 2026-12-17  D.Candela  Versione 0.16.0.
  *  0.17.0 2026-12-17  D.Candela  Versione 0.17.0.
  *  0.18.0 2026-12-17  D.Candela  Versione 0.18.0.
+ *  0.19.0 2026-12-17  D.Candela  Versione 0.19.0.
  * ============================================================================
  */
 
@@ -36,7 +37,7 @@ declare(strict_types=1);
 define('GIC_ROOT', str_replace('\\', '/', dirname(__DIR__)));
 
 /** Versione dell'applicativo: unica fonte per l'interfaccia. */
-define('GIC_VERSIONE', '0.18.0');
+define('GIC_VERSIONE', '0.19.0');
 
 /** Indirizzo del codice sorgente: la AGPL chiede di offrirlo a chi usa il sito. */
 define('GIC_SORGENTE', 'https://github.com/darcan99/gic_php');

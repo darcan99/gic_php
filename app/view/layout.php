@@ -12,7 +12,7 @@ declare(strict_types=1);
  *
  *                  Il collegamento al sorgente non è un ornamento: la AGPL
  *                  chiede di offrirlo a chi usa l'applicativo in rete.
- *  Versione .....: 0.16.0
+ *  Versione .....: 0.19.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -32,6 +32,7 @@ declare(strict_types=1);
  *  0.13.0 2026-12-17  D.Candela  Voci Organi sociali e Riunioni nel gruppo Associazione.
  *  0.15.0 2026-12-17  D.Candela  Voce «Tesseramenti» per gli admin.
  *  0.16.0 2026-12-17  D.Candela  La Contabilità nel menu di tutti (in lettura per i soci).
+ *  0.19.0 2026-12-17  D.Candela  Voce «Archivio documenti» nel gruppo Associazione.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -67,6 +68,7 @@ if ($utente !== null && !$utente['deve_cambiare_password']) {
     }
     $gruppi['Associazione']['organi'] = ['Organi sociali', 'bi-diagram-3'];
     $gruppi['Associazione']['riunioni'] = ['Assemblee e riunioni', 'bi-calendar-event'];
+    $gruppi['Associazione']['archivio'] = ['Archivio documenti', 'bi-archive'];
     if (Rimborsi::accessibile()) {
         $gruppi['Associazione']['rimborsi'] = ['Rimborsi spese', 'bi-receipt-cutoff'];
     }

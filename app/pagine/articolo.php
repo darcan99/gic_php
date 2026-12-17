@@ -12,7 +12,7 @@ declare(strict_types=1);
  *                  Dalla 0.6.0 anche la sezione «Attività e progetti»:
  *                  dove è in giro l'articolo e tutti i suoi movimenti su
  *                  attività e progetti (MaterialeArticoloTab).
- *  Versione .....: 0.17.0
+ *  Versione .....: 0.19.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -21,6 +21,7 @@ declare(strict_types=1);
  *  0.6.0  2026-12-16  D.Candela  Sezione «Attività e progetti».
  *  0.11.0 2026-12-17  D.Candela  Per l'admin, le note spese con cui l'articolo è stato acquistato. Anno di acquisto e spesa d'acquisto. I carichi dei rimborsi rimandano alla nota.
  *  0.17.0 2026-12-17  D.Candela  Vita della tipologia, anno di scadenza e segno «scaduto/in scadenza»; motivo degli scarichi.
+ *  0.19.0 2026-12-17  D.Candela  Riquadro «Documenti» collegati all'articolo (schede tecniche, DPI).
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -113,6 +114,8 @@ $c = rawurlencode($codice);
     <span class="badge fs-6 <?= $a['disponibilita'] > 0 ? 'text-bg-success' : 'text-bg-danger' ?>">Disponibilità: <?= (int) $a['disponibilita'] ?></span>
   </div>
 </div>
+
+<?php $dcTipo = 'articolo'; $dcId = $codice; $dcPuoCaricare = Permessi::isAdmin(); require GIC_ROOT . '/app/view/documenti-collegati.php'; ?>
 
 <section class="mb-4" data-gic="attivita-progetti">
 <h2 class="h5">Attività e progetti</h2>

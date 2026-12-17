@@ -34,13 +34,14 @@ declare(strict_types=1);
  *                             riunioni convocate, agli aventi diritto con
  *                             l'indirizzo; di norma solo a chi non l'ha
  *                             ancora ricevuta.
- *  Versione .....: 0.14.0
+ *  Versione .....: 0.19.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.13.0 2026-12-17  D.Candela  Prima stesura.
  *  0.14.0 2026-12-17  D.Candela  Invio della convocazione per email ai soci con l'indirizzo (R-RIU-7).
+ *  0.19.0 2026-12-17  D.Candela  Una riunione con documenti in archivio non si elimina (R-ARCH-6).
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -335,6 +336,7 @@ final class Riunioni
         if ($r['verbale_chiuso_il'] !== null) {
             throw new RegolaEccezione('Il verbale è chiuso e numerato: la riunione non si elimina.');
         }
+        Archivio::bloccaSeCollegati('riunione', $id, 'La riunione');
         Db::esegui('DELETE FROM riunioni WHERE id_riunione = ?', [$id]);
     }
 

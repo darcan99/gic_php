@@ -17,7 +17,7 @@ declare(strict_types=1);
  *                  Niente finestre modali: i piccoli moduli si aprono con
  *                  <details>, che funziona senza JavaScript e con la CSP
  *                  che vieta gli script nella pagina.
- *  Versione .....: 0.18.0
+ *  Versione .....: 0.19.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -27,6 +27,7 @@ declare(strict_types=1);
  *  0.13.0 2026-12-17  D.Candela  Cariche sociali del socio.
  *  0.15.0 2026-12-17  D.Candela  Codice socio, foto, dati anagrafici completi, iscrizioni a SSI, CAI e altri enti.
  *  0.18.0 2026-12-17  D.Candela  Pulsante «Tesserino» per l'admin e per il socio stesso.
+ *  0.19.0 2026-12-17  D.Candela  Riquadro «Documenti» collegati al socio (archivio).
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -241,6 +242,10 @@ $e = static fn($v): string => Testo::esc($v === null ? null : (string) $v);
       <?php endif; ?>
       </div>
     </section>
+
+    <?php if ($admin || $mio): ?>
+    <?php $dcTipo = 'socio'; $dcId = (string) $id; $dcPuoCaricare = true; require GIC_ROOT . '/app/view/documenti-collegati.php'; ?>
+    <?php endif; ?>
 
     <?php if ($admin || $mio): ?>
     <section class="card mb-4" id="iscrizioni" data-gic="iscrizioni">

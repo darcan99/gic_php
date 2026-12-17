@@ -9,7 +9,7 @@ declare(strict_types=1);
  *                  aggiorna quelli già installati. La usa l'installazione dal
  *                  browser, per chi non ha accesso a phpMyAdmin o alla riga
  *                  di comando, e index.php a ogni richiesta (aggiorna()).
- *  Versione .....: 0.17.0
+ *  Versione .....: 0.19.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -23,13 +23,14 @@ declare(strict_types=1);
  *  0.14.0 2026-12-17  D.Candela  Script 006 delle email.
  *  0.15.0 2026-12-17  D.Candela  Script 007 dell'anagrafica e dei tesseramenti.
  *  0.17.0 2026-12-17  D.Candela  Aggiornamento 008: motivo degli scarichi e vita delle tipologie.
+ *  0.19.0 2026-12-17  D.Candela  009_archivio.sql: 43 tabelle.
  * ============================================================================
  */
 
 final class Schema
 {
     /** Numero di tabelle che gli script creano: lo controlla l'installazione. */
-    public const TABELLE = 41;
+    public const TABELLE = 43;
 
     /**
      * Gli aggiornamenti dopo il primo script: file → una tabella che lo
@@ -44,6 +45,7 @@ final class Schema
         '006_email.sql'       => 'email_invii',
         '007_anagrafica.sql'  => 'soci_riservati.foto_file',
         '008_magazzino.sql'   => 'carico_scarico_magazzino.nota_scarico',
+        '009_archivio.sql'    => 'documenti',
     ];
 
     /** Quante tabelle ha già il database collegato. */

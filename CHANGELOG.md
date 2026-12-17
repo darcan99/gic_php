@@ -1,5 +1,36 @@
 # Cronologia
 
+## 0.19.0 — 2026-12-17
+
+Archivio documenti in locale. Dettagli in `docs/ANALISI.md` §25.
+
+- **File ordinati sul server**: `dati/archivio/<cartella>/<anno>/<titolo>-<codice>.<est>`.
+  Chi apre la cartella senza il programma trova già tutto in ordine. Se
+  cambiano cartella, anno o titolo, il file si sposta; le cartelle rimaste
+  vuote spariscono.
+- **Cartelle configurabili** (Archivio → Cartelle): otto già pronte (verbali,
+  statuto, attività e rilievi, materiale e DPI, contabilità, documenti dei
+  soci, corrispondenza, altro). Le «riservate» fanno nascere i documenti
+  visibili ai soli admin.
+- **Chi vede cosa**: i documenti «per tutti i soci» li consulta ogni socio;
+  quelli «solo admin» no. Un documento collegato a un socio (certificato
+  medico, autocertificazione, attestato) lo vedono solo gli admin e lui.
+- **Collegamenti**: riquadro «Documenti» nelle schede di socio, articolo di
+  magazzino (schede tecniche, DPI) e riunione (verbale firmato).
+- **Il socio** carica i propri documenti sulla sua scheda e può modificare o
+  eliminare quelli che ha caricato lui.
+- **File ammessi**: PDF, immagini, testi e fogli di calcolo, ZIP/7z, rilievi
+  e tracce (DXF, KML, GPX, Therion, Compass, Visual Topo), fino a 50 MB (o
+  meno, se PHP ha limiti più bassi). Il contenuto si controlla: niente pagine
+  web o PHP travestiti, niente doppioni. PDF e immagini si aprono nel
+  browser, il resto si scarica.
+- **Collegamento esterno** al posto del file o insieme (es. Google Drive).
+- **Scarica tutto (ZIP)**: le stesse cartelle del server con `indice.csv`.
+  La copia di sicurezza JSON non contiene i file, e l'importazione lascia
+  l'archivio com'è.
+- Soci, articoli e riunioni con documenti collegati non si eliminano.
+- Schema `009_archivio.sql` (43 tabelle). Demo con sette documenti.
+
 ## 0.18.0 — 2026-12-17
 
 Tesserino del socio. Dettagli in `docs/ANALISI.md` §24.

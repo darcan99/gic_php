@@ -19,7 +19,7 @@ declare(strict_types=1);
  *                  (predefinito gic_demo) se ci sono già.
  *                  Accessi: admin@demo.it / Demo-Admin-1 (amministratore),
  *                  anna@demo.it / Demo-Socio-1 (socia).
- *  Versione .....: 0.17.0
+ *  Versione .....: 0.19.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -30,6 +30,7 @@ declare(strict_types=1);
  *  0.14.0 2026-12-17  D.Candela  Indirizzi email dei soci su example.org, dominio riservato agli esempi.
  *  0.15.0 2026-12-17  D.Candela  Codici socio, dati anagrafici con codici fiscali calcolati, iscrizioni SSI e CAI su due anni.
  *  0.17.0 2026-12-17  D.Candela  Vita delle tipologie, due corde scadute o in scadenza, motivo degli scarichi.
+ *  0.19.0 2026-12-17  D.Candela  Archivio: verbale firmato, statuto, bilancio, scheda tecnica, certificato e rilievo.
  * ============================================================================
  */
 
@@ -290,7 +291,33 @@ $admin->post('index.php?p=riunione-modulo', ['chi' => 'assemblea', 'prima_data' 
     'seconda_data' => date('Y-m-d', strtotime('+31 days')), 'seconda_ora' => '20:30', 'luogo' => 'Sede sociale, via delle Grotte 1',
     'punti' => "Programma delle attività " . ($Y + 1) . "\nQuota associativa " . ($Y + 1) . "\nVarie ed eventuali"]);
 
+// ------------------------------------------------------------- archivio
+$pdfDemo = static fn(string $t): string => "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n"
+    . "3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj\n"
+    . "4 0 obj<</Length " . (strlen($t) + 40) . ">>stream\nBT /F1 18 Tf 60 760 Td (" . $t . ") Tj ET\nendstream endobj\n5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\n"
+    . "trailer<</Root 1 0 R>>\n%%EOF\n";
+$cartellaDemo = static fn(string $c): string => (string) $db->query("SELECT id_cartella FROM archivio_cartelle WHERE codice = '$c'")->fetchColumn();
+$carica = static function (array $campi, string $nome, string $contenuto, string $tipo = 'application/pdf', string $dove = '') use ($admin): void {
+    $url = 'index.php?p=documento-modulo' . $dove;
+    $admin->get($url);
+    $admin->postFile($url, $campi + ['azione' => 'salva', 'anno' => '', 'data_documento' => '', 'descrizione' => '', 'visibilita' => '', 'collegamento' => '', 'rif_tipo' => '', 'rif_id' => ''],
+        'file', $nome, $contenuto, $tipo);
+};
+$carica(['titolo' => "Verbale firmato assemblea aprile $Y", 'id_cartella' => $cartellaDemo('verbali'), 'data_documento' => "$Y-04-17", 'rif_tipo' => 'riunione', 'rif_id' => $a1,
+    'descrizione' => 'Scansione del verbale con le firme di presidente e segretario.'], 'verbale-firmato.pdf', $pdfDemo("Verbale assemblea $Y - firmato"), 'application/pdf', '&rif_tipo=riunione&rif_id=' . rawurlencode($a1));
+$carica(['titolo' => 'Statuto sociale', 'id_cartella' => $cartellaDemo('statuto'), 'data_documento' => '2019-05-11',
+    'descrizione' => 'Testo approvato dall\'assemblea straordinaria; registrato all\'Agenzia delle Entrate.'], 'statuto.pdf', $pdfDemo('Statuto del Gruppo Speleologico Demo'));
+$carica(['titolo' => 'Regolamento della scuola di speleologia', 'id_cartella' => $cartellaDemo('statuto'), 'anno' => (string) ($Y - 1),
+    'collegamento' => 'https://drive.google.com/file/d/esempio/view'], 'regolamento.pdf', $pdfDemo('Regolamento della scuola'));
+$carica(['titolo' => "Rendiconto $P firmato", 'id_cartella' => $cartellaDemo('contabilita'), 'data_documento' => "$Y-04-17"], 'rendiconto.pdf', $pdfDemo("Rendiconto $P"));
+$carica(['titolo' => 'Scheda tecnica Patron Plus', 'id_cartella' => $cartellaDemo('materiale'), 'anno' => '2024', 'rif_tipo' => 'articolo', 'rif_id' => 'CRDSTT0202024'],
+    'scheda-patron.pdf', $pdfDemo('Teufelberger Patron Plus - istruzioni'), 'application/pdf', '&rif_tipo=articolo&rif_id=CRDSTT0202024');
+$carica(['titolo' => "Certificato medico $Y", 'id_cartella' => $cartellaDemo('soci'), 'data_documento' => "$Y-01-20", 'rif_tipo' => 'socio', 'rif_id' => '2'],
+    'certificato.pdf', $pdfDemo('Certificato di idoneita - Bianchi Anna'), 'application/pdf', '&rif_tipo=socio&rif_id=2');
+$carica(['titolo' => 'Rilievo Grotta del Cervo', 'id_cartella' => $cartellaDemo('attivita'), 'anno' => (string) $P, 'descrizione' => 'Poligonale Therion del ramo nuovo.'],
+    'cervo.th', "encoding utf-8\nsurvey cervo -title \"Grotta del Cervo\"\n  centreline\n    data normal from to length compass clino\n    1 2 5.20 120 -10\n    2 3 7.85 95 -35\n  endcentreline\nendsurvey\n", 'text/plain');
+
 $conta = static fn(string $t): int => (int) $db->query("SELECT COUNT(*) FROM $t")->fetchColumn();
-printf("Demo pronta: %s\n  soci %d · articoli %d · attività %d · movimenti %d · ricevute %d · note spese %d · cariche %d · riunioni %d\n",
-    $base, $conta('soci'), $conta('materiale'), $conta('attivita'), $conta('contabilita_movimenti'), $conta('ricevute'), $conta('note_spese'), $conta('cariche'), $conta('riunioni'));
+printf("Demo pronta: %s\n  soci %d · articoli %d · attività %d · movimenti %d · ricevute %d · note spese %d · cariche %d · riunioni %d · documenti %d\n",
+    $base, $conta('soci'), $conta('materiale'), $conta('attivita'), $conta('contabilita_movimenti'), $conta('ricevute'), $conta('note_spese'), $conta('cariche'), $conta('riunioni'), $conta('documenti'));
 echo "  admin@demo.it / Demo-Admin-1 (amministratore) · anna@demo.it / Demo-Socio-1 (socia)\n";

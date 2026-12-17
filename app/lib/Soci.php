@@ -17,7 +17,7 @@ declare(strict_types=1);
  *                  nell'originale le teneva insieme il trigger, qui la
  *                  transazione, così un errore a metà non lascia un socio
  *                  attivo senza periodo aperto.
- *  Versione .....: 0.15.0
+ *  Versione .....: 0.19.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -26,6 +26,7 @@ declare(strict_types=1);
  *  0.11.0 2026-12-17  D.Candela  Un socio con note spese non si elimina.
  *  0.13.0 2026-12-17  D.Candela  Un socio con cariche o presenze alle riunioni non si elimina.
  *  0.15.0 2026-12-17  D.Candela  Codice socio, anagrafica completa con il controllo del codice fiscale (R-SOCI-7), foto (R-SOCI-8); un socio con iscrizioni agli enti non si elimina.
+ *  0.19.0 2026-12-17  D.Candela  Un socio con documenti in archivio non si elimina (R-ARCH-6).
  * ============================================================================
  */
 
@@ -368,6 +369,7 @@ final class Soci
         if ($label === null) {
             throw new RegolaEccezione('Socio non trovato.');
         }
+        Archivio::bloccaSeCollegati('socio', (string) $idSocio, "Il socio $label");
         $dove = [];
         foreach (['id_attivita' => 'attività', 'id_uscita' => 'uscite di progetto',
                   'id_progetto' => 'progetti', 'id_pianificazione' => 'pianificazione'] as $colonna => $nome) {

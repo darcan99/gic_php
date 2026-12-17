@@ -1178,3 +1178,46 @@ Pagina `index.php?p=tesserino` (grezza, da stampare), classe `Tesserini`.
   verifica; si valuterà a parte.
 
 Prove: `prove/prova-anagrafica.php` sezione 5b.
+
+## 25. Archivio documenti (0.19.0)
+
+Richiesta di Dario: un archivio dove appoggiare i file, prima in locale e
+con i file organizzati; Google Drive eventualmente dopo.
+
+### Schema (`database/009_archivio.sql`)
+
+- `archivio_cartelle`: codice (nome della cartella sul disco, minuscole e
+  trattini, immutabile), nome, posizione, riservata.
+- `documenti`: cartella, anno, titolo, descrizione, data, visibilità
+  (`soci`/`admin`), collegamento libero `rif_tipo`/`rif_id` (socio, articolo,
+  riunione: senza chiave esterna), percorso del file, nome originale, tipo,
+  peso, impronta SHA-256, collegamento esterno, chi l'ha caricato e quando.
+  Un CHECK vuole il file o il collegamento.
+
+### Regole (`app/lib/Archivio.php`)
+
+- **R-ARCH-1** il codice della cartella non cambia; una cartella con
+  documenti non si elimina.
+- **R-ARCH-2** l'admin vede tutto; il socio i documenti `soci` non legati a
+  un socio e quelli legati a sé. Un documento legato a un socio è sempre
+  `admin`.
+- **R-ARCH-3** estensioni ammesse (elenco chiuso); firma del contenuto per
+  PDF, immagini e formati ZIP; rifiutati PHP, HTML, SVG; niente doppioni
+  (impronta). Il tipo con cui si serve viene dall'estensione; in linea solo
+  PDF e immagini, con `nosniff` e CSP `sandbox`.
+- **R-ARCH-4** il socio carica solo sulla propria scheda e modifica solo ciò
+  che ha caricato lui.
+- **R-ARCH-5** percorso `<cartella>/<anno>/<slug del titolo>-<8 esadecimali>.<est>`;
+  il file segue la scheda quando cambiano cartella, anno o titolo; sostituito
+  o eliminato, il vecchio si cancella e le cartelle vuote spariscono.
+- **R-ARCH-6** socio, articolo o riunione con documenti non si eliminano.
+
+### Copie di sicurezza
+
+La copia JSON contiene le schede ma non i file; l'importazione non tocca
+l'archivio (`NON_DATI`). I file si salvano con «Scarica tutto (ZIP)», che
+riproduce le cartelle del server e aggiunge `indice.csv`.
+
+### Prove
+
+`prove/prova-archivio.php` (45 verifiche); `strumenti/prova_schema.php`.

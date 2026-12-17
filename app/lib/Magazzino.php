@@ -18,7 +18,7 @@ declare(strict_types=1);
  *                  stesso, con un avviso, come nell'originale: chi rottama
  *                  il materiale lo sta guardando, il conteggio può essere
  *                  quello sbagliato.
- *  Versione .....: 0.17.0
+ *  Versione .....: 0.19.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -27,6 +27,7 @@ declare(strict_types=1);
  *  0.6.0  2026-12-16  D.Candela  sqlArticoli() per la movimentazione.
  *  0.11.0 2026-12-17  D.Candela  Carichi dei rimborsi protetti; un articolo in una nota spese non si elimina. Anno di acquisto e spesa d'acquisto dell'articolo.
  *  0.17.0 2026-12-17  D.Candela  Motivo degli scarichi (R-MAG-4) e scadenza degli articoli dalla vita della tipologia (R-MAG-5).
+ *  0.19.0 2026-12-17  D.Candela  Un articolo con documenti in archivio non si elimina (R-ARCH-6).
  * ============================================================================
  */
 
@@ -323,6 +324,7 @@ final class Magazzino
         if (Db::valore('SELECT 1 FROM materiale WHERE codice_articolo = ?', [$codice]) === null) {
             throw new RegolaEccezione('Articolo non trovato.');
         }
+        Archivio::bloccaSeCollegati('articolo', $codice, "L'articolo $codice");
         $n = (int) Db::valore(
             'SELECT (SELECT COUNT(*) FROM carico_scarico_magazzino WHERE codice_articolo = :a)
                   + (SELECT COUNT(*) FROM dettaglio_trasferimento_attivita WHERE codice_articolo = :b)

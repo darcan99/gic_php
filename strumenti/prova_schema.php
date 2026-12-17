@@ -1,13 +1,6 @@
 <?php
 declare(strict_types=1);
 /**
- *  0.10.0 2026-12-17  D.Candela  Vincoli di 002_contabilita.sql.
- *  0.11.0 2026-12-17  D.Candela  Vincoli di 003_rimborsi.sql.
- *  0.12.0 2026-12-17  D.Candela  Vincoli di 004_autocertificazioni.sql.
- *  0.13.0 2026-12-17  D.Candela  Vincoli di 005_organi.sql.
- *  0.14.0 2026-12-17  D.Candela  Vincoli di 006_email.sql.
- *  0.15.0 2026-12-17  D.Candela  Vincoli di 007_anagrafica.sql.
- *  0.17.0 2026-12-17  D.Candela  Vincoli di 008_magazzino.sql.
  * ============================================================================
  *  GIC-PHP — Gestionale per gruppi speleologici
  * ============================================================================
@@ -20,9 +13,19 @@ declare(strict_types=1);
  *                  Uso (mai su un database di produzione):
  *                    php strumenti/prova_schema.php HOST PORTA UTENTE [PASSWORD]
  *                  L'utente deve poter creare ed eliminare database.
- *  Versione .....: 0.10.0
+ *  Versione .....: 0.19.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
+ * ----------------------------------------------------------------------------
+ *  CRONOLOGIA
+ *  0.10.0 2026-12-17  D.Candela  Vincoli di 002_contabilita.sql.
+ *  0.11.0 2026-12-17  D.Candela  Vincoli di 003_rimborsi.sql.
+ *  0.12.0 2026-12-17  D.Candela  Vincoli di 004_autocertificazioni.sql.
+ *  0.13.0 2026-12-17  D.Candela  Vincoli di 005_organi.sql.
+ *  0.14.0 2026-12-17  D.Candela  Vincoli di 006_email.sql.
+ *  0.15.0 2026-12-17  D.Candela  Vincoli di 007_anagrafica.sql.
+ *  0.17.0 2026-12-17  D.Candela  Vincoli di 008_magazzino.sql.
+ *  0.19.0 2026-12-17  D.Candela  Vincoli di 009_archivio.sql; cronologia rimessa al suo posto.
  * ============================================================================
  */
 
@@ -348,6 +351,22 @@ try {
     deve_riuscire($pdo, 'scarico con motivo', "INSERT INTO carico_scarico_magazzino (id_carico_scarico_materiale, carico_scarico, pezzi_rottamati, motivo_scarico) VALUES ('m1', 'Scarico', 1, 'perso')", $esito);
     deve_fallire($pdo, 'motivo inesistente', "INSERT INTO carico_scarico_magazzino (id_carico_scarico_materiale, carico_scarico, pezzi_rottamati, motivo_scarico) VALUES ('m2', 'Scarico', 1, 'rubato')", $esito);
     deve_fallire($pdo, 'un carico con motivo', "INSERT INTO carico_scarico_magazzino (id_carico_scarico_materiale, carico_scarico, pezzi_nuovi, motivo_scarico) VALUES ('m3', 'Carico', 1, 'rotto')", $esito);
+    echo "\nArchivio (009_archivio.sql)\n";
+    $sql = preg_replace('/^\s*--.*$/m', '', file_get_contents(__DIR__ . '/../database/009_archivio.sql'));
+    foreach (array_filter(array_map('trim', preg_split('/;\s*\R/', $sql))) as $istruzione) {
+        $pdo->query($istruzione)->fetchAll();
+    }
+    deve_valere($pdo, '43 tabelle; 8 cartelle pronte', "SELECT CONCAT((SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()), '-', (SELECT COUNT(*) FROM archivio_cartelle))", '43-8', $esito);
+    deve_fallire($pdo, 'codice di cartella con maiuscole', "INSERT INTO archivio_cartelle (codice, nome) VALUES ('Verbali2', 'X')", $esito);
+    deve_fallire($pdo, 'lo stesso codice due volte', "INSERT INTO archivio_cartelle (codice, nome) VALUES ('verbali', 'X')", $esito);
+    $doc = "INSERT INTO documenti (id_documento, id_cartella, anno, titolo, file_percorso, collegamento, rif_tipo, rif_id) VALUES ('%s', 1, %d, 'T', %s, %s, %s, %s)";
+    deve_riuscire($pdo, 'documento con file', sprintf($doc, 'd1', 2026, "'verbali/2026/t-1.pdf'", 'NULL', 'NULL', 'NULL'), $esito);
+    deve_riuscire($pdo, 'documento con solo il collegamento, legato a un socio', sprintf($doc, 'd2', 2026, 'NULL', "'https://x.it'", "'socio'", "'1'"), $esito);
+    deve_fallire($pdo, 'documento senza file né collegamento', sprintf($doc, 'd3', 2026, 'NULL', 'NULL', 'NULL', 'NULL'), $esito);
+    deve_fallire($pdo, 'lo stesso file due volte', sprintf($doc, 'd4', 2026, "'verbali/2026/t-1.pdf'", 'NULL', 'NULL', 'NULL'), $esito);
+    deve_fallire($pdo, 'collegamento a metà', sprintf($doc, 'd5', 2026, "'verbali/2026/t-5.pdf'", 'NULL', "'socio'", 'NULL'), $esito);
+    deve_fallire($pdo, 'anno 1800', sprintf($doc, 'd6', 1800, "'verbali/1800/t-6.pdf'", 'NULL', 'NULL', 'NULL'), $esito);
+    deve_fallire($pdo, 'cartella con documenti: non si cancella', 'DELETE FROM archivio_cartelle WHERE id_cartella = 1', $esito);
     deve_valere($pdo, '...via punti, delibere e presenze; la carica resta senza il legame', "SELECT CONCAT((SELECT COUNT(*) FROM riunioni_punti), (SELECT COUNT(*) FROM delibere), (SELECT COUNT(*) FROM presenze), (SELECT COUNT(*) FROM cariche WHERE id_riunione IS NULL), (SELECT COUNT(*) FROM email_invii WHERE id_riunione IS NULL))", '00011', $esito);
 } finally {
     $pdo->exec("DROP DATABASE IF EXISTS `$nomeDb`");

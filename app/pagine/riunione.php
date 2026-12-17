@@ -10,13 +10,14 @@ declare(strict_types=1);
  *                  admin registrano presenze e deleghe (con il numero
  *                  legale), scrivono il verbale con le delibere, lo
  *                  chiudono e registrano le cariche elette.
- *  Versione .....: 0.14.0
+ *  Versione .....: 0.19.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.13.0 2026-12-17  D.Candela  Prima stesura.
  *  0.14.0 2026-12-17  D.Candela  Invio della convocazione per email, con chi l'ha ricevuta e chi non ha l'indirizzo.
+ *  0.19.0 2026-12-17  D.Candela  Riquadro «Documenti» collegati alla riunione (verbale firmato, allegati).
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -165,6 +166,9 @@ $eletti = Db::righe('SELECT c.nome_socio, r.nome AS ruolo, o.nome AS organo FROM
   <?php foreach ($r['presenze'] as $p): ?><li><?= $e($p['nome_socio']) ?><?= $p['modo'] === 'delega' ? ' — per delega a ' . $e($p['nome_delegato'] ?? '?') : '' ?></li><?php endforeach; ?>
 </ul>
 <?php endif; ?>
+
+<div class="mt-4"></div>
+<?php $dcTipo = 'riunione'; $dcId = $id; $dcPuoCaricare = Permessi::isAdmin(); require GIC_ROOT . '/app/view/documenti-collegati.php'; ?>
 
 <?php if ($eletti !== []): ?>
 <h2 class="h5 mt-4">Cariche elette in questa riunione</h2>
