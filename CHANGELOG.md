@@ -1,5 +1,13 @@
 # Cronologia
 
+## 0.12.1 — 2026-12-17
+
+- **Menu laterale** al posto della barra con diciassette voci in fila: le
+  voci sono raggruppate per area (Uscite e attività, Magazzino,
+  Associazione, Amministrazione) e la pagina aperta è evidenziata. Sotto i
+  992 px il menu diventa un pannello che si apre con il pulsante in alto.
+  La barra in alto tiene solo logo, utente ed «Esci».
+
 ## 0.12.0 — 2026-12-17
 
 Rimborsi ai volontari senza scontrino, su autocertificazione (art. 17,

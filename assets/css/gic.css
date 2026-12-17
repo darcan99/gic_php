@@ -5,7 +5,7 @@
  *  Descrizione ..: Stile proprio sopra Bootstrap. I quattro colori del gruppo
  *                  arrivano come variabili CSS dal layout, letti dalla
  *                  configurazione.
- *  Versione .....: 0.10.0
+ *  Versione .....: 0.12.1
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ============================================================================ */
@@ -23,10 +23,55 @@
 }
 .gic-barra .navbar-brand,
 .gic-barra .nav-link { color: #fff; }
-.gic-barra .nav-link:hover,
-.gic-barra .nav-link.active { color: var(--gic-giallo); }
-.gic-barra .navbar-toggler { border-color: rgba(255, 255, 255, .5); }
-.gic-barra .navbar-toggler-icon { filter: invert(1); }
+.gic-barra .nav-link:hover { color: var(--gic-giallo); }
+.gic-apri-menu { color: #fff; font-size: 1.5rem; line-height: 1; padding: .25rem .5rem; }
+.gic-apri-menu:hover { color: var(--gic-giallo); }
+
+/* 0.12.0 — menu laterale: fisso a sinistra da 992 px, pannello a scomparsa
+   sotto. Gruppi con un titolo piccolo; la voce attiva ha lo sfondo chiaro
+   del gruppo e il filetto giallo. */
+.gic-laterale { --gic-larghezza-menu: 15rem; }
+@media (min-width: 992px) {
+  .gic-laterale {
+    width: var(--gic-larghezza-menu);
+    flex-shrink: 0;
+    background: var(--bs-tertiary-bg);
+    border-right: 1px solid var(--bs-border-color);
+    position: sticky;
+    top: var(--gic-altezza-barra, 4.25rem);
+    align-self: flex-start;
+    height: calc(100vh - var(--gic-altezza-barra, 4.25rem));
+    overflow-y: auto;
+  }
+}
+@media (max-width: 991.98px) {
+  .gic-laterale { --bs-offcanvas-width: 17rem; }
+}
+.gic-gruppo {
+  font-size: .72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: var(--bs-secondary-color);
+  padding: .9rem .75rem .25rem;
+}
+.gic-laterale .nav-link {
+  color: var(--bs-body-color);
+  padding: .4rem .75rem;
+  border-radius: .375rem;
+  border-left: 3px solid transparent;
+  display: flex;
+  gap: .6rem;
+  align-items: center;
+}
+.gic-laterale .nav-link .bi { color: var(--gic-blu); }
+.gic-laterale .nav-link:hover { background: var(--bs-secondary-bg); }
+.gic-laterale .nav-link.active {
+  background: var(--gic-blu-sfondo);
+  border-left-color: var(--gic-giallo);
+  font-weight: 600;
+}
+.gic-colonna { min-width: 0; }
 .gic-sottotitolo { font-size: .75rem; font-weight: 400; opacity: .8; line-height: 1; }
 .gic-logo { height: 2.25rem; width: auto; border-radius: .4rem; }
 .gic-anteprima-logo { max-height: 6rem; max-width: 100%; width: auto; align-self: flex-start; }
@@ -93,4 +138,4 @@
 table.modello-d tr.sezione td { font-weight: 600; color: var(--gic-blu); background: var(--bs-tertiary-bg); }
 table.modello-d tr.totale td { font-weight: 600; border-top: 2px solid var(--bs-border-color); }
 table.modello-d tr.avanzo td { font-weight: 600; font-style: italic; }
-table.modello-d tr.voce td:first-child { padding-left: 1rem; }
+table.modello-d tr.voce td:first-child { padding-left: 1rem; }.gic-min-0 { min-width: 0; }
