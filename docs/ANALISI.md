@@ -573,8 +573,8 @@ l'attività si elimina; alla fine si apre il progetto.
 
 ### Limiti noti
 
-- **Restano fuori** la pianificazione (il rendiconto e la pagina «Materiale
-  in giro» arrivano nella 0.7.0), le scorciatoie del menu e la procedura «Movimenta» lanciata
+- **Restano fuori** le scorciatoie del menu (pianificazione, rendiconto e
+  «Materiale in giro» sono arrivati nella 0.7.0 e nella 0.9.0) e la procedura «Movimenta» lanciata
   dalla scheda dell'articolo.
 - **Un trasferimento non cambia destinazione**: non c'è un modulo per
   spostarlo, quindi R-GIRO controlla sempre una sola attività o un solo
@@ -678,3 +678,57 @@ magazzinieri, utenze, fine.
 | Passo «Utenze» | dalla scheda del socio | dalla pagina Utenze | in GIC-PHP le utenze si creano lì (§8) |
 | Promemoria finali | pausa di Supabase, `integrita_dati.sql` | copie dell'hosting (i loghi in `dati/` non sono nelle copie dell'app) | su un hosting PHP i rischi sono altri |
 | Benvenuto | — | segnala l'importazione da Gestionale Speleo su Supabase | chi arriva dall'originale parte da lì |
+
+---
+
+## 15. Pianificazione (0.9.0)
+
+Riproduce `Pianificazione.tsx` e `esportaPianificazione.ts` in
+`app/lib/Pianificazione.php` e nelle pagine `pianificazione*.php`.
+
+- **Elenco** con ricerca (anche su partecipanti, catasto, progetto,
+  materiale extra) e filtri per stato, tipo e priorità. Di serie «da fare»
+  (programmate e da pianificare); «da registrare» sono le programmate con la
+  data passata. Ordine dell'originale: prima le voci future dalla più vicina,
+  poi quelle senza data per priorità e luogo, in fondo le passate.
+- **Scheda** con «Apri in mappa» (gradi decimali e UTM, stessa conversione
+  dell'originale), materiale con «serve / già sul posto / da portare» e i
+  disponibili a magazzino; precedente e successiva nell'ordine dell'elenco
+  filtrato. Azioni: Registra come…, Modifica, Stampa scheda, Annulla uscita /
+  Riporta in programma, Elimina.
+- **R-PIAN-1** in `Pianificazione::statoCoerente()`: senza data
+  «programmata» diventa «da pianificare», con la data il contrario;
+  un'annullata resta annullata. **R-COMP-1**: il compilatore è chi crea.
+- **Materiale da magazzino**: solo un promemoria, non prenota niente.
+  «Già sul posto» è il materiale in giro nel progetto collegato
+  (`materiale_in_loco_progetto_v` dell'originale).
+- **«Registra come…»**: attività, uscita del progetto collegato (R-USC-1)
+  oppure uscita di un progetto nuovo o esistente (attività creata e subito
+  trasformata, R-TRAS-1). Poi la voce si toglie. Nell'originale erano più
+  chiamate separate, con il rischio di un'attività orfana o di una voce
+  rimasta; qui è **una sola transazione** (per questo `Db::transazione()` è
+  diventata annidabile).
+- **CSV** con le colonne dell'originale; **programma di un periodo** (A4
+  orizzontale) e **scheda** (A4 verticale, con le caselle per preparare il
+  materiale) come pagine da stampare.
+
+### Difetto trovato dalle prove
+
+`Partecipanti::sqlNomi()` chiamava `p` la tabella dei partecipanti: una query
+che chiamasse `p` anche la propria tabella confrontava la colonna con se
+stessa, e ogni voce mostrava i partecipanti di tutte. Attività e progetti non
+ne erano toccati (usano altri alias); ora gli alias sono `gic_nomi_p` e
+`gic_nomi_s`, e la prova controlla che ogni voce mostri solo i suoi.
+
+### Differenze dall'originale, dichiarate
+
+| Cosa | Originale | GIC-PHP | Perché |
+|---|---|---|---|
+| Moduli | finestre sopra la pagina | pagine a sé | funziona senza JavaScript |
+| Righe di materiale nel modulo | aggiunte una alla volta con «+» | righe già scelte (con «togli») e tre righe vuote; «Salva e aggiungi altro materiale» per averne altre | senza script |
+| «Cancella la data» | pulsante che svuota le date | si svuotano i campi data | R-PIAN-1 rimette lo stato da sé |
+| Registrazione | più chiamate separate | una transazione | niente attività orfane né voci rimaste |
+| PDF del programma e della scheda | jsPDF | pagine «Stampa o salva in PDF» | niente librerie, stesso contenuto |
+| Disponibili a magazzino nella scheda | no | sì, in rosso se non bastano | il dato c'è e serve a preparare l'uscita |
+| Pianificate nel calendario del rendiconto | testo | link alla scheda | comodo |
+| Scorciatoia «Nuova attività pianificata» dal menu | sì | no | le scorciatoie del menu restano fuori (§12) |

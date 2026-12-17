@@ -1,5 +1,24 @@
 # Cronologia
 
+## 0.9.0 — 2026-12-17
+
+Pianificazione delle uscite: con questa versione la conversione
+dell'originale è completa. Dettagli e differenze in `docs/ANALISI.md` §15.
+
+- **Elenco** con ricerca e filtri (da fare, da registrare, stati, tipo,
+  priorità), nell'ordine dell'originale; CSV.
+- **Scheda** con mappa, materiale da portare (meno quello già sul posto nel
+  progetto collegato), annulla / riporta in programma, elimina.
+- **Modulo** con partecipanti previsti, progetto, materiale da magazzino come
+  promemoria, coordinate e catasto.
+- **«Registra come…»**: attività, uscita del progetto collegato o di un
+  progetto nuovo o esistente, in una sola transazione.
+- **Stampe**: programma di un periodo e scheda con le caselle per il
+  materiale.
+- Le pianificate nel calendario del rendiconto portano alla loro scheda.
+- Corretto: `Partecipanti::sqlNomi()` poteva mostrare i partecipanti di
+  tutte le schede se la query esterna usava l'alias `p`.
+
 ## 0.8.0 — 2026-12-16
 
 Avvio guidato. Dettagli e differenze dall'originale in `docs/ANALISI.md` §14.

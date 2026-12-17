@@ -8,7 +8,7 @@ declare(strict_types=1);
  *  Descrizione ..: Pagina iniziale. Per ora dice chi sei e cosa puoi fare
  *                  nel magazzino (F-04): è anche il modo di controllare a
  *                  colpo d'occhio che i permessi siano quelli attesi.
- *  Versione .....: 0.6.0
+ *  Versione .....: 0.9.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -17,6 +17,7 @@ declare(strict_types=1);
  *  0.3.0  2026-12-16  D.Candela  I soci non sono più «in arrivo».
  *  0.4.0  2026-12-16  D.Candela  Il magazzino non è più «in arrivo».
  *  0.6.0  2026-12-16  D.Candela  Attività e progetti non sono più «in arrivo».
+ *  0.9.0  2026-12-16  D.Candela  Tolto l'avviso «la pianificazione arriverà».
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -52,4 +53,3 @@ $admin = Permessi::isAdmin();
     <?php endforeach; ?>
   </ul>
 </div>
-<p class="small text-body-secondary mt-2">La pianificazione delle uscite arriverà in una prossima versione.</p>

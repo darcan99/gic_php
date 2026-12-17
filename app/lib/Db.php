@@ -9,12 +9,13 @@ declare(strict_types=1);
  *
  *                  Tutte le query passano da qui con parametri legati: non
  *                  si concatena mai un valore dentro l'SQL.
- *  Versione .....: 0.2.0
+ *  Versione .....: 0.9.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.2.0  2026-12-16  D.Candela  Prima stesura.
+ *  0.9.0  2026-12-16  D.Candela  transazione() annidabile.
  * ============================================================================
  */
 
@@ -100,6 +101,11 @@ final class Db
      * lancia. Le regole controllate "a fine transazione" (R-GIRO-1/2) vanno
      * chiamate dentro $lavoro, dopo le scritture.
      *
+     * Annidabile: dentro una transazione già aperta $lavoro gira in quella,
+     * e un errore risale fino a chi l'ha aperta, che annulla tutto. Serve a
+     * operazioni fatte di altre operazioni (registrare una voce pianificata
+     * crea un'attività, la trasforma e toglie la voce).
+     *
      * @template T
      * @param callable():T $lavoro
      * @return T
@@ -107,6 +113,9 @@ final class Db
     public static function transazione(callable $lavoro)
     {
         $pdo = self::pdo();
+        if ($pdo->inTransaction()) {
+            return $lavoro();
+        }
         $pdo->beginTransaction();
         try {
             $esito = $lavoro();

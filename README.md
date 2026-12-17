@@ -15,8 +15,8 @@ hosting condiviso: niente servizi esterni, niente Node, niente compilazione.
 magazzino, configurazione con le copie di sicurezza, attività, progetti con le
 loro uscite e movimentazione del materiale, rendiconto con CSV e stampa,
 importazione delle copie di sicurezza (anche dall'originale su Supabase).
-Avvio guidato del primo accesso per l'admin. La pianificazione delle uscite
-arriverà nella prossima versione.
+Avvio guidato del primo accesso per l'admin, pianificazione delle uscite.
+La conversione dell'originale è completa.
 
 | Parte | Stato |
 | --- | --- |
@@ -26,7 +26,7 @@ arriverà nella prossima versione.
 | Accesso, utenze e permessi | fatto, 70 prove via HTTP |
 | Soci e periodi di attività | fatto, 85 prove via HTTP |
 | Attività, progetti e uscite, con i partecipanti | fatto, 73 prove via HTTP (con la movimentazione) |
-| Pianificazione delle uscite | da fare |
+| Pianificazione delle uscite | fatta, 59 prove via HTTP |
 | Magazzino: articoli, carichi e scarichi, tipologie, magazzinieri | fatto, 84 prove via HTTP |
 | Movimentazione del materiale su attività e progetti | fatta |
 | Configurazione del gruppo (nome, colori, loghi, permessi) e copie di sicurezza | fatto, 56 prove via HTTP |

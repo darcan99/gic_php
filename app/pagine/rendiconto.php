@@ -14,12 +14,13 @@ declare(strict_types=1);
  *                  progetti si scelgono cliccando barre e righe, come
  *                  nell'originale: ogni grafico ignora il proprio filtro per
  *                  lasciar scegliere le altre voci.
- *  Versione .....: 0.7.0
+ *  Versione .....: 0.9.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.7.0  2026-12-16  D.Candela  Prima stesura.
+ *  0.9.0  2026-12-16  D.Candela  Le pianificate del calendario portano alla loro scheda.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -184,7 +185,7 @@ $urlCal = static fn(int $m, ?string $g = null): string => $e(Rendiconto::url($f,
       <li><span class="gic-punto <?= $r['origine'] === 'Attività' ? 'gic-att' : 'gic-usc' ?>"></span>
         <a href="<?= $linkRiga($r) ?>"><?= $e(($r['tipo'] ?: $r['origine']) . ($r['descrizione'] ? ' — ' . $r['descrizione'] : '') . ($r['progetto'] ? ' (' . $r['progetto'] . ')' : '')) ?></a></li>
       <?php endforeach; ?>
-      <?php foreach ($v['prev'] as $p): ?><li><span class="gic-punto gic-prev"></span> Pianificata: <?= $e($p['titolo']) ?></li><?php endforeach; ?>
+      <?php foreach ($v['prev'] as $p): ?><li><span class="gic-punto gic-prev"></span> Pianificata: <a href="index.php?p=pianificazione-scheda&amp;id=<?= $e(rawurlencode($p['id'])) ?>"><?= $e($p['titolo']) ?></a></li><?php endforeach; ?>
     </ul>
   </div>
   <?php endif; ?>

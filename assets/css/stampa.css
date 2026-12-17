@@ -3,7 +3,7 @@
  *  File .........: assets/css/stampa.css
  *  Descrizione ..: Pagine da stampare (giacenza): A4 orizzontale, righe
  *                  sottili, intestazione della tabella ripetuta su ogni foglio.
- *  Versione .....: 0.7.0
+ *  Versione .....: 0.9.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ============================================================================ */
@@ -34,3 +34,10 @@ h2 { color: var(--gic-blu, #1F3A5F); font-size: 12pt; margin: 1.2rem 0 .4rem; pa
 .barra .a { background: #FFF1A8; } .barra .u { background: #BBD6F2; }
 .barra .a, .barra .u { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 section { page-break-inside: auto; }
+
+/* 0.9.0 — pianificazione: programma (righe annullate) e scheda verticale. */
+tr.annullata td { color: #999; font-style: italic; }
+dl.campi { display: grid; grid-template-columns: 11rem 1fr; margin: 0 0 1rem; }
+dl.campi dt { font-weight: bold; color: var(--gic-blu, #1F3A5F); padding: 3px 0; border-bottom: 1px solid #ddd; }
+dl.campi dd { margin: 0; padding: 3px 0; border-bottom: 1px solid #ddd; white-space: pre-wrap; }
+.casella { display: inline-block; width: 10px; height: 10px; border: 1px solid var(--gic-blu, #1F3A5F); }

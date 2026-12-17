@@ -18,13 +18,14 @@ declare(strict_types=1);
  *                  Un partecipante si identifica con una «chiave»: «s:ID»
  *                  per un socio, «o:nome in minuscolo» per un ospite. Serve
  *                  a confrontare gli elenchi di uscita e progetto.
- *  Versione .....: 0.7.0
+ *  Versione .....: 0.9.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.6.0  2026-12-16  D.Candela  Prima stesura.
  *  0.7.0  2026-12-16  D.Candela  Anche la pianificazione (per l'importazione).
+ *  0.9.0  2026-12-16  D.Candela  Alias di sqlNomi() che non si scontrano con quelli di chi la usa.
  * ============================================================================
  */
 
@@ -73,8 +74,10 @@ final class Partecipanti
     public static function sqlNomi(string $tipo, string $colonnaScheda): string
     {
         $col = self::colonna($tipo);
-        return "(SELECT GROUP_CONCAT(COALESCE(s.label_socio, p.nome_ospite) ORDER BY p.posizione, p.id_partecipante SEPARATOR '; ')
-                   FROM partecipanti p LEFT JOIN soci s ON s.id_socio = p.id_socio WHERE p.$col = $colonnaScheda)";
+        // Alias lunghi apposta: con «p» o «s» una query che chiama la tabella
+        // esterna allo stesso modo confronterebbe la colonna con se stessa.
+        return "(SELECT GROUP_CONCAT(COALESCE(gic_nomi_s.label_socio, gic_nomi_p.nome_ospite) ORDER BY gic_nomi_p.posizione, gic_nomi_p.id_partecipante SEPARATOR '; ')
+                   FROM partecipanti gic_nomi_p LEFT JOIN soci gic_nomi_s ON gic_nomi_s.id_socio = gic_nomi_p.id_socio WHERE gic_nomi_p.$col = $colonnaScheda)";
     }
 
     /**

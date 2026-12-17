@@ -18,12 +18,13 @@ declare(strict_types=1);
  *                  l'esportazione li applica tutti.
  *
  *                  Leggere è per ogni utente collegato.
- *  Versione .....: 0.7.0
+ *  Versione .....: 0.9.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.7.0  2026-12-16  D.Candela  Prima stesura.
+ *  0.9.0  2026-12-16  D.Candela  pianificate() restituisce anche l'id, per il link nel calendario.
  * ============================================================================
  */
 
@@ -243,13 +244,13 @@ final class Rendiconto
     /**
      * Le attività pianificate e programmate dell'anno, per il calendario.
      *
-     * @return list<array{data_inizio:string,data_fine:?string,titolo:string}>
+     * @return list<array{id:string,data_inizio:string,data_fine:?string,titolo:string}>
      */
     public static function pianificate(int $anno): array
     {
-        return array_map(static fn(array $r): array => ['data_inizio' => (string) $r['data_inizio'], 'data_fine' => $r['data_fine'],
+        return array_map(static fn(array $r): array => ['id' => (string) $r['id_pianificazione'], 'data_inizio' => (string) $r['data_inizio'], 'data_fine' => $r['data_fine'],
                                                         'titolo' => (string) ($r['topos'] ?: ($r['tipo'] ?: 'senza titolo'))],
-            Db::righe("SELECT data_inizio, data_fine, topos, tipo FROM pianificazione
+            Db::righe("SELECT id_pianificazione, data_inizio, data_fine, topos, tipo FROM pianificazione
                         WHERE stato = 'programmata' AND data_inizio >= ? AND data_inizio < ? ORDER BY data_inizio",
                 ["$anno-01-01", ($anno + 1) . '-01-01']));
     }

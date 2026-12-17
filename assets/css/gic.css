@@ -5,7 +5,7 @@
  *  Descrizione ..: Stile proprio sopra Bootstrap. I quattro colori del gruppo
  *                  arrivano come variabili CSS dal layout, letti dalla
  *                  configurazione.
- *  Versione .....: 0.8.0
+ *  Versione .....: 0.9.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ============================================================================ */
@@ -85,3 +85,6 @@
 .gic-torna-avvio { position: fixed; right: 1rem; bottom: 1rem; z-index: 1030; border-radius: 2rem; padding: .6rem 1rem; font-weight: 600;
   background: var(--gic-giallo); color: var(--gic-blu); }
 .gic-torna-avvio:hover { filter: brightness(.95); background: var(--gic-giallo); color: var(--gic-blu); }
+
+/* 0.9.0 — pianificazione: priorità media. */
+.gic-badge-media { background: #fde2c4; color: #8a4b08; }
