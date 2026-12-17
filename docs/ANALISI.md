@@ -1007,3 +1007,56 @@ cariche e presenze perdono il legame.
 Le regole del numero legale e delle deleghe vanno allineate allo statuto
 dell'associazione. Il testo dell'avviso di convocazione e del verbale è un
 modello generico.
+
+## 20. Convocazioni per email (0.14.0)
+
+Seconda parte della richiesta del §19: Dario ha scelto l'invio da GIC-PHP
+con un server SMTP configurabile, non solo la stampa.
+
+### Come si invia (`Posta`)
+
+Tre modi: spento (predefinito), `mail()` di PHP (la posta dell'hosting
+condiviso, senza credenziali), SMTP. Il client SMTP è scritto a mano, senza
+librerie: `stream_socket_client`, EHLO, STARTTLS
+(`stream_socket_enable_crypto`) oppure SSL diretto, AUTH LOGIN, una
+connessione per tutta la serie di messaggi, RSET dopo un destinatario
+rifiutato. I certificati si verificano. Messaggi di solo testo, UTF-8, corpo
+in base64 (così nessuna riga comincia con un punto).
+
+| Regola | Cosa |
+| --- | --- |
+| R-MAIL-1 | Password SMTP cifrata AES-256-GCM con una chiave tratta da `sicurezza.segreto` di `config.php`; il modulo non la rimostra (vuoto = tienila); la colonna è esclusa dalle copie di sicurezza. Se il segreto cambia la password va riscritta |
+| R-MAIL-2 | Indirizzi controllati (`FILTER_VALIDATE_EMAIL`, niente `<>,;` né a capo); nomi e oggetti su una riga e codificati per intero (RFC 2047) se hanno caratteri non ASCII o speciali |
+| R-MAIL-3 | Ogni messaggio va nel registro `email_invii` con l'esito; un destinatario rifiutato non ferma gli altri; se la connessione cade si riapre |
+| R-RIU-7 | La convocazione parte per una riunione convocata (non annullata, verbale non chiuso) agli aventi diritto con l'indirizzo in `soci_riservati`; di norma solo a chi non l'ha ancora ricevuta, «di nuovo a tutti» a richiesta |
+
+L'avviso ha lo stesso contenuto della stampa (§19) e, se in Configurazione
+c'è l'indirizzo di GIC-PHP, il collegamento alla scheda della riunione.
+L'indirizzo è un'impostazione e non si ricava dalla richiesta, così
+l'intestazione Host di chi invia non finisce nelle email.
+
+### Schema (`database/006_email.sql`)
+
+`email_impostazioni` (una riga) ed `email_invii`: 39 tabelle. Il registro
+copia nome, indirizzo e oggetto; riunione e socio si legano con ON DELETE SET
+NULL.
+
+### Copie e importazione
+
+`email_impostazioni` non si importa: la posta resta quella del server su cui
+si ripristina (e la password non c'è nel file). `email_invii` segue il gruppo
+`ORGANI`.
+
+### Prove
+
+`prove/finto-smtp.php` è un server SMTP in PHP che parla in chiaro, chiede
+AUTH LOGIN, rifiuta i destinatari con «rifiuta» e salva i messaggi in file.
+`prove/prova-email.php` lo avvia su una porta a caso e controlla messaggi,
+intestazioni e registro. STARTTLS e SSL non sono provati in automatico:
+vanno provati con il server vero dell'associazione, con «Invia una email di
+prova».
+
+### Limiti
+
+Niente coda: gli invii partono nella richiesta, adatto a qualche centinaio
+di soci. Molti hosting condivisi limitano i messaggi l'ora.

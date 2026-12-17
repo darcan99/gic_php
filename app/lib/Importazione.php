@@ -32,7 +32,7 @@ declare(strict_types=1);
  *                  copia di sicurezza dei dati attuali; tutto in una
  *                  transazione con le chiavi esterne attive, quindi un
  *                  errore lascia i dati com'erano.
- *  Versione .....: 0.13.0
+ *  Versione .....: 0.14.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -41,6 +41,7 @@ declare(strict_types=1);
  *  0.10.0 2026-12-17  D.Candela  La contabilità si importa solo se il file la contiene.
  *  0.11.0 2026-12-17  D.Candela  Le note spese seguono la contabilità nell'importazione. Il legame dell'articolo alla spesa d'acquisto si rimette dopo la contabilità.
  *  0.13.0 2026-12-17  D.Candela  Organi sociali, cariche e riunioni si importano solo se il file li contiene; altrimenti si dice quanti legami ai soci si perdono.
+ *  0.14.0 2026-12-17  D.Candela  Il registro delle email segue le riunioni; le impostazioni della posta restano quelle del server.
  * ============================================================================
  */
 
@@ -66,7 +67,7 @@ final class Importazione
      * Organi sociali e riunioni (0.13.0): come la contabilità, si sostituiscono
      * solo se il file li contiene.
      */
-    public const ORGANI = ['organi_impostazioni', 'organi', 'organi_ruoli', 'riunioni', 'riunioni_punti', 'delibere', 'presenze', 'cariche'];
+    public const ORGANI = ['organi_impostazioni', 'organi', 'organi_ruoli', 'riunioni', 'riunioni_punti', 'delibere', 'presenze', 'cariche', 'email_invii'];
 
     /** Schede con partecipanti: tabella → [tipo per Partecipanti, colonna id]. */
     private const SCHEDE = [
@@ -81,7 +82,7 @@ final class Importazione
 
     /** Tabelle del file che si leggono a parte o si lasciano fuori di proposito. */
     private const NON_DATI = ['configurazione_gruppo', 'configurazione_permessi', 'partecipanti', 'utenti', 'profili_utenti',
-                              'schema_versione', 'backup_dati', 'tentativi_accesso'];
+                              'schema_versione', 'backup_dati', 'tentativi_accesso', 'email_impostazioni'];
 
     public const MAX_BYTE = 64 * 1024 * 1024;
 

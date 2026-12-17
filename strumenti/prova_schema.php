@@ -5,6 +5,7 @@ declare(strict_types=1);
  *  0.11.0 2026-12-17  D.Candela  Vincoli di 003_rimborsi.sql.
  *  0.12.0 2026-12-17  D.Candela  Vincoli di 004_autocertificazioni.sql.
  *  0.13.0 2026-12-17  D.Candela  Vincoli di 005_organi.sql.
+ *  0.14.0 2026-12-17  D.Candela  Vincoli di 006_email.sql.
  * ============================================================================
  *  GIC-PHP — Gestionale per gruppi speleologici
  * ============================================================================
@@ -303,8 +304,23 @@ try {
     deve_riuscire($pdo, 'carica valida', sprintf($carica, 'c1', '2026-04-20', 'NULL'), $esito);
     deve_fallire($pdo, 'carica che finisce prima di cominciare', sprintf($carica, 'c2', '2026-04-20', "'2026-04-19'"), $esito);
     deve_fallire($pdo, 'ruolo con cariche: non si cancella', 'DELETE FROM organi_ruoli WHERE id_ruolo = 1', $esito);
+    echo "\nEmail (006_email.sql)\n";
+    foreach (['006_email.sql', '006_email.sql'] as $file) {
+        $sql = preg_replace('/^\s*--.*$/m', '', file_get_contents(__DIR__ . '/../database/' . $file));
+        foreach (array_filter(array_map('trim', preg_split('/;\s*\R/', $sql))) as $istruzione) {
+            $pdo->query($istruzione)->fetchAll();
+        }
+    }
+    deve_valere($pdo, '39 tabelle; lo script si può ripetere senza danni',
+        "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()", 39, $esito);
+    deve_valere($pdo, 'invio spento all\'inizio', 'SELECT CONCAT(COUNT(*), modo) FROM email_impostazioni', '1spento', $esito);
+    deve_fallire($pdo, 'una seconda riga di impostazioni', 'INSERT INTO email_impostazioni (id) VALUES (2)', $esito);
+    deve_fallire($pdo, 'porta zero', 'UPDATE email_impostazioni SET smtp_porta = 0', $esito);
+    deve_fallire($pdo, 'modo inesistente', "UPDATE email_impostazioni SET modo = 'piccione'", $esito);
+    deve_riuscire($pdo, 'invio nel registro', "INSERT INTO email_invii (id_invio, tipo, id_riunione, id_socio, destinatario, oggetto, esito, inviata_il) VALUES ('e1', 'convocazione', 'a1', 1, 'mario@x.it', 'Convocazione', 'inviata', NOW())", $esito);
+    deve_fallire($pdo, 'esito inesistente', "INSERT INTO email_invii (id_invio, tipo, destinatario, oggetto, esito, inviata_il) VALUES ('e2', 'prova', 'x@x.it', 'x', 'persa', NOW())", $esito);
     deve_riuscire($pdo, 'eliminata la riunione', "DELETE FROM riunioni WHERE id_riunione = 'a1'", $esito);
-    deve_valere($pdo, '...via punti, delibere e presenze; la carica resta senza il legame', "SELECT CONCAT((SELECT COUNT(*) FROM riunioni_punti), (SELECT COUNT(*) FROM delibere), (SELECT COUNT(*) FROM presenze), (SELECT COUNT(*) FROM cariche WHERE id_riunione IS NULL))", '0001', $esito);
+    deve_valere($pdo, '...via punti, delibere e presenze; la carica resta senza il legame', "SELECT CONCAT((SELECT COUNT(*) FROM riunioni_punti), (SELECT COUNT(*) FROM delibere), (SELECT COUNT(*) FROM presenze), (SELECT COUNT(*) FROM cariche WHERE id_riunione IS NULL), (SELECT COUNT(*) FROM email_invii WHERE id_riunione IS NULL))", '00011', $esito);
 } finally {
     $pdo->exec("DROP DATABASE IF EXISTS `$nomeDb`");
 }

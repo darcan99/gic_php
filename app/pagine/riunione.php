@@ -10,12 +10,13 @@ declare(strict_types=1);
  *                  admin registrano presenze e deleghe (con il numero
  *                  legale), scrivono il verbale con le delibere, lo
  *                  chiudono e registrano le cariche elette.
- *  Versione .....: 0.13.0
+ *  Versione .....: 0.14.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.13.0 2026-12-17  D.Candela  Prima stesura.
+ *  0.14.0 2026-12-17  D.Candela  Invio della convocazione per email, con chi l'ha ricevuta e chi non ha l'indirizzo.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -53,6 +54,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             case 'riapri':
                 Riunioni::riapri($id);
                 Auth::messaggio('successo', 'Verbale riaperto: numero tolto, si può correggere.');
+                break;
+            case 'email':
+                $esito = Riunioni::inviaConvocazione($id, empty($_POST['tutti']));
+                Auth::messaggio($esito['errori'] === [] ? 'successo' : 'avviso', "Convocazione inviata a {$esito['inviate']} soci."
+                    . ($esito['errori'] !== [] ? ' Non partite: ' . implode('; ', $esito['errori']) . '.' : '')
+                    . ($esito['senza'] !== [] ? ' Senza indirizzo email: ' . implode(', ', $esito['senza']) . '.' : ''));
+                $ancora = '#email';
                 break;
             case 'annulla':
                 Riunioni::annulla($id);
@@ -210,6 +218,31 @@ $eletti = Db::righe('SELECT c.nome_socio, r.nome AS ruolo, o.nome AS organo FROM
   </form>
   <?php endif; ?>
 </section>
+
+<?php $destinatari = Riunioni::destinatari($r); if ($destinatari !== []):
+    $conEmail = array_filter($destinatari, static fn(array $d): bool => $d['email'] !== '');
+    $ricevuta = array_filter($destinatari, static fn(array $d): bool => $d['ricevuta']);
+    $senzaEmail = array_column(array_filter($destinatari, static fn(array $d): bool => $d['email'] === ''), 'nome');
+    $errori = array_filter(Posta::registro(0, $id), static fn(array $i): bool => $i['esito'] === 'errore'); ?>
+<section class="card card-body mt-4" id="email" data-gic="invio-email">
+  <h2 class="h5">Convocazione per email</h2>
+  <p class="mb-2" data-gic="conteggio-email"><?= count($destinatari) ?> aventi diritto: <?= count($conEmail) ?> con l'indirizzo, <?= count($ricevuta) ?> l'hanno già ricevuta.</p>
+  <?php if ($senzaEmail !== []): ?><p class="small text-body-secondary">Senza indirizzo nella scheda (avvisali in altro modo): <?= $e(implode(', ', $senzaEmail)) ?>.</p><?php endif; ?>
+  <?php if ($errori !== []): ?><p class="small text-danger">Invii non riusciti: <?= $e(implode('; ', array_map(static fn(array $i): string => ($i['nome'] ?? $i['destinatario']) . ' (' . $i['errore'] . ')', array_slice($errori, 0, 5)))) ?>.</p><?php endif; ?>
+  <?php if (!Posta::attiva()): ?>
+  <div class="alert alert-light border mb-0">L'invio delle email è spento: si accende in <a href="index.php?p=configurazione#email">Configurazione</a>.</div>
+  <?php else: ?>
+  <form method="post" action="index.php?p=riunione&amp;id=<?= $c ?>#email" class="d-flex flex-wrap gap-2 align-items-start"><?= $tok ?>
+    <button class="btn btn-primary btn-sm" type="submit" name="azione" value="email"<?= count($conEmail) === count($ricevuta) ? ' disabled' : '' ?>><i class="bi bi-send" aria-hidden="true"></i> Invia a chi non l'ha ancora ricevuta (<?= count($conEmail) - count($ricevuta) ?>)</button>
+  </form>
+  <?php if ($ricevuta !== []): ?>
+  <details class="mt-2"><summary class="small">Invia di nuovo a tutti (dopo una correzione della convocazione)</summary>
+    <form method="post" action="index.php?p=riunione&amp;id=<?= $c ?>#email" class="mt-2"><?= $tok ?><input type="hidden" name="tutti" value="1">
+      <button class="btn btn-outline-primary btn-sm" type="submit" name="azione" value="email">Invia a tutti i <?= count($conEmail) ?> con l'indirizzo</button></form></details>
+  <?php endif; ?>
+  <?php endif; ?>
+</section>
+<?php endif; ?>
 
 <?php
     $v = $bozzaVerbale ?? [];

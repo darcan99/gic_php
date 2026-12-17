@@ -5,7 +5,7 @@ progetti, pianificazione, magazzino del materiale (chi ha preso cosa e quando
 lo riporta), rendiconto annuale e, per le associazioni di promozione sociale,
 contabilità per cassa con le ricevute e i rimborsi spese ai soci (anche su
 autocertificazione dei volontari), organi sociali, assemblee e riunioni con i
-verbali.
+verbali e le convocazioni per email.
 
 È la riscrittura in **PHP + MySQL** di
 [Gestionale Speleo (GIC)](https://github.com/poporni/GIC-gestionale-speleo) di
@@ -22,11 +22,12 @@ Avvio guidato del primo accesso per l'admin, pianificazione delle uscite.
 La conversione dell'originale è completa. In più rispetto all'originale:
 contabilità per cassa dell'APS con il rendiconto Modello D e le ricevute,
 rimborsi spese ai soci collegati al magazzino, organi sociali e cariche,
-assemblee e riunioni con presenze, deleghe, numero legale, verbali e delibere.
+assemblee e riunioni con presenze, deleghe, numero legale, verbali e delibere,
+convocazioni per email.
 
 | Parte | Stato |
 | --- | --- |
-| Schema MySQL (`database/001_installazione.sql`, `002_contabilita.sql`, `003_rimborsi.sql`, `004_autocertificazioni.sql`, `005_organi.sql`) | fatto, 120 prove |
+| Schema MySQL (`database/001_installazione.sql`, `002_contabilita.sql`, `003_rimborsi.sql`, `004_autocertificazioni.sql`, `005_organi.sql`, `006_email.sql`) | fatto, 127 prove |
 | Mappa delle regole dell'originale (`docs/ANALISI.md`) | fatta |
 | Installazione dal browser | fatta |
 | Accesso, utenze e permessi | fatto, 70 prove via HTTP |
@@ -42,6 +43,7 @@ assemblee e riunioni con presenze, deleghe, numero legale, verbali e delibere.
 | Contabilità per cassa dell'APS (prima nota, conti, Modello D) e ricevute | fatta, 65 prove via HTTP; non c'è nell'originale |
 | Rimborsi spese ai soci (anche senza scontrino, art. 17 CTS), anno e spesa d'acquisto del materiale | fatti, 79 prove via HTTP; non c'è nell'originale |
 | Organi sociali e cariche; assemblee e riunioni con convocazione, presenze e deleghe, numero legale, verbale, delibere ed elezioni | fatti, 67 prove via HTTP; non c'è nell'originale |
+| Convocazioni per email (SMTP o posta dell'hosting) con registro degli invii | fatte, 35 prove via HTTP con un server SMTP finto; non c'è nell'originale |
 
 ## Aggiornare un'installazione
 
@@ -50,7 +52,8 @@ Si sostituiscono i file sul server lasciando `config.php` e la cartella
 0.10.0 quelle della contabilità, `database/002_contabilita.sql`; la 0.11.0
 quelle dei rimborsi e due colonne del materiale, `database/003_rimborsi.sql`;
 la 0.12.0 le colonne delle autocertificazioni, `database/004_autocertificazioni.sql`;
-la 0.13.0 organi, cariche e riunioni, `database/005_organi.sql`): non
+la 0.13.0 organi, cariche e riunioni, `database/005_organi.sql`; la 0.14.0
+impostazioni e registro delle email, `database/006_email.sql`): non
 serve phpMyAdmin. Prima di aggiornare conviene scaricare una copia di
 sicurezza da Configurazione.
 

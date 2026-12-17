@@ -1,5 +1,24 @@
 # Cronologia
 
+## 0.14.0 — 2026-12-17
+
+Convocazioni per email. Dettagli in `docs/ANALISI.md` §20.
+
+- **Configurazione → Email**: posta dell'hosting (funzione `mail()`) o un
+  server SMTP con STARTTLS o SSL, utente e password; mittente, indirizzo per
+  le risposte, indirizzo di GIC-PHP per il collegamento nelle email; email di
+  prova e ultimi invii. La password si salva cifrata con il segreto di
+  `config.php`, non si rimostra e non entra nelle copie di sicurezza.
+- **Scheda della riunione**: «Invia a chi non l'ha ancora ricevuta» manda
+  l'avviso agli aventi diritto con l'indirizzo nella scheda (soci attivi per
+  l'assemblea, componenti in carica per un organo); dice chi non ha
+  l'indirizzo e quali invii non sono riusciti. «Invia di nuovo a tutti» dopo
+  una correzione.
+- Ogni invio, riuscito o no, finisce nel registro, che segue le riunioni
+  nelle copie di sicurezza.
+- Nomi e oggetti si codificano per intero nelle intestazioni: un nome con la
+  virgola o un a capo non aggiunge destinatari.
+- **Demo**: tutti i soci hanno un indirizzo su `example.org`.
 ## 0.13.0 — 2026-12-17
 
 Organi sociali, assemblee e riunioni: modulo nuovo, non c'è nell'originale.

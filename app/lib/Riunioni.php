@@ -29,13 +29,18 @@ declare(strict_types=1);
  *                             l'ultimo verbale del libro, e chiuso non si
  *                             modifica né si elimina;
  *                    R-RIU-6  i soci leggono convocazioni e verbali chiusi;
- *                             le bozze e le modifiche sono degli admin.
- *  Versione .....: 0.13.0
+ *                             le bozze e le modifiche sono degli admin;
+ *                    R-RIU-7  la convocazione per email parte per le
+ *                             riunioni convocate, agli aventi diritto con
+ *                             l'indirizzo; di norma solo a chi non l'ha
+ *                             ancora ricevuta.
+ *  Versione .....: 0.14.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.13.0 2026-12-17  D.Candela  Prima stesura.
+ *  0.14.0 2026-12-17  D.Candela  Invio della convocazione per email ai soci con l'indirizzo (R-RIU-7).
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -534,5 +539,102 @@ final class Riunioni
             Db::esegui('UPDATE delibere SET anno = NULL, numero = NULL WHERE id_riunione = ?', [$id]);
             Db::esegui("UPDATE riunioni SET stato = 'convocata', anno = NULL, numero = NULL, aventi_diritto = NULL, verbale_chiuso_il = NULL, modificata_il = UTC_TIMESTAMP() WHERE id_riunione = ?", [$id]);
         });
+    }
+
+    // --------------------------------------------------- convocazione email
+
+    /** «martedì 16/01/2027 alle ore 20:00» */
+    public static function quando(string $dt): string
+    {
+        $giorni = ['domenica', 'lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato'];
+        return $giorni[(int) date('w', strtotime($dt))] . ' ' . Viste::data(substr($dt, 0, 10)) . ' alle ore ' . substr($dt, 11, 5);
+    }
+
+    /**
+     * Gli aventi diritto con il loro indirizzo (vuoto se non c'è) e se hanno
+     * già ricevuto la convocazione.
+     *
+     * @return list<array{id_socio:int,nome:string,email:string,ricevuta:bool}>
+     */
+    public static function destinatari(array $r): array
+    {
+        $aventi = self::aventiDiritto($r);
+        if ($aventi === []) {
+            return [];
+        }
+        $id = array_map(static fn(array $a): int => (int) $a['id_socio'], $aventi);
+        $segnaposti = implode(',', array_fill(0, count($id), '?'));
+        $email = array_column(Db::righe("SELECT id_socio, email FROM soci_riservati WHERE id_socio IN ($segnaposti)", $id), 'email', 'id_socio');
+        $ricevute = array_flip(array_map('intval', array_column(Db::righe("SELECT DISTINCT id_socio FROM email_invii WHERE id_riunione = ? AND esito = 'inviata' AND id_socio IS NOT NULL", [$r['id_riunione']]), 'id_socio')));
+        return array_map(static fn(array $a): array => ['id_socio' => (int) $a['id_socio'], 'nome' => $a['nome'],
+            'email' => trim((string) ($email[$a['id_socio']] ?? '')), 'ricevuta' => isset($ricevute[(int) $a['id_socio']])], $aventi);
+    }
+
+    public static function oggettoConvocazione(array $r): string
+    {
+        return 'Convocazione: ' . ($r['tipo'] === 'assemblea' ? mb_strtolower(self::titolo($r), 'UTF-8') : 'riunione del ' . $r['nome_organo'])
+            . ' del ' . Viste::data(substr($r['prima_convocazione'], 0, 10));
+    }
+
+    /** Il testo dell'avviso, come la stampa. */
+    public static function testoConvocazione(array $r, string $nome): string
+    {
+        $imp = Posta::impostazioni();
+        $ente = (string) (Ricevute::impostazioni()['denominazione'] ?: (Configurazione::gruppo()['nome_gruppo'] ?? ''));
+        $chi = $r['tipo'] === 'assemblea' ? "l'" . mb_strtolower(self::titolo($r), 'UTF-8') . ($ente !== '' ? " di $ente" : '') : 'la riunione del ' . $r['nome_organo'];
+        $t = "Gentile $nome,\n\nè convocata $chi\nin prima convocazione " . self::quando($r['prima_convocazione']);
+        if ($r['seconda_convocazione']) {
+            $t .= "\ne, occorrendo, in seconda convocazione " . self::quando($r['seconda_convocazione']);
+        }
+        $t .= ",\npresso " . $r['luogo'] . ".\n";
+        if ($r['collegamento']) {
+            $t .= 'Partecipazione anche a distanza: ' . $r['collegamento'] . "\n";
+        }
+        $t .= "\nOrdine del giorno:\n";
+        foreach ($r['punti'] as $i => $p) {
+            $t .= ($i + 1) . '. ' . $p['titolo'] . "\n";
+        }
+        if ($r['note_convocazione']) {
+            $t .= "\n" . $r['note_convocazione'] . "\n";
+        }
+        if ($r['tipo'] === 'assemblea') {
+            $d = (int) Organi::impostazioni()['deleghe_massime'];
+            if ($d > 0) {
+                $t .= "\nChi non può intervenire può farsi rappresentare da un altro socio con delega scritta; ogni socio può portare al più $d deleghe.\n";
+            }
+        }
+        if (!empty($imp['indirizzo_app'])) {
+            $t .= "\nDettagli e avviso da stampare (con il modulo di delega):\n" . $imp['indirizzo_app'] . '/index.php?p=riunione&id=' . rawurlencode($r['id_riunione']) . "\n";
+        }
+        return $t . "\nCordiali saluti,\n" . ($imp['mittente_nome'] ?: ($ente !== '' ? $ente : 'la segreteria')) . "\n";
+    }
+
+    /**
+     * R-RIU-7.
+     *
+     * @return array{inviate:int,errori:list<string>,senza:list<string>}
+     * @throws RegolaEccezione
+     */
+    public static function inviaConvocazione(string $id, bool $soloNuovi): array
+    {
+        Permessi::esigiAdmin();
+        self::aperta($id);
+        $r = self::scheda($id);
+        $messaggi = [];
+        $senza = [];
+        foreach (self::destinatari($r) as $d) {
+            if ($d['email'] === '' || !Posta::indirizzoValido($d['email'])) {
+                $senza[] = $d['nome'];
+            } elseif (!$soloNuovi || !$d['ricevuta']) {
+                $messaggi[] = ['a' => $d['email'], 'nome' => $d['nome'], 'id_socio' => $d['id_socio'],
+                               'oggetto' => self::oggettoConvocazione($r), 'testo' => self::testoConvocazione($r, $d['nome'])];
+            }
+        }
+        if ($messaggi === []) {
+            throw new RegolaEccezione($senza === [] || count($senza) < count(self::destinatari($r))
+                ? 'Non c\'è nessuno a cui inviarla: l\'hanno già ricevuta tutti quelli con l\'indirizzo.'
+                : 'Nessuno degli aventi diritto ha un indirizzo email nella scheda.');
+        }
+        return Posta::invia($messaggi, ['tipo' => 'convocazione', 'id_riunione' => $id]) + ['senza' => $senza];
     }
 }

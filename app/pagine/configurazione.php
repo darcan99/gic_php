@@ -10,7 +10,7 @@ declare(strict_types=1);
  *
  *                  Ogni sezione ha il suo modulo e la sua «azione»; dopo il
  *                  salvataggio si torna alla stessa sezione (ancora #…).
- *  Versione .....: 0.13.0
+ *  Versione .....: 0.14.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -21,6 +21,7 @@ declare(strict_types=1);
  *  0.10.0 2026-12-17  D.Candela  Sezione «Contabilità e ricevute».
  *  0.12.0 2026-12-17  D.Candela  Sezione dei rimborsi senza scontrino (art. 17, c. 4, CTS).
  *  0.13.0 2026-12-17  D.Candela  Collegamento a organi, ruoli e regole delle riunioni.
+ *  0.14.0 2026-12-17  D.Candela  Sezione Email: server di posta, prova di invio, ultimi invii.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -89,6 +90,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $bozzaAutocert = $_POST;
                 Rimborsi::salvaAutocert($_POST);
                 Auth::messaggio('successo', 'Regole dei rimborsi senza scontrino salvate.');
+                break;
+            case 'email':
+                $sezione = 'email';
+                $bozzaEmail = $_POST;
+                Posta::salvaImpostazioni($_POST);
+                Auth::messaggio('successo', 'Impostazioni della posta salvate.');
+                break;
+            case 'email-prova':
+                $sezione = 'email';
+                $esito = Posta::prova($testo('prova_a'));
+                if ($esito['errori'] !== []) {
+                    throw new RegolaEccezione('La prova non è partita: ' . $esito['errori'][0]);
+                }
+                Auth::messaggio('successo', 'Email di prova inviata a ' . $testo('prova_a') . ': controlla la casella (anche nella posta indesiderata).');
                 break;
             case 'crea-backup':
                 // Si scarica subito, come nell'originale: la pagina resta questa.
@@ -297,6 +312,71 @@ $importoCampo = static fn(string $v): string => str_contains($v, ',') || $v === 
     <p class="small text-body-secondary mt-3 mb-0">Le regole vanno verificate con chi segue i conti dell'associazione: GIC-PHP applica i limiti, non dà consulenza. I rimborsi forfettari restano vietati (art. 17, comma 3).</p>
     <button class="btn btn-primary mt-3" type="submit" name="azione" value="autocertificazioni">Salva</button>
   </form>
+</section>
+
+<?php
+$em = Posta::impostazioni();
+if (isset($bozzaEmail)) {
+    $em = array_merge($em, array_map(static fn($v) => is_string($v) ? $v : '', array_intersect_key($bozzaEmail, $em)));
+}
+$appCorrente = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https' : 'http') . '://' . preg_replace('/[^A-Za-z0-9.:\[\]-]/', '', (string) ($_SERVER['HTTP_HOST'] ?? 'localhost'))
+    . rtrim(str_replace('\\', '/', dirname((string) ($_SERVER['SCRIPT_NAME'] ?? '/'))), '/');
+$invii = Posta::registro(10);
+?>
+<section id="email" class="card card-body mb-4">
+  <?= $intestazione('bi-envelope', 'Email', 'Per inviare le convocazioni di assemblee e riunioni ai soci che hanno l\'indirizzo nella scheda. Con la posta dell\'hosting basta il mittente; con un server SMTP (quello della casella dell\'associazione) servono server, porta, utente e password.') ?>
+  <?= $avviso('email') ?>
+  <form method="post" action="index.php?p=configurazione#email" data-gic="email">
+    <?= Auth::campoToken() ?>
+    <div class="row g-3">
+      <div class="col-md-6"><label class="form-label" for="modo">Invio</label>
+        <select class="form-select" id="modo" name="modo"><?php foreach (Posta::MODI as $k => $t): ?><option value="<?= $k ?>"<?= $em['modo'] === $k ? ' selected' : '' ?>><?= $e($t) ?></option><?php endforeach; ?></select></div>
+      <div class="col-md-6"><label class="form-label" for="indirizzo_app">Indirizzo di GIC-PHP</label>
+        <input class="form-control" id="indirizzo_app" name="indirizzo_app" maxlength="255" value="<?= $e($em['indirizzo_app'] ?? '') ?>" placeholder="<?= $e($appCorrente) ?>">
+        <div class="form-text">Per il collegamento alla riunione nelle email. Vuoto: nessun collegamento.</div></div>
+      <div class="col-md-4"><label class="form-label" for="mittente_email">Mittente</label>
+        <input class="form-control" type="email" id="mittente_email" name="mittente_email" maxlength="254" value="<?= $e($em['mittente_email'] ?? '') ?>" placeholder="segreteria@gruppo.it"></div>
+      <div class="col-md-4"><label class="form-label" for="mittente_nome">Nome del mittente</label>
+        <input class="form-control" id="mittente_nome" name="mittente_nome" maxlength="150" value="<?= $e($em['mittente_nome'] ?? '') ?>" placeholder="<?= $e($gruppo['nome_gruppo'] ?? '') ?>"></div>
+      <div class="col-md-4"><label class="form-label" for="rispondi_a">Risposte a</label>
+        <input class="form-control" type="email" id="rispondi_a" name="rispondi_a" maxlength="254" value="<?= $e($em['rispondi_a'] ?? '') ?>" placeholder="Se diverso dal mittente"></div>
+    </div>
+    <fieldset class="border rounded p-3 mt-3"><legend class="fs-6 float-none w-auto px-1 mb-0">Server SMTP</legend>
+      <div class="row g-3">
+        <div class="col-md-5"><label class="form-label" for="smtp_host">Server</label>
+          <input class="form-control" id="smtp_host" name="smtp_host" maxlength="255" value="<?= $e($em['smtp_host'] ?? '') ?>" placeholder="smtp.esempio.it"></div>
+        <div class="col-4 col-md-2"><label class="form-label" for="smtp_porta">Porta</label>
+          <input class="form-control" inputmode="numeric" id="smtp_porta" name="smtp_porta" value="<?= $e((string) ($em['smtp_porta'] ?? 587)) ?>"></div>
+        <div class="col-8 col-md-5"><label class="form-label" for="smtp_sicurezza">Protezione</label>
+          <select class="form-select" id="smtp_sicurezza" name="smtp_sicurezza"><?php foreach (Posta::SICUREZZE as $k => $t): ?><option value="<?= $k ?>"<?= ($em['smtp_sicurezza'] ?? 'starttls') === $k ? ' selected' : '' ?>><?= $e($t) ?></option><?php endforeach; ?></select></div>
+        <div class="col-md-6"><label class="form-label" for="smtp_utente">Utente</label>
+          <input class="form-control" id="smtp_utente" name="smtp_utente" maxlength="254" autocomplete="off" value="<?= $e($em['smtp_utente'] ?? '') ?>"></div>
+        <div class="col-md-6"><label class="form-label" for="smtp_password">Password</label>
+          <input class="form-control" type="password" id="smtp_password" name="smtp_password" autocomplete="new-password" placeholder="<?= $em['ha_password'] ? 'Salvata: lascia vuoto per tenerla' : '' ?>">
+          <?php if ($em['ha_password']): ?><div class="form-check mt-1"><input class="form-check-input" type="checkbox" id="togli_password" name="togli_password" value="1"><label class="form-check-label small" for="togli_password">Togli la password salvata</label></div><?php endif; ?>
+          <div class="form-text">Si salva cifrata e non entra nelle copie di sicurezza: dopo un ripristino su un altro server va riscritta.</div></div>
+      </div>
+    </fieldset>
+    <button class="btn btn-primary mt-3" type="submit" name="azione" value="email">Salva</button>
+  </form>
+  <?php if ($em['modo'] !== 'spento'): ?>
+  <form method="post" action="index.php?p=configurazione#email" class="row g-2 align-items-end mt-3 border-top pt-3" data-gic="email-prova">
+    <?= Auth::campoToken() ?>
+    <div class="col-md-6"><label class="form-label small" for="prova_a">Invia una email di prova a</label>
+      <input class="form-control" type="email" id="prova_a" name="prova_a" required value="<?= $e(Auth::utente()['email'] ?? '') ?>"></div>
+    <div class="col-md-3"><button class="btn btn-outline-primary w-100" type="submit" name="azione" value="email-prova"><i class="bi bi-send" aria-hidden="true"></i> Prova</button></div>
+  </form>
+  <?php endif; ?>
+  <?php if ($invii !== []): ?>
+  <details class="mt-3"><summary class="small">Ultimi invii</summary>
+    <ul class="list-group list-group-flush small mt-2" data-gic="registro-email">
+      <?php foreach ($invii as $i): ?>
+      <li class="list-group-item px-0"><?= $e(Testo::dataOra((string) $i['inviata_il'])) ?> · <?= $e($i['nome'] ? $i['nome'] . ' <' . $i['destinatario'] . '>' : $i['destinatario']) ?> · <?= $e($i['oggetto']) ?>
+        <?= $i['esito'] === 'inviata' ? '<span class="badge text-bg-success">inviata</span>' : '<span class="badge text-bg-danger">errore</span> ' . $e($i['errore']) ?></li>
+      <?php endforeach; ?>
+    </ul>
+  </details>
+  <?php endif; ?>
 </section>
 
 <section id="backup" class="card card-body mb-4">

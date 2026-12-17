@@ -19,7 +19,7 @@ declare(strict_types=1);
  *                  (predefinito gic_demo) se ci sono già.
  *                  Accessi: admin@demo.it / Demo-Admin-1 (amministratore),
  *                  anna@demo.it / Demo-Socio-1 (socia).
- *  Versione .....: 0.13.0
+ *  Versione .....: 0.14.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -27,6 +27,7 @@ declare(strict_types=1);
  *  0.11.0 2026-12-17  D.Candela  Prima stesura.
  *  0.12.0 2026-12-17  D.Candela  Spese autocertificate.
  *  0.13.0 2026-12-17  D.Candela  Organi sociali, assemblea con elezione, riunione del direttivo, prossima assemblea.
+ *  0.14.0 2026-12-17  D.Candela  Indirizzi email dei soci su example.org, dominio riservato agli esempi.
  * ============================================================================
  */
 
@@ -70,7 +71,8 @@ $db->exec("INSERT INTO soci (id_socio, nome, cognome, anno_di_associazione, atti
   (4, 'Giulia', 'Neri', 2019, 1), (5, 'Paolo', 'Galli', 2005, 1), (6, 'Sara', 'Conti', 2022, 1),
   (7, 'Elena', 'Moretti', 2024, 1), (8, 'Franco', 'Rinaldi', 1985, 0)");
 $db->exec("INSERT INTO soci_riservati (id_socio, email, numero_telefono) VALUES
-  (1, 'marco.ferri@esempio.it', '333 0000001'), (2, 'anna.bianchi@esempio.it', '333 0000002'), (3, 'luca.verdi@esempio.it', NULL)");
+  (1, 'marco.ferri@example.org', '333 0000001'), (2, 'anna.bianchi@example.org', '333 0000002'), (3, 'luca.verdi@example.org', NULL),
+  (4, 'giulia.neri@example.org', NULL), (5, 'paolo.galli@example.org', NULL), (6, 'sara.conti@example.org', NULL)");
 $db->exec("UPDATE utenti SET id_socio = 1 WHERE email = 'admin@demo.it'");
 $hash = password_hash('Demo-Socio-1', PASSWORD_DEFAULT);
 $db->exec("INSERT INTO utenti (id_utente, email, password_hash, ruolo, id_socio, deve_cambiare_password) VALUES

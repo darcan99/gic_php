@@ -13,7 +13,7 @@ declare(strict_types=1);
  *
  *                  Uso:
  *                    php prove/prova-contabilita.php RADICE_WEB URL_RADICE DB_HOST DB_PORTA DB_UTENTE [DB_PASSWORD]
- *  Versione .....: 0.13.0
+ *  Versione .....: 0.14.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -21,6 +21,7 @@ declare(strict_types=1);
  *  0.10.0 2026-12-17  D.Candela  Prima stesura.
  *  0.11.0 2026-12-17  D.Candela  29 tabelle; il database della 0.9.0 prende anche i rimborsi.
  *  0.13.0 2026-12-17  D.Candela  37 tabelle; il database della 0.9.0 prende anche organi e riunioni.
+ *  0.14.0 2026-12-17  D.Candela  39 tabelle; il database della 0.9.0 prende anche le email.
  * ============================================================================
  */
 
@@ -69,9 +70,10 @@ try {
     $oggi = date('Y-m-d');
 
     echo "\n1. Schema\n";
-    verifica((int) $uno("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = '$sigla'") === 37, 'installazione nuova: 37 tabelle, contabilità, rimborsi e organi compresi', $esito);
+    verifica((int) $uno("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = '$sigla'") === 39, 'installazione nuova: 39 tabelle, contabilità, rimborsi, organi ed email compresi', $esito);
     verifica($uno('SELECT GROUP_CONCAT(nome ORDER BY id_conto) FROM contabilita_conti') === 'Cassa,Banca', '...con i conti Cassa e Banca', $esito);
     // Un database della 0.9.0: senza le tabelle nuove. Alla prima richiesta si aggiorna da sé.
+    $db->exec('DROP TABLE email_invii, email_impostazioni');
     $db->exec('DROP TABLE cariche, presenze, delibere, riunioni_punti, riunioni, organi_ruoli, organi, organi_impostazioni');
     $db->exec('DROP TABLE note_spese_righe, note_spese');
     $db->exec('ALTER TABLE materiale DROP FOREIGN KEY materiale_movimento_acquisto_fk');
@@ -79,7 +81,7 @@ try {
     $db->exec('DROP TABLE ricevute, contabilita_movimenti, contabilita_conti, contabilita_impostazioni');
     $db->exec('UPDATE configurazione_gruppo SET avvio_completato = 1');
     $r = $admin->get('index.php?p=login');
-    verifica($r['stato'] === 200 && (int) $uno("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = '$sigla'") === 37
+    verifica($r['stato'] === 200 && (int) $uno("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = '$sigla'") === 39
           && (int) $uno("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = '$sigla' AND table_name = 'materiale' AND column_name = 'anno_acquisto'") === 1,
         'database della 0.9.0: le tabelle si creano alla prima richiesta', $esito);
     $admin->post('index.php?p=login', ['email' => 'admin@prova.it', 'password' => 'Admin-Prova-1']);
