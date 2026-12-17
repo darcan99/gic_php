@@ -13,7 +13,7 @@ declare(strict_types=1);
  *
  *                  Uso:
  *                    php prove/prova-rimborsi.php RADICE_WEB URL_RADICE DB_HOST DB_PORTA DB_UTENTE [DB_PASSWORD]
- *  Versione .....: 0.15.0
+ *  Versione .....: 0.16.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -23,6 +23,7 @@ declare(strict_types=1);
  *  0.13.0 2026-12-17  D.Candela  37 tabelle.
  *  0.14.0 2026-12-17  D.Candela  39 tabelle.
  *  0.15.0 2026-12-17  D.Candela  41 tabelle.
+ *  0.16.0 2026-12-17  D.Candela  Il socio vede nel menu anche la Contabilità, in lettura.
  * ============================================================================
  */
 
@@ -98,7 +99,7 @@ try {
     echo "\n1. Il socio presenta una nota\n";
     verifica((int) $uno("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = '$sigla'") === 41, 'schema: 41 tabelle', $esito);
     $r = $anna->get('index.php?p=rimborsi');
-    verifica($r['stato'] === 200 && str_contains($r['corpo'], 'href="index.php?p=rimborsi"') && !str_contains($r['corpo'], 'p=contabilita"'), 'il socio vede «Rimborsi» nel menu (e non la contabilità)', $esito);
+    verifica($r['stato'] === 200 && str_contains($r['corpo'], 'href="index.php?p=rimborsi"') && str_contains($r['corpo'], 'p=contabilita"'), 'il socio vede «Rimborsi» e «Contabilità» nel menu', $esito);
     $r = $solo->get('index.php?p=rimborsi');
     verifica(str_contains(testo($r), 'dev\'essere collegata a un socio') && !str_contains($r['corpo'], 'href="index.php?p=rimborsi"'), 'utenza senza socio: niente voce, la pagina spiega perché', $esito);
     $r = $anna->get('index.php?p=rimborso-modulo');

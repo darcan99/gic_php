@@ -13,7 +13,7 @@ declare(strict_types=1);
  *
  *                  Uso:
  *                    php prove/prova-contabilita.php RADICE_WEB URL_RADICE DB_HOST DB_PORTA DB_UTENTE [DB_PASSWORD]
- *  Versione .....: 0.15.0
+ *  Versione .....: 0.16.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -23,6 +23,7 @@ declare(strict_types=1);
  *  0.13.0 2026-12-17  D.Candela  37 tabelle; il database della 0.9.0 prende anche organi e riunioni.
  *  0.14.0 2026-12-17  D.Candela  39 tabelle; il database della 0.9.0 prende anche le email.
  *  0.15.0 2026-12-17  D.Candela  41 tabelle; il database della 0.9.0 prende anche anagrafica e tesseramenti.
+ *  0.16.0 2026-12-17  D.Candela  I soci consultano prima nota e rendiconto e vedono solo le proprie ricevute.
  * ============================================================================
  */
 
@@ -276,19 +277,45 @@ try {
     verifica(str_contains(testo($r), 'Importazione completata') && (int) $uno('SELECT COUNT(*) FROM ricevute') === 4 && (int) $uno('SELECT COUNT(*) FROM contabilita_movimenti') === 9
           && str_contains(testo($r), 'erano legati a un socio'), '...la contabilità resta; si dice dei legami ai soci persi', $esito, mb_substr(testo($r), 0, 400));
 
-    echo "\n8. Accesso\n";
-    $db->exec("INSERT INTO utenti (id_utente, email, password_hash, ruolo, deve_cambiare_password) VALUES ('u-2', 'anna@prova.it', '" . password_hash('Anna-Prova-1', PASSWORD_DEFAULT) . "', 'utente', 0)");
+    echo "\n8. Consultazione da parte dei soci\n";
+    // Dopo l'importazione le ricevute hanno perso il socio: la quota $r4 diventa di Anna.
+    $db->exec("INSERT INTO soci (id_socio, nome, cognome, anno_di_associazione, attivo) VALUES (2, 'Anna', 'Bianchi', 2010, 1)");
+    $db->exec("UPDATE ricevute SET id_socio = 2 WHERE id_ricevuta = '$r4'");
+    $db->exec("INSERT INTO utenti (id_utente, email, password_hash, ruolo, id_socio, deve_cambiare_password) VALUES ('u-2', 'anna@prova.it', '" . password_hash('Anna-Prova-1', PASSWORD_DEFAULT) . "', 'utente', 2, 0)");
     $anna = new Browser($base);
     $anna->get('index.php?p=login');
     $anna->post('index.php?p=login', ['email' => 'anna@prova.it', 'password' => 'Anna-Prova-1']);
     $r = $anna->get('index.php?p=home');
-    verifica($r['stato'] === 200 && !str_contains($r['corpo'], 'p=contabilita"'), 'utente semplice: niente voce Contabilità nel menu', $esito);
-    $chiuse = true;
-    foreach (['contabilita', 'contabilita-csv', 'ricevute', "ricevuta-stampa&id=$r2", 'contabilita-rendiconto-csv'] as $p) {
+    verifica($r['stato'] === 200 && str_contains($r['corpo'], 'p=contabilita"'), 'utente semplice: la voce Contabilità c\'è', $esito);
+    $r = $anna->get("index.php?p=contabilita&anno=$Y");
+    verifica($r['stato'] === 200 && str_contains($r['corpo'], 'data-gic="prima-nota"') && str_contains($r['corpo'], 'data-gic="sola-lettura"')
+          && str_contains(testo($r), 'Paola Donatrice') && !str_contains($r['corpo'], 'p=contabilita-movimento') && !str_contains($r['corpo'], 'p=ricevuta-modulo')
+          && !str_contains($r['corpo'], 'p=contabilita-conti'), 'prima nota in lettura, nomi compresi, senza pulsanti di modifica', $esito);
+    verifica(!str_contains($r['corpo'], 'p=ricevuta&amp;id=' . rawurlencode($r2)), '...la ricevuta di un altro non si apre dalla prima nota', $esito);
+    foreach (["contabilita-csv&anno=$Y", "contabilita-rendiconto&anno=$Y", "contabilita-rendiconto-stampa&anno=$Y", "contabilita-rendiconto-csv&anno=$Y"] as $p) {
         $x = $anna->get("index.php?p=$p");
-        $chiuse = $chiuse && $x['stato'] === 403 && !str_contains($x['corpo'], 'Paola Donatrice');
+        verifica($x['stato'] === 200, "il socio apre $p", $esito, (string) $x['stato']);
     }
-    verifica($chiuse, '...e le pagine della contabilità rispondono 403', $esito);
+    foreach (['contabilita-movimento&tipo=entrata', 'contabilita-conti', 'ricevuta-modulo', 'ricevute-csv'] as $p) {
+        $x = $anna->get("index.php?p=$p");
+        verifica($x['stato'] === 403, "...non $p", $esito, (string) $x['stato']);
+    }
+    $r = $anna->get("index.php?p=ricevute&anno=$Y");
+    verifica($r['stato'] === 200 && str_contains(testo($r), 'Le mie ricevute') && substr_count($r['corpo'], 'data-ricevuta=') === 1
+          && !str_contains(testo($r), 'Paola Donatrice') && !str_contains($r['corpo'], 'ricevute-csv'), 'ricevute: solo la propria', $esito);
+    $r = $anna->get('index.php?p=ricevuta&id=' . rawurlencode($r4));
+    verifica($r['stato'] === 200 && !str_contains($r['corpo'], 'name="motivo"') && !str_contains($r['corpo'], 'contabilita-movimento'), '...che si apre in lettura', $esito, (string) $r['stato']);
+    $r = $anna->get('index.php?p=ricevuta-stampa&id=' . rawurlencode($r4));
+    verifica($r['stato'] === 200, '...e si ristampa', $esito, (string) $r['stato']);
+    foreach (['ricevuta', 'ricevuta-stampa'] as $p) {
+        $x = $anna->get("index.php?p=$p&id=" . rawurlencode($r2));
+        verifica($x['stato'] === 404 && !str_contains($x['corpo'], 'Paola Donatrice'), "la ricevuta di un altro no ($p)", $esito, (string) $x['stato']);
+    }
+    $anna->get('index.php?p=ricevuta&id=' . rawurlencode($r4));
+    $x = $anna->post('index.php?p=ricevuta&id=' . rawurlencode($r4), ['motivo' => 'prova']);
+    verifica($x['stato'] === 403 && (int) $uno("SELECT annullata FROM ricevute WHERE id_ricevuta = '$r4'") === 0, 'il socio non annulla nemmeno la propria', $esito, (string) $x['stato']);
+    $x = $anna->post('index.php?p=contabilita-movimento&tipo=entrata', ['data' => $oggi, 'importo' => '1', 'voce' => 'E-A1', 'id_conto' => '1', 'descrizione' => 'x', 'metodo' => 'contanti']);
+    verifica($x['stato'] === 403, '...e non registra movimenti', $esito, (string) $x['stato']);
 } finally {
     $server->exec("DROP DATABASE IF EXISTS `$sigla`");
     elimina($cartella);

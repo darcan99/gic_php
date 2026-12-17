@@ -1,5 +1,20 @@
 # Cronologia
 
+## 0.16.0 — 2026-12-17
+
+Trasparenza verso i soci: la contabilità si consulta. Dettagli in
+`docs/ANALISI.md` §22.
+
+- **Contabilità per tutti, in sola lettura**: ogni socio con l'utenza apre la
+  prima nota (con i nomi, come deciso da Dario), i saldi dei conti, il
+  rendiconto per cassa (Modello D) con stampa e CSV. Registrare, correggere
+  e gestire i conti resta agli admin.
+- **Le mie ricevute**: un socio vede e ristampa solo le ricevute intestate a
+  sé; il registro completo e il suo CSV restano agli admin. Le ricevute degli
+  altri rispondono «non trovata», anche aprendo l'indirizzo a mano.
+- L'inventario del magazzino (articoli, giacenze, stampa e CSV) era già
+  consultabile da tutti i soci.
+
 ## 0.15.0 — 2026-12-17
 
 Anagrafica completa dei soci e tesseramenti. Dettagli in `docs/ANALISI.md` §21.

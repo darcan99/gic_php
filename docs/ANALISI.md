@@ -1114,3 +1114,23 @@ file JSON.
 codice fiscale (controllo, omocodia, forzatura, provvisorio, unicità),
 riservatezza, foto (riduzione, metadati tolti, accessi), tesseramenti,
 copia e importazione.
+
+## 22. Contabilità in lettura per i soci (0.16.0)
+
+Richiesta di Dario: ogni socio deve poter vedere bilanci, prima nota e
+inventario del magazzino, senza modificarli.
+
+| Pagina | Admin | Socio |
+| --- | --- | --- |
+| Prima nota (`contabilita`) e CSV | tutto | lettura, nomi compresi; niente link al movimento |
+| Rendiconto per cassa, stampa, CSV | sì | sì |
+| Conti (`contabilita-conti`), movimento, nuova ricevuta | sì | no (403) |
+| Ricevute (`ricevute`, `ricevuta`, `ricevuta-stampa`) | tutte | solo quelle con il proprio `id_socio` |
+| CSV delle ricevute | sì | no (403) |
+| Magazzino (articoli, giacenze) | sì | sì, già dalla 0.4.0 |
+
+Le scritture erano già protette nei metodi (`Permessi::esigiAdmin` in
+`Contabilita` e `Ricevute`): aprire le rotte non le apre. Il filtro delle
+ricevute sta in `Ricevute::elenco` e `Ricevute::scheda`, quindi vale anche
+per la stampa. Un'utenza non collegata a un socio non vede nessuna ricevuta.
+Prove in `prove/prova-contabilita.php`, sezione 8.

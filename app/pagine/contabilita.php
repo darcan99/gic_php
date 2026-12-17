@@ -8,13 +8,14 @@ declare(strict_types=1);
  *  Descrizione ..: Prima nota dell'anno: saldi dei conti, movimenti con
  *                  filtri e totali, accesso a ricevute, conti, Modello D.
  *                  Solo per gli amministratori.
- *  Versione .....: 0.11.0
+ *  Versione .....: 0.16.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.10.0  2026-12-17  D.Candela  Prima stesura.
  *  0.11.0 2026-12-17  D.Candela  Pulsante Rimborsi.
+ *  0.16.0 2026-12-17  D.Candela  In lettura per i soci: niente pulsanti di modifica, la ricevuta si apre solo se è la propria.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -23,6 +24,8 @@ $f = Contabilita::filtri($_GET);
 $movimenti = Contabilita::movimenti($f);
 $conti = Contabilita::conti();
 $e = [Viste::class, 'esc'];
+$admin = Permessi::isAdmin();
+$io = Auth::utente()['id_socio'] ?? null;
 $qf = http_build_query(array_filter($f, static fn($v): bool => $v !== '' && $v !== 0));
 $entrate = $uscite = 0.0;
 foreach ($movimenti as $m) {
@@ -37,9 +40,9 @@ foreach ($movimenti as $m) {
   <h1 class="h3 mb-0">Contabilità <span class="text-body-secondary fs-5">· prima nota <?= $f['anno'] ?></span></h1>
   <div class="d-flex flex-wrap gap-2">
     <a class="btn btn-outline-secondary btn-sm" href="index.php?p=contabilita-rendiconto&amp;anno=<?= $f['anno'] ?>" data-gic="modello-d"><i class="bi bi-journal-text" aria-hidden="true"></i> Rendiconto per cassa (Mod. D)</a>
-    <a class="btn btn-outline-secondary btn-sm" href="index.php?p=ricevute&amp;anno=<?= $f['anno'] ?>"><i class="bi bi-receipt" aria-hidden="true"></i> Ricevute</a>
-    <a class="btn btn-outline-secondary btn-sm" href="index.php?p=rimborsi"><i class="bi bi-receipt-cutoff" aria-hidden="true"></i> Rimborsi</a>
-    <a class="btn btn-outline-secondary btn-sm" href="index.php?p=contabilita-conti"><i class="bi bi-wallet2" aria-hidden="true"></i> Conti</a>
+    <a class="btn btn-outline-secondary btn-sm" href="index.php?p=ricevute&amp;anno=<?= $f['anno'] ?>"><i class="bi bi-receipt" aria-hidden="true"></i> <?= $admin ? 'Ricevute' : 'Le mie ricevute' ?></a>
+    <?php if (Rimborsi::accessibile()): ?><a class="btn btn-outline-secondary btn-sm" href="index.php?p=rimborsi"><i class="bi bi-receipt-cutoff" aria-hidden="true"></i> Rimborsi</a><?php endif; ?>
+    <?php if ($admin): ?><a class="btn btn-outline-secondary btn-sm" href="index.php?p=contabilita-conti"><i class="bi bi-wallet2" aria-hidden="true"></i> Conti</a><?php endif; ?>
     <a class="btn btn-outline-secondary btn-sm" href="index.php?p=contabilita-csv<?= $qf !== '' ? '&amp;' . $e($qf) : '' ?>"><i class="bi bi-filetype-csv" aria-hidden="true"></i> Esporta CSV</a>
   </div>
 </div>
@@ -54,12 +57,16 @@ foreach ($movimenti as $m) {
   <?php endforeach; ?>
 </div>
 
+<?php if (!$admin): ?>
+<p class="small text-body-secondary" data-gic="sola-lettura"><i class="bi bi-eye" aria-hidden="true"></i> Consultazione: i movimenti li registrano gli amministratori.</p>
+<?php else: ?>
 <div class="d-flex flex-wrap gap-2 mb-3">
   <a class="btn btn-success btn-sm" href="index.php?p=contabilita-movimento&amp;tipo=entrata"><i class="bi bi-plus-lg" aria-hidden="true"></i> Entrata</a>
   <a class="btn btn-danger btn-sm" href="index.php?p=contabilita-movimento&amp;tipo=uscita"><i class="bi bi-dash-lg" aria-hidden="true"></i> Uscita</a>
   <a class="btn btn-outline-secondary btn-sm" href="index.php?p=contabilita-movimento&amp;tipo=giroconto"><i class="bi bi-arrow-left-right" aria-hidden="true"></i> Giroconto</a>
   <a class="btn btn-primary btn-sm ms-md-auto" href="index.php?p=ricevuta-modulo"><i class="bi bi-receipt" aria-hidden="true"></i> Nuova ricevuta</a>
 </div>
+<?php endif; ?>
 
 <form method="get" action="index.php" class="row g-2 align-items-end mb-3">
   <input type="hidden" name="p" value="contabilita">
@@ -90,13 +97,13 @@ foreach ($movimenti as $m) {
   <tbody>
   <?php foreach ($movimenti as $m): $url = 'index.php?p=contabilita-movimento&id=' . rawurlencode($m['id_movimento']); ?>
     <tr data-movimento="<?= $e($m['id_movimento']) ?>">
-      <td class="text-nowrap"><a class="text-decoration-none fw-semibold" href="<?= $e($url) ?>"><?= Viste::data($m['data']) ?></a></td>
+      <td class="text-nowrap"><?php if ($admin): ?><a class="text-decoration-none fw-semibold" href="<?= $e($url) ?>"><?= Viste::data($m['data']) ?></a><?php else: ?><?= Viste::data($m['data']) ?><?php endif; ?></td>
       <td><?= $e($m['descrizione']) ?><?php if ($m['controparte'] !== null || $m['label_socio'] !== null): ?><div class="small text-body-secondary"><?= $e($m['controparte'] ?? $m['label_socio']) ?></div><?php endif; ?></td>
       <td class="small"><?= $m['tipo'] === 'giroconto' ? '<span class="text-body-secondary">Giroconto</span>' : $e(Contabilita::nomeVoce($m['voce'])) ?></td>
       <td class="small text-nowrap"><?= $e($m['nome_conto']) ?><?= $m['tipo'] === 'giroconto' ? ' → ' . $e($m['nome_destinazione']) : '' ?></td>
       <td class="text-end text-nowrap text-success"><?= $m['tipo'] === 'entrata' ? Contabilita::euro($m['importo']) : '' ?></td>
       <td class="text-end text-nowrap text-danger"><?= $m['tipo'] === 'uscita' ? Contabilita::euro($m['importo']) : ($m['tipo'] === 'giroconto' ? '<span class="text-body-secondary">' . Contabilita::euro($m['importo']) . '</span>' : '') ?></td>
-      <td class="small text-nowrap"><?php if ($m['id_ricevuta'] !== null): ?><a href="index.php?p=ricevuta&amp;id=<?= $e(rawurlencode($m['id_ricevuta'])) ?>">n. <?= (int) $m['ricevuta_numero'] ?>/<?= (int) $m['ricevuta_anno'] ?></a><?php endif; ?></td>
+      <td class="small text-nowrap"><?php if ($m['id_ricevuta'] !== null && ($admin || ($io !== null && (int) $m['id_socio'] === (int) $io))): ?><a href="index.php?p=ricevuta&amp;id=<?= $e(rawurlencode($m['id_ricevuta'])) ?>">n. <?= (int) $m['ricevuta_numero'] ?>/<?= (int) $m['ricevuta_anno'] ?></a><?php elseif ($m['id_ricevuta'] !== null): ?>n. <?= (int) $m['ricevuta_numero'] ?>/<?= (int) $m['ricevuta_anno'] ?><?php endif; ?></td>
     </tr>
   <?php endforeach; ?>
   </tbody>

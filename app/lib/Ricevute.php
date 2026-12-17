@@ -24,12 +24,13 @@ declare(strict_types=1);
  *                    R-RIC-5  il bollo e i dati dell'ente si fissano
  *                             all'emissione, secondo la Configurazione di
  *                             quel momento.
- *  Versione .....: 0.10.0
+ *  Versione .....: 0.16.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.10.0  2026-12-17  D.Candela  Prima stesura.
+ *  0.16.0 2026-12-17  D.Candela  Chi non è admin vede solo le ricevute intestate a sé (elenco, scheda, stampa).
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -134,6 +135,11 @@ final class Ricevute
     {
         $dove = ['r.anno = ?'];
         $par = [$f['anno']];
+        if (!Permessi::isAdmin()) {
+            // I soci vedono solo le ricevute intestate a sé.
+            $dove[] = 'r.id_socio = ?';
+            $par[] = self::mioSocio();
+        }
         if ($f['tipo'] !== '') {
             $dove[] = 'r.tipo = ?';
             $par[] = $f['tipo'];
@@ -154,10 +160,20 @@ final class Ricevute
         $r = Db::riga('SELECT r.*, m.voce, m.id_conto, c.nome AS nome_conto FROM ricevute r
                          LEFT JOIN contabilita_movimenti m ON m.id_movimento = r.id_movimento
                          LEFT JOIN contabilita_conti c ON c.id_conto = m.id_conto WHERE r.id_ricevuta = ?', [$id]);
+        if ($r !== null && !Permessi::isAdmin() && (int) $r['id_socio'] !== self::mioSocio()) {
+            return null;
+        }
         if ($r !== null) {
             $r['ente'] = json_decode((string) $r['dati_ente'], true) ?: [];
         }
         return $r;
+    }
+
+    /** Il socio collegato all'utenza; -1 se non c'è (così non combacia con nessuna ricevuta). */
+    private static function mioSocio(): int
+    {
+        $io = Auth::utente();
+        return $io !== null && $io['id_socio'] !== null ? (int) $io['id_socio'] : -1;
     }
 
     /** Il prossimo numero dell'anno, per mostrarlo nel modulo. */

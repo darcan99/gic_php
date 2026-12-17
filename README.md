@@ -41,7 +41,7 @@ convocazioni per email, anagrafica con codice fiscale e foto, tesseramenti.
 | Avvio guidato del primo accesso | fatto, 36 prove via HTTP |
 | Rendiconto ed esportazioni (CSV, stampa) | fatto, 55 prove via HTTP (con l'importazione) |
 | Importazione da un'installazione Supabase o da una copia di GIC-PHP | fatta |
-| Contabilità per cassa dell'APS (prima nota, conti, Modello D) e ricevute | fatta, 65 prove via HTTP; non c'è nell'originale |
+| Contabilità per cassa dell'APS (prima nota, conti, Modello D) e ricevute; consultazione in lettura per i soci | fatta, 81 prove via HTTP; non c'è nell'originale |
 | Rimborsi spese ai soci (anche senza scontrino, art. 17 CTS), anno e spesa d'acquisto del materiale | fatti, 79 prove via HTTP; non c'è nell'originale |
 | Organi sociali e cariche; assemblee e riunioni con convocazione, presenze e deleghe, numero legale, verbale, delibere ed elezioni | fatti, 67 prove via HTTP; non c'è nell'originale |
 | Convocazioni per email (SMTP o posta dell'hosting) con registro degli invii | fatte, 35 prove via HTTP con un server SMTP finto; non c'è nell'originale |

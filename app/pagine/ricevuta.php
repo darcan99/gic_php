@@ -6,12 +6,13 @@ declare(strict_types=1);
  * ============================================================================
  *  File .........: app/pagine/ricevuta.php
  *  Descrizione ..: Scheda di una ricevuta: stampa e annullamento (R-RIC-3).
- *  Versione .....: 0.10.0
+ *  Versione .....: 0.16.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.10.0  2026-12-17  D.Candela  Prima stesura.
+ *  0.16.0 2026-12-17  D.Candela  Il socio apre la propria ricevuta in lettura: senza annullamento né collegamento alla prima nota.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -35,6 +36,7 @@ if ($r === null) {
     return;
 }
 $e = [Viste::class, 'esc'];
+$admin = Permessi::isAdmin();
 $c = $e(rawurlencode($id));
 ?>
 <nav class="small mb-2"><a href="index.php?p=contabilita&amp;anno=<?= (int) $r['anno'] ?>">Contabilità</a> › <a href="index.php?p=ricevute&amp;anno=<?= (int) $r['anno'] ?>">Ricevute</a></nav>
@@ -56,9 +58,9 @@ $c = $e(rawurlencode($id));
   <dt class="col-sm-4">Causale</dt><dd class="col-sm-8"><?= $e($r['causale']) ?></dd>
   <dt class="col-sm-4">Pagata con</dt><dd class="col-sm-8"><?= Contabilita::METODI[$r['metodo']] ?></dd>
   <dt class="col-sm-4">Bollo</dt><dd class="col-sm-8" data-gic="bollo"><?= Ricevute::BOLLO[$r['bollo']] ?><?= $r['testo_bollo'] !== null ? '<div class="small">' . $e($r['testo_bollo']) . '</div>' : '' ?></dd>
-  <dt class="col-sm-4">Prima nota</dt><dd class="col-sm-8"><?php if ($r['id_movimento'] !== null): ?><a href="index.php?p=contabilita-movimento&amp;id=<?= $e(rawurlencode($r['id_movimento'])) ?>" data-gic="movimento">Entrata su <?= $e($r['nome_conto']) ?> · <?= $e(Contabilita::nomeVoce($r['voce'])) ?></a><?php else: ?><span class="text-body-secondary">L'entrata è stata eliminata.</span><?php endif; ?></dd>
+  <dt class="col-sm-4">Prima nota</dt><dd class="col-sm-8"><?php if ($r['id_movimento'] !== null && !$admin): ?>Entrata su <?= $e($r['nome_conto']) ?> · <?= $e(Contabilita::nomeVoce($r['voce'])) ?><?php elseif ($r['id_movimento'] !== null): ?><a href="index.php?p=contabilita-movimento&amp;id=<?= $e(rawurlencode($r['id_movimento'])) ?>" data-gic="movimento">Entrata su <?= $e($r['nome_conto']) ?> · <?= $e(Contabilita::nomeVoce($r['voce'])) ?></a><?php else: ?><span class="text-body-secondary">L'entrata è stata eliminata.</span><?php endif; ?></dd>
 </dl>
-<?php if (!$r['annullata']): ?>
+<?php if (!$r['annullata'] && $admin): ?>
 <details class="mt-3">
   <summary class="btn btn-sm btn-outline-danger"><i class="bi bi-x-circle" aria-hidden="true"></i> Annulla la ricevuta</summary>
   <form method="post" action="index.php?p=ricevuta&amp;id=<?= $c ?>" class="card card-body mt-2" style="max-width: 36rem">

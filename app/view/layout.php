@@ -12,7 +12,7 @@ declare(strict_types=1);
  *
  *                  Il collegamento al sorgente non è un ornamento: la AGPL
  *                  chiede di offrirlo a chi usa l'applicativo in rete.
- *  Versione .....: 0.15.0
+ *  Versione .....: 0.16.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -31,6 +31,7 @@ declare(strict_types=1);
  *  0.12.1 2026-12-17  D.Candela  Menu laterale raggruppato al posto della barra con diciassette voci.
  *  0.13.0 2026-12-17  D.Candela  Voci Organi sociali e Riunioni nel gruppo Associazione.
  *  0.15.0 2026-12-17  D.Candela  Voce «Tesseramenti» per gli admin.
+ *  0.16.0 2026-12-17  D.Candela  La Contabilità nel menu di tutti (in lettura per i soci).
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -69,8 +70,8 @@ if ($utente !== null && !$utente['deve_cambiare_password']) {
     if (Rimborsi::accessibile()) {
         $gruppi['Associazione']['rimborsi'] = ['Rimborsi spese', 'bi-receipt-cutoff'];
     }
+    $gruppi['Associazione']['contabilita'] = ['Contabilità', 'bi-cash-coin'];
     if (Permessi::isAdmin()) {
-        $gruppi['Associazione']['contabilita'] = ['Contabilità', 'bi-cash-coin'];
         $gruppi['Amministrazione'] = [
             'utenze'         => ['Utenze', 'bi-person-gear'],
             'configurazione' => ['Configurazione', 'bi-gear'],

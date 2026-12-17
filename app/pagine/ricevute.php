@@ -7,12 +7,13 @@ declare(strict_types=1);
  *  File .........: app/pagine/ricevute.php
  *  Descrizione ..: Registro delle ricevute di un anno, in ordine di numero,
  *                  annullate comprese (il numero resta).
- *  Versione .....: 0.10.0
+ *  Versione .....: 0.16.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.10.0  2026-12-17  D.Candela  Prima stesura.
+ *  0.16.0 2026-12-17  D.Candela  I soci vedono le proprie ricevute, senza esportazione né emissione.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -20,17 +21,21 @@ defined('GIC_ROOT') or exit;
 $f = Ricevute::filtri($_GET);
 $ricevute = Ricevute::elenco($f);
 $e = [Viste::class, 'esc'];
+$admin = Permessi::isAdmin();
 $qf = http_build_query(array_filter($f, static fn($v): bool => $v !== ''));
 $totale = array_sum(array_map(static fn($r): float => $r['annullata'] ? 0.0 : (float) $r['importo'], $ricevute));
 ?>
 <nav class="small mb-2"><a href="index.php?p=contabilita&amp;anno=<?= $f['anno'] ?>">Contabilità</a></nav>
 <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
-  <h1 class="h3 mb-0">Ricevute <?= $f['anno'] ?></h1>
+  <h1 class="h3 mb-0"><?= $admin ? 'Ricevute' : 'Le mie ricevute' ?> <?= $f['anno'] ?></h1>
+  <?php if ($admin): ?>
   <div class="d-flex gap-2">
     <a class="btn btn-outline-secondary btn-sm" href="index.php?p=ricevute-csv&amp;<?= $e($qf) ?>"><i class="bi bi-filetype-csv" aria-hidden="true"></i> Esporta CSV</a>
     <a class="btn btn-primary btn-sm" href="index.php?p=ricevuta-modulo"><i class="bi bi-plus-lg" aria-hidden="true"></i> Nuova ricevuta</a>
   </div>
+  <?php endif; ?>
 </div>
+<?php if (!$admin): ?><p class="small text-body-secondary">Le ricevute intestate a te: si aprono e si ristampano.</p><?php endif; ?>
 <form method="get" action="index.php" class="row g-2 align-items-end mb-3">
   <input type="hidden" name="p" value="ricevute">
   <div class="col-md-2"><label class="form-label small" for="anno">Anno</label>
