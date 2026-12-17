@@ -1134,3 +1134,31 @@ Le scritture erano già protette nei metodi (`Permessi::esigiAdmin` in
 ricevute sta in `Ricevute::elenco` e `Ricevute::scheda`, quindi vale anche
 per la stampa. Un'utenza non collegata a un socio non vede nessuna ricevuta.
 Prove in `prove/prova-contabilita.php`, sezione 8.
+
+## 23. Motivo degli scarichi e scadenza del materiale (0.17.0)
+
+Domanda di Dario: si può dare a un articolo uno stato (disponibile, perso,
+rotto, in uso, scaduto)? Un articolo vale per più pezzi (12 moschettoni: 8
+disponibili, 3 in giro, 1 perso), quindi niente stato unico: «in uso» e
+«disponibile» restano calcolati dai movimenti; perso e rotto diventano il
+motivo dello scarico; scaduto si calcola.
+
+### Schema (`database/008_magazzino.sql`)
+
+- `tipologia_materiale.vita_anni` (1–50, NULL = nessun limite).
+- `carico_scarico_magazzino.motivo_scarico` ENUM rotto, perso, scaduto,
+  controllo, altro; `nota_scarico`; un CHECK vieta il motivo su un carico.
+
+### Regole
+
+- **R-MAG-4** (`Magazzino::registraMovimento`): uno scarico nuovo o
+  modificato deve avere un motivo; «altro» vuole la nota; su un carico motivo
+  e nota si azzerano.
+- **R-MAG-5** (`SQL_ARTICOLI`): anno di scadenza = anno di fabbricazione (o
+  di acquisto) + vita della tipologia. Scaduto se l'anno in corso lo supera;
+  «in scadenza» se è l'anno di scadenza o quello prima. Non si segnano gli
+  articoli rottamati né quelli senza anno o senza vita.
+
+### Prove
+
+`prove/prova-magazzino.php` sezioni 3b e 3c; `strumenti/prova_schema.php`.

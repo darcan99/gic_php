@@ -11,12 +11,13 @@ declare(strict_types=1);
  *
  *                  Filtri e ordinamento stanno nell'indirizzo: si
  *                  ricaricano, si salvano, e il CSV usa gli stessi.
- *  Versione .....: 0.4.0
+ *  Versione .....: 0.17.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.4.0  2026-12-16  D.Candela  Prima stesura.
+ *  0.17.0 2026-12-17  D.Candela  Scadenza degli articoli: segno nell'elenco, filtro e avviso.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -31,6 +32,7 @@ $attivi = array_filter($filtri, static fn($v, $k) => $v !== '' && $v !== false &
 $query = static fn(array $extra): string => 'index.php?' . http_build_query(array_filter($extra + $filtri,
     static fn($v, $k) => $v !== '' && $v !== false && !($k === 'rottamato' && $v === 'tutti'), ARRAY_FILTER_USE_BOTH));
 $e = static fn($v): string => Testo::esc($v === null ? null : (string) $v);
+$daControllare = count(Magazzino::articoli(['scadenza' => 'da-controllare']));
 ?>
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
   <h1 class="h3 mb-0">Inventario materiale</h1>
@@ -43,10 +45,16 @@ $e = static fn($v): string => Testo::esc($v === null ? null : (string) $v);
   </div>
 </div>
 
+<?php if ($daControllare > 0 && $filtri['scadenza'] === ''): ?>
+<div class="alert alert-warning py-2" data-gic="avviso-scadenze"><i class="bi bi-hourglass-split" aria-hidden="true"></i>
+  <?= $daControllare === 1 ? '1 articolo è scaduto o scade' : "$daControllare articoli sono scaduti o scadono" ?> entro l'anno prossimo.
+  <a class="alert-link" href="index.php?p=magazzino&amp;scadenza=da-controllare">Mostrali</a></div>
+<?php endif; ?>
+
 <form method="get" action="index.php" class="row g-2 align-items-end mb-2" role="search">
   <input type="hidden" name="p" value="magazzino">
   <input type="hidden" name="ordine" value="<?= $e($filtri['ordine']) ?>"><input type="hidden" name="verso" value="<?= $e($filtri['verso']) ?>">
-  <div class="col-md-4"><label class="form-label small" for="testo">Cerca</label>
+  <div class="col-md-3"><label class="form-label small" for="testo">Cerca</label>
     <input class="form-control" type="search" id="testo" name="testo" value="<?= $e($filtri['testo']) ?>" placeholder="Codice, etichetta, marca o modello"></div>
   <div class="col-6 col-md-2"><label class="form-label small" for="tipologia">Tipologia</label>
     <select class="form-select" id="tipologia" name="tipologia"><option value="">Tutte</option>
@@ -59,6 +67,10 @@ $e = static fn($v): string => Testo::esc($v === null ? null : (string) $v);
   <div class="col-6 col-md-2"><label class="form-label small" for="rottamato">Rottamati</label>
     <select class="form-select" id="rottamato" name="rottamato">
       <?php foreach (Magazzino::ROTTAMATI as $k => $l): ?><option value="<?= $k ?>"<?= $k === $filtri['rottamato'] ? ' selected' : '' ?>><?= $l ?></option><?php endforeach; ?>
+    </select></div>
+  <div class="col-6 col-md-1"><label class="form-label small" for="scadenza">Scadenza</label>
+    <select class="form-select" id="scadenza" name="scadenza">
+      <?php foreach (Magazzino::SCADENZE as $k => $l): ?><option value="<?= $k ?>"<?= $k === $filtri['scadenza'] ? ' selected' : '' ?>><?= $l ?></option><?php endforeach; ?>
     </select></div>
   <div class="col-6 col-md-2 d-flex flex-column">
     <div class="form-check"><input class="form-check-input" type="checkbox" id="in_giro" name="in_giro" value="1"<?= $filtri['in_giro'] ? ' checked' : '' ?>><label class="form-check-label small" for="in_giro">Solo in giro</label></div>
@@ -92,7 +104,7 @@ $e = static fn($v): string => Testo::esc($v === null ? null : (string) $v);
   <?php foreach ($articoli as $a): ?>
     <tr data-articolo="<?= $e($a['codice_articolo']) ?>">
       <td class="font-monospace small"><a href="index.php?p=articolo&amp;codice=<?= $e(rawurlencode($a['codice_articolo'])) ?>"><?= $e($a['codice_articolo']) ?></a></td>
-      <td><?= $e($a['label_articolo']) ?><?= $a['rottamato'] ? ' <span class="badge text-bg-secondary">Rottamato</span>' : '' ?></td>
+      <td><?= $e($a['label_articolo']) ?><?= $a['rottamato'] ? ' <span class="badge text-bg-secondary">Rottamato</span>' : '' ?><?= Magazzino::segnoScadenza($a) ?></td>
       <td><?= $e($a['marca']) ?: '—' ?></td>
       <td><?= $e($a['modello']) ?: '—' ?></td>
       <td class="text-center"><?= (int) $a['giacenza'] ?></td>

@@ -13,7 +13,7 @@ declare(strict_types=1);
  *
  *                  Uso:
  *                    php prove/prova-contabilita.php RADICE_WEB URL_RADICE DB_HOST DB_PORTA DB_UTENTE [DB_PASSWORD]
- *  Versione .....: 0.16.0
+ *  Versione .....: 0.17.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -24,6 +24,7 @@ declare(strict_types=1);
  *  0.14.0 2026-12-17  D.Candela  39 tabelle; il database della 0.9.0 prende anche le email.
  *  0.15.0 2026-12-17  D.Candela  41 tabelle; il database della 0.9.0 prende anche anagrafica e tesseramenti.
  *  0.16.0 2026-12-17  D.Candela  I soci consultano prima nota e rendiconto e vedono solo le proprie ricevute.
+ *  0.17.0 2026-12-17  D.Candela  Il database della 0.9.0 prende anche motivo degli scarichi e vita delle tipologie.
  * ============================================================================
  */
 
@@ -75,6 +76,8 @@ try {
     verifica((int) $uno("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = '$sigla'") === 41, 'installazione nuova: 41 tabelle, contabilità, rimborsi, organi, email e tesseramenti compresi', $esito);
     verifica($uno('SELECT GROUP_CONCAT(nome ORDER BY id_conto) FROM contabilita_conti') === 'Cassa,Banca', '...con i conti Cassa e Banca', $esito);
     // Un database della 0.9.0: senza le tabelle nuove. Alla prima richiesta si aggiorna da sé.
+    $db->exec('ALTER TABLE carico_scarico_magazzino DROP CONSTRAINT carico_scarico_motivo_check, DROP COLUMN motivo_scarico, DROP COLUMN nota_scarico');
+    $db->exec('ALTER TABLE tipologia_materiale DROP CONSTRAINT tipologia_materiale_vita_check, DROP COLUMN vita_anni');
     $db->exec('DROP TABLE iscrizioni_enti, enti');
     $db->exec('ALTER TABLE soci DROP INDEX soci_codice_uq, DROP COLUMN codice_socio');
     $db->exec('ALTER TABLE soci_riservati DROP CONSTRAINT soci_riservati_cf_check, DROP INDEX soci_riservati_cf_uq, DROP COLUMN sesso, DROP COLUMN luogo_nascita, DROP COLUMN provincia_nascita, DROP COLUMN codice_fiscale, DROP COLUMN cf_forzato, DROP COLUMN indirizzo, DROP COLUMN cap, DROP COLUMN comune, DROP COLUMN provincia, DROP COLUMN foto_file');

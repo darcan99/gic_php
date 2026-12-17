@@ -19,7 +19,7 @@ declare(strict_types=1);
  *                  (predefinito gic_demo) se ci sono già.
  *                  Accessi: admin@demo.it / Demo-Admin-1 (amministratore),
  *                  anna@demo.it / Demo-Socio-1 (socia).
- *  Versione .....: 0.15.0
+ *  Versione .....: 0.17.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -29,6 +29,7 @@ declare(strict_types=1);
  *  0.13.0 2026-12-17  D.Candela  Organi sociali, assemblea con elezione, riunione del direttivo, prossima assemblea.
  *  0.14.0 2026-12-17  D.Candela  Indirizzi email dei soci su example.org, dominio riservato agli esempi.
  *  0.15.0 2026-12-17  D.Candela  Codici socio, dati anagrafici con codici fiscali calcolati, iscrizioni SSI e CAI su due anni.
+ *  0.17.0 2026-12-17  D.Candela  Vita delle tipologie, due corde scadute o in scadenza, motivo degli scarichi.
  * ============================================================================
  */
 
@@ -110,7 +111,10 @@ $db->exec("INSERT INTO magazzinieri (id_socio, attivo) VALUES (5, 1)");
 $db->exec("INSERT INTO materiale (codice_articolo, codice_tipologia, marca, modello, anno_fabbricazione, anno_acquisto, lunghezza_corda) VALUES
   ('CRDSTT0602022', 'CRDSTT', 'Beal', 'Spelenium 10', 2022, 2022, 60),
   ('CRDSTT0402019', 'CRDSTT', 'Edelrid', 'Rap Line II', 2019, 2020, 40),
-  ('CRDSTT0202024', 'CRDSTT', 'Teufelberger', 'Patron Plus', 2024, NULL, 20)");
+  ('CRDSTT0202024', 'CRDSTT', 'Teufelberger', 'Patron Plus', 2024, NULL, 20),
+  ('CRDSTT0402015', 'CRDSTT', 'Beal', 'Antipodes', " . ($Y - 11) . ", " . ($Y - 11) . ", 40), ('CRDSTT0302017', 'CRDSTT', 'Beal', 'Spelenium', " . ($Y - 9) . ", " . ($Y - 9) . ", 30)");
+// Vita dal fabbricante: corde e caschi 10 anni (esempio).
+$db->exec("UPDATE tipologia_materiale SET vita_anni = 10 WHERE codice_tipologia IN ('CRDSTT', 'DPICSC')");
 $db->exec("INSERT INTO materiale (codice_articolo, codice_tipologia, marca, modello, anno_fabbricazione, anno_acquisto, forma_moschettone, sicura_moschettone) VALUES
   ('MSCALLPSG2021', 'MSCALL', 'Petzl', 'Attache', 2021, 2021, 'HMS (Pera)', 1),
   ('MSCALLONG2018', 'MSCALL', 'Kong', 'Ovalone', 2018, 2018, 'simmetrico (ovale)', 0)");
@@ -120,11 +124,14 @@ $db->exec("INSERT INTO materiale (codice_articolo, codice_tipologia, marca, mode
   ('DPICSCDPI2023', 'DPICSC', 'Kong', 'Scarab', 2023, 2023), ('DPICSCDPI2016', 'DPICSC', 'Petzl', 'Ecrin Roc', 2016, 2016)");
 $db->exec("UPDATE materiale SET rottamato = 1, note = 'Calotta incrinata' WHERE codice_articolo = 'DPICSCDPI2016'");
 $db->exec("INSERT INTO carico_scarico_magazzino (id_carico_scarico_materiale, carico_scarico, codice_articolo, pezzi_nuovi, pezzi_rottamati, data_carico, data_scarico) VALUES
+  ('dm-10', 'Carico', 'CRDSTT0402015', 2, NULL, '" . ($Y - 11) . "-04-01', NULL), ('dm-11', 'Carico', 'CRDSTT0302017', 2, NULL, '" . ($Y - 9) . "-04-01', NULL),
   ('dm-1', 'Carico', 'CRDSTT0602022', 4, NULL, '2022-03-10', NULL), ('dm-2', 'Carico', 'CRDSTT0402019', 3, NULL, '2020-02-01', NULL),
   ('dm-3', 'Scarico', 'CRDSTT0402019', NULL, 1, NULL, '$P-11-20'), ('dm-4', 'Carico', 'MSCALLPSG2021', 30, NULL, '2021-05-05', NULL),
   ('dm-5', 'Carico', 'MSCALLONG2018', 20, NULL, '2018-04-04', NULL), ('dm-6', 'Carico', 'NCRALLVRL2020', 40, NULL, '2020-06-06', NULL),
   ('dm-7', 'Carico', 'DPICSCDPI2023', 10, NULL, '2023-01-15', NULL), ('dm-8', 'Carico', 'DPICSCDPI2016', 6, NULL, '2016-01-15', NULL),
   ('dm-9', 'Scarico', 'DPICSCDPI2016', NULL, 6, NULL, '$P-09-01')");
+$db->exec("UPDATE carico_scarico_magazzino SET motivo_scarico = 'rotto', nota_scarico = 'Guaina tagliata su uno spigolo' WHERE id_carico_scarico_materiale = 'dm-3'");
+$db->exec("UPDATE carico_scarico_magazzino SET motivo_scarico = 'scaduto', nota_scarico = 'Calotta incrinata, fine vita' WHERE id_carico_scarico_materiale = 'dm-9'");
 
 // ---------------------------------------------------- attività e progetti
 $db->exec("INSERT INTO attivita (id_attivita, data_compilazione, data_attivita, tipo_attivita, topos_attivita, descrizione_attivita, id_socio, organizzatore) VALUES

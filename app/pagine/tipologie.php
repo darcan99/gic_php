@@ -12,12 +12,13 @@ declare(strict_types=1);
  *                  se il permesso «tipi_articolo» era dato ad altri, che
  *                  così non avevano dove usarlo. Qui la pagina si apre a chi
  *                  ha il permesso (vedi docs/ANALISI.md §10).
- *  Versione .....: 0.4.0
+ *  Versione .....: 0.17.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.4.0  2026-12-16  D.Candela  Prima stesura.
+ *  0.17.0 2026-12-17  D.Candela  Vita in anni della tipologia, per la scadenza degli articoli.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -25,16 +26,17 @@ defined('GIC_ROOT') or exit;
 Permessi::esigi('tipi_articolo');
 $errore = '';
 $aperto = null;   // il modulo da riaprire dopo un errore: '' = nuovo, codice = modifica
-$valori = ['codice' => '', 'nome' => ''];
+$valori = ['codice' => '', 'nome' => '', 'vita' => ''];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $azione = is_string($_POST['azione'] ?? null) ? $_POST['azione'] : '';
     $originale = is_string($_POST['originale'] ?? null) && $_POST['originale'] !== '' ? $_POST['originale'] : null;
     $valori = ['codice' => is_string($_POST['codice'] ?? null) ? $_POST['codice'] : '',
-               'nome' => is_string($_POST['nome'] ?? null) ? $_POST['nome'] : ''];
+               'nome' => is_string($_POST['nome'] ?? null) ? $_POST['nome'] : '',
+               'vita' => is_string($_POST['vita_anni'] ?? null) ? $_POST['vita_anni'] : ''];
     try {
         if ($azione === 'salva') {
-            Tipologie::salva($originale, $valori['codice'], $valori['nome']);
+            Tipologie::salva($originale, $valori['codice'], $valori['nome'], $valori['vita']);
             Auth::messaggio('successo', 'Tipologia salvata.');
         } elseif ($azione === 'elimina') {
             Tipologie::elimina((string) $originale);
@@ -57,6 +59,7 @@ $modulo = static function (?array $r) use ($e, $aperto, $valori): string {
     $riapri = $aperto === $orig;
     $codice = $riapri ? $valori['codice'] : $orig;
     $nome = $riapri ? $valori['nome'] : ($r['tipologia'] ?? '');
+    $vita = $riapri ? $valori['vita'] : (string) ($r['vita_anni'] ?? '');
     $inUso = $r !== null && $r['n_articoli'] > 0;
     $id = $r === null ? 'nuova' : 'm-' . $orig;
     return '<form method="post" action="index.php?p=tipologie" class="card card-body mt-2 text-start" style="min-width: 18rem">'
@@ -68,6 +71,9 @@ $modulo = static function (?array $r) use ($e, $aperto, $valori): string {
         . ($inUso ? '<div class="form-text mb-2">Il codice non si cambia: esistono articoli di questo tipo. Il nome sì, e vale subito per tutti.</div>' : '<div class="mb-2"></div>')
         . '<label class="form-label small" for="' . $id . '-nome">Nome</label>'
         . '<input class="form-control form-control-sm mb-2" id="' . $id . '-nome" name="nome" maxlength="100" required placeholder="Es. Corde" value="' . $e($nome) . '">'
+        . '<label class="form-label small" for="' . $id . '-vita">Vita in anni</label>'
+        . '<input class="form-control form-control-sm" id="' . $id . '-vita" name="vita_anni" inputmode="numeric" maxlength="2" placeholder="vuoto = nessun limite" value="' . $e($vita) . '">'
+        . '<div class="form-text mb-2">Dall\'anno di fabbricazione (o di acquisto). Vale quella indicata dal fabbricante: per esempio 10 per corde e imbraghi tessili.</div>'
         . '<button class="btn btn-sm btn-primary" type="submit">Salva</button></form>';
 };
 ?>
@@ -84,12 +90,13 @@ $modulo = static function (?array $r) use ($e, $aperto, $valori): string {
 <?php endif; ?>
 
 <div class="table-responsive"><table class="table align-middle">
-  <thead><tr><th>Codice</th><th>Tipologia</th><th class="text-center">Articoli</th><th class="text-end">Azioni</th></tr></thead>
+  <thead><tr><th>Codice</th><th>Tipologia</th><th class="text-center">Vita</th><th class="text-center">Articoli</th><th class="text-end">Azioni</th></tr></thead>
   <tbody>
   <?php foreach ($righe as $r): ?>
     <tr data-tipologia="<?= $e($r['codice_tipologia']) ?>">
       <td class="font-monospace"><?= $e($r['codice_tipologia']) ?></td>
       <td><?= $e($r['tipologia']) ?></td>
+      <td class="text-center"><?= $r['vita_anni'] !== null ? (int) $r['vita_anni'] . ' anni' : '<span class="text-body-secondary">—</span>' ?></td>
       <td class="text-center"><?= (int) $r['n_articoli'] ?></td>
       <td class="text-end text-nowrap">
         <details class="d-inline-block"<?= $aperto === $r['codice_tipologia'] ? ' open' : '' ?>>

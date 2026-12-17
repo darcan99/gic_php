@@ -13,12 +13,13 @@ declare(strict_types=1);
  *
  *                  Uso:
  *                    php prove/prova-magazzino.php RADICE_WEB URL_RADICE DB_HOST DB_PORTA DB_UTENTE [DB_PASSWORD]
- *  Versione .....: 0.4.0
+ *  Versione .....: 0.17.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.4.0  2026-12-16  D.Candela  Prima stesura.
+ *  0.17.0 2026-12-17  D.Candela  Motivo degli scarichi (R-MAG-4) e scadenza degli articoli (R-MAG-5).
  * ============================================================================
  */
 
@@ -38,6 +39,11 @@ $esito = ['ok' => 0, 'ko' => 0];
 function testo(array $r): string
 {
     return html_entity_decode(strip_tags($r['corpo']), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+}
+
+function errore(array $r): string
+{
+    return preg_match('/data-gic="errore">([^<]*)</', $r['corpo'], $m) ? html_entity_decode(trim($m[1]), ENT_QUOTES | ENT_HTML5, 'UTF-8') : '';
 }
 
 /** Il codice dell'articolo dal reindirizzamento alla sua scheda. */
@@ -168,21 +174,21 @@ try {
 
     $r = $admin->post('index.php?p=movimento', $mov);
     verifica($r['stato'] === 302 && str_contains($r['location'], 'codice=CRDSTT0602024'), 'carico di 10: si torna alla scheda dell\'articolo', $esito);
-    $admin->post('index.php?p=movimento', ['carico_scarico' => 'Scarico', 'pezzi' => '3', 'data' => '2025-04-01'] + $mov);
+    $admin->post('index.php?p=movimento', ['carico_scarico' => 'Scarico', 'motivo_scarico' => 'rotto', 'pezzi' => '3', 'data' => '2025-04-01'] + $mov);
     $r = $admin->get('index.php?p=articolo&codice=CRDSTT0602024');
     verifica(str_contains(testo($r), 'Giacenza: 7') && str_contains(testo($r), 'Disponibilità: 7'), 'scarico di 3: giacenza 7', $esito);
 
-    $r = $admin->post('index.php?p=movimento', ['carico_scarico' => 'Scarico', 'pezzi' => '20', 'data' => '2025-05-01'] + $mov);
+    $r = $admin->post('index.php?p=movimento', ['carico_scarico' => 'Scarico', 'motivo_scarico' => 'rotto', 'pezzi' => '20', 'data' => '2025-05-01'] + $mov);
     $r = $admin->get('index.php?p=articolo&codice=CRDSTT0602024');
-    verifica(str_contains(testo($r), 'Hai rottamato 20 pezzi ma la giacenza era 7'), 'scarico oltre la giacenza: registrato, con avviso', $esito);
+    verifica(str_contains(testo($r), 'Hai scaricato 20 pezzi ma la giacenza era 7'), 'scarico oltre la giacenza: registrato, con avviso', $esito);
     verifica(str_contains(testo($r), 'Giacenza: -13'), '...e la giacenza va sotto zero, come nell\'originale', $esito);
     $idGrande = (string) $uno("SELECT id_carico_scarico_materiale FROM carico_scarico_magazzino WHERE pezzi_rottamati = 20");
     $r = $admin->get('index.php?p=movimento&id=' . $idGrande);
     verifica(str_contains($r['corpo'], 'value="20"') && str_contains($r['corpo'], 'value="2025-05-01"') && str_contains($r['corpo'], 'id="cs-scarico" value="Scarico" checked'),
         'il modulo di modifica riparte dai valori del movimento', $esito);
-    $r = $admin->post('index.php?p=movimento&id=' . $idGrande, ['carico_scarico' => 'Scarico', 'pezzi' => '2', 'data' => '2025-05-01'] + $mov);
+    $r = $admin->post('index.php?p=movimento&id=' . $idGrande, ['carico_scarico' => 'Scarico', 'motivo_scarico' => 'rotto', 'pezzi' => '2', 'data' => '2025-05-01'] + $mov);
     $r = $admin->get('index.php?p=articolo&codice=CRDSTT0602024');
-    verifica(str_contains(testo($r), 'Giacenza: 5') && !str_contains(testo($r), 'Hai rottamato'), 'modificato a 2: giacenza 5, nessun avviso', $esito);
+    verifica(str_contains(testo($r), 'Giacenza: 5') && !str_contains(testo($r), 'Hai scaricato'), 'modificato a 2: giacenza 5, nessun avviso', $esito);
     verifica(preg_match('/01\/05\/2025.*01\/04\/2025.*01\/03\/2025/s', testo($r)) === 1, 'movimenti dal più recente', $esito);
 
     $admin->post('index.php?p=movimento', ['codice_articolo' => 'MSCALLPSG2020', 'pezzi' => '4'] + $mov);
@@ -194,8 +200,56 @@ try {
     $r = $admin->get('index.php?p=carico-scarico&testo=moschettone');
     verifica(str_contains(testo($r), '1 movimenti'), 'ricerca sull\'etichetta dell\'articolo', $esito);
     $r = $admin->get('index.php?p=carico-scarico-csv&tipo=Scarico');
-    verifica(str_starts_with($r['corpo'], "\u{FEFF}Data;Tipo;Articolo;Pezzi\r\n") && str_contains($r['corpo'], "01/05/2025;Scarico;Corda statica 60 2024;-2"),
+    verifica(str_starts_with($r['corpo'], "\u{FEFF}Data;Tipo;Articolo;Pezzi;Motivo;Nota\r\n") && str_contains($r['corpo'], "01/05/2025;Scarico;Corda statica 60 2024;-2;Rotto;"),
         'CSV dei movimenti: pezzi col segno, filtro rispettato', $esito, substr($r['corpo'], 0, 160));
+
+    // ------------------------------------------------------------------
+    echo "\n3b. Motivo degli scarichi (R-MAG-4)\n";
+    $sc = ['carico_scarico' => 'Scarico', 'codice_articolo' => 'CRDSTT0602024', 'pezzi' => '1', 'data' => '2025-06-01'];
+    $r = $admin->post('index.php?p=movimento', $sc);
+    verifica(str_contains(errore($r), 'motivo dello scarico'), 'scarico senza motivo: rifiutato', $esito, errore($r));
+    $r = $admin->post('index.php?p=movimento', ['motivo_scarico' => 'altro'] + $sc);
+    verifica(str_contains(errore($r), 'scrivi una nota'), '«Altro» senza nota: rifiutato', $esito, errore($r));
+    $r = $admin->post('index.php?p=movimento', ['motivo_scarico' => 'perso', 'nota_scarico' => 'Persa in Grotta del Cervo'] + $sc);
+    verifica($r['stato'] === 302 && $uno("SELECT CONCAT(motivo_scarico, '|', nota_scarico) FROM carico_scarico_magazzino WHERE data_scarico = '2025-06-01'") === 'perso|Persa in Grotta del Cervo',
+        'scarico «perso» con la nota', $esito, errore($r));
+    $r = $admin->post('index.php?p=movimento', ['carico_scarico' => 'Carico', 'motivo_scarico' => 'rotto', 'nota_scarico' => 'x', 'data' => '2025-06-02'] + $sc);
+    verifica($r['stato'] === 302 && $uno("SELECT CONCAT(COALESCE(motivo_scarico, '-'), COALESCE(nota_scarico, '-')) FROM carico_scarico_magazzino WHERE data_carico = '2025-06-02'") === '--',
+        'un carico non tiene motivo né nota', $esito, errore($r));
+    $db->exec("INSERT INTO carico_scarico_magazzino (id_carico_scarico_materiale, carico_scarico, codice_articolo, pezzi_rottamati, data_scarico) VALUES ('vecchio', 'Scarico', 'CASCO-01', 1, '2025-01-15')");
+    $r = $admin->get('index.php?p=carico-scarico&anno=2025');
+    verifica(preg_match('/data-gic="scarichi-per-motivo">(.*?)<\/p>/s', $r['corpo'], $m) === 1 && str_contains(strip_tags($m[1]), 'Rotto 5')
+          && str_contains(strip_tags($m[1]), 'Perso 1') && str_contains(strip_tags($m[1]), 'non indicato 1'), 'riepilogo dell\'anno per motivo, con gli scarichi vecchi «non indicato»', $esito, strip_tags($m[1] ?? ''));
+    $r = $admin->get('index.php?p=carico-scarico&motivo=perso');
+    verifica(str_contains(testo($r), '1 movimenti') && str_contains(testo($r), 'Persa in Grotta del Cervo'), 'filtro per motivo, con la nota', $esito);
+    $r = $admin->get('index.php?p=carico-scarico&motivo=non-indicato');
+    verifica(str_contains(testo($r), '1 movimenti'), 'filtro «non indicato»', $esito);
+    $r = $admin->get('index.php?p=articolo&codice=CRDSTT0602024');
+    verifica(str_contains(testo($r), 'Perso · Persa in Grotta del Cervo'), 'la scheda dell\'articolo mostra il motivo', $esito);
+
+    echo "\n3c. Scadenza (R-MAG-5)\n";
+    $Y = (int) date('Y');
+    $r = $admin->post('index.php?p=tipologie', ['azione' => 'salva', 'originale' => 'CRDSTT', 'codice' => 'CRDSTT', 'nome' => 'Corda statica', 'vita_anni' => '99']);
+    verifica(str_contains(errore($r), 'da 1 a 50'), 'vita di 99 anni: rifiutata', $esito, errore($r));
+    $r = $admin->post('index.php?p=tipologie', ['azione' => 'salva', 'originale' => 'CRDSTT', 'codice' => 'CRDSTT', 'nome' => 'Corda statica', 'vita_anni' => '10']);
+    verifica($r['stato'] === 302 && (int) $uno("SELECT vita_anni FROM tipologia_materiale WHERE codice_tipologia = 'CRDSTT'") === 10, 'corde statiche: vita 10 anni', $esito, errore($r));
+    $db->exec("INSERT INTO materiale (codice_articolo, codice_tipologia, anno_fabbricazione, anno_acquisto, rottamato) VALUES
+               ('CRD-VECCHIA', 'CRDSTT', " . ($Y - 11) . ", NULL, 0), ('CRD-QUASI', 'CRDSTT', " . ($Y - 10) . ", NULL, 0),
+               ('CRD-ACQUISTO', 'CRDSTT', NULL, " . ($Y - 12) . ", 0), ('CRD-ROTTA', 'CRDSTT', " . ($Y - 30) . ", NULL, 1), ('CRD-NUOVA', 'CRDSTT', $Y, NULL, 0)");
+    $r = $admin->get('index.php?p=magazzino');
+    verifica(str_contains($r['corpo'], 'data-gic="avviso-scadenze"') && str_contains(testo($r), '3 articoli sono scaduti o scadono'), 'avviso: 3 articoli da controllare (il rottamato no)', $esito);
+    $r = $admin->get('index.php?p=magazzino&scadenza=scaduti');
+    verifica(substr_count($r['corpo'], 'data-articolo=') === 2 && str_contains($r['corpo'], 'data-articolo="CRD-ACQUISTO"'), 'scaduti: 2, anche quello con il solo anno di acquisto', $esito);
+    $r = $admin->get('index.php?p=magazzino&scadenza=in-scadenza');
+    verifica(substr_count($r['corpo'], 'data-articolo=') === 1 && str_contains(testo($r), 'Scade nel ' . $Y), 'in scadenza: quella che scade quest\'anno', $esito);
+    $r = $admin->get('index.php?p=articolo&codice=CRD-VECCHIA');
+    verifica(str_contains($r['corpo'], 'data-gic="scaduto"') && str_contains(testo($r), 'fine ' . ($Y - 1)), 'scheda: scaduto, con l\'anno', $esito);
+    $r = $admin->get('index.php?p=articolo&codice=CRD-NUOVA');
+    verifica(!str_contains($r['corpo'], 'data-gic="scaduto"') && !str_contains($r['corpo'], 'data-gic="in-scadenza"') && str_contains(testo($r), 'fine ' . ($Y + 10)), 'una corda nuova: nessun segno', $esito);
+    $r = $admin->get('index.php?p=magazzino-csv&scadenza=da-controllare');
+    verifica(str_contains($r['corpo'], ';Vita (anni);Anno di scadenza;Scadenza') && substr_count($r['corpo'], ';scaduto') === 2 && substr_count($r['corpo'], ';in scadenza') === 1, 'CSV con la scadenza', $esito);
+    $db->exec("DELETE FROM materiale WHERE codice_articolo IN ('CRD-VECCHIA', 'CRD-QUASI', 'CRD-ACQUISTO', 'CRD-ROTTA', 'CRD-NUOVA')");
+    $db->exec("DELETE FROM carico_scarico_magazzino WHERE id_carico_scarico_materiale = 'vecchio' OR data_scarico = '2025-06-01' OR data_carico = '2025-06-02'");
 
     // ------------------------------------------------------------------
     echo "\n4. In giro e disponibilità\n";
@@ -230,8 +284,8 @@ try {
     verifica($r['stato'] === 200 && str_contains(testo($r), '4 articoli'), 'ordine inventato: si torna all\'ordine di serie', $esito);
 
     $r = $admin->get('index.php?p=magazzino-csv&marca=Petzl&ordine=codice_articolo');
-    verifica(str_starts_with($r['corpo'], "\u{FEFF}Codice;Etichetta;Marca;Modello;Giacenza;In giro;Disponibilità\r\nCASCO-01;"),
-        'CSV: intestazioni dell\'originale, filtri e ordine della pagina', $esito, substr($r['corpo'], 0, 120));
+    verifica(str_starts_with($r['corpo'], "\u{FEFF}Codice;Etichetta;Marca;Modello;Giacenza;In giro;Disponibilità;Vita (anni);Anno di scadenza;Scadenza\r\nCASCO-01;"),
+        'CSV: intestazioni dell\'originale più la scadenza, filtri e ordine della pagina', $esito, substr($r['corpo'], 0, 120));
     verifica(str_contains($r['corpo'], 'MSCALLPSG2020;Moschettone alluminio HMS (Pera) con ghiera 2020;Petzl;Attache;4;0;4'), 'CSV: riga completa', $esito);
 
     $r = $admin->get('index.php?p=magazzino-stampa');

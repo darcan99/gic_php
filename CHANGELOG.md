@@ -1,5 +1,25 @@
 # Cronologia
 
+## 0.17.0 — 2026-12-17
+
+Stato del materiale: perché manca e quando scade. Dettagli in
+`docs/ANALISI.md` §23.
+
+- **Motivo dello scarico** (obbligatorio): rotto, perso, scaduto, ritirato
+  per controllo, altro (con nota obbligatoria). Colonna e filtro in
+  Carico/Scarico, riepilogo dei pezzi scaricati per motivo nell'anno, motivo
+  nella scheda dell'articolo e nel CSV. Gli scarichi di prima restano «non
+  indicato».
+- **Scadenza**: ogni tipologia può avere una vita in anni (es. 10 per le
+  corde), contata dall'anno di fabbricazione o, se manca, da quello di
+  acquisto. Nell'inventario gli articoli si segnano «Scaduto» o «Scade nel
+  …» (l'anno in corso e il prossimo), con un filtro, un avviso in cima e le
+  colonne nel CSV. Gli articoli rottamati non si segnano. Il materiale
+  scaduto non sparisce da solo: si scarica con il motivo «scaduto».
+- «In uso» e «disponibile» restano calcolati dai movimenti, come prima.
+- **Demo**: vita di 10 anni per corde e caschi, una corda scaduta e una in
+  scadenza, scarichi con il motivo.
+
 ## 0.16.0 — 2026-12-17
 
 Trasparenza verso i soci: la contabilità si consulta. Dettagli in

@@ -18,7 +18,7 @@ declare(strict_types=1);
  *                  stesso, con un avviso, come nell'originale: chi rottama
  *                  il materiale lo sta guardando, il conteggio può essere
  *                  quello sbagliato.
- *  Versione .....: 0.11.0
+ *  Versione .....: 0.17.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -26,6 +26,7 @@ declare(strict_types=1);
  *  0.4.0  2026-12-16  D.Candela  Prima stesura.
  *  0.6.0  2026-12-16  D.Candela  sqlArticoli() per la movimentazione.
  *  0.11.0 2026-12-17  D.Candela  Carichi dei rimborsi protetti; un articolo in una nota spese non si elimina. Anno di acquisto e spesa d'acquisto dell'articolo.
+ *  0.17.0 2026-12-17  D.Candela  Motivo degli scarichi (R-MAG-4) e scadenza degli articoli dalla vita della tipologia (R-MAG-5).
  * ============================================================================
  */
 
@@ -34,6 +35,10 @@ final class Magazzino
     public const ANCORAGGI = ['vrillee', 'coudee', 'anello'];
     public const FORME = ['asimmetrico (D)', 'falsamaglia', 'simmetrico (ovale)', 'HMS (Pera)'];
     public const ROTTAMATI = ['tutti' => 'Tutti (rottamati incl.)', 'non-rottamati' => 'Solo non rottamati', 'rottamati' => 'Solo rottamati'];
+    /** R-MAG-4: perché si scaricano dei pezzi. */
+    public const MOTIVI = ['rotto' => 'Rotto', 'perso' => 'Perso', 'scaduto' => 'Scaduto', 'controllo' => 'Ritirato per controllo', 'altro' => 'Altro'];
+    /** R-MAG-5: filtro sulla scadenza. */
+    public const SCADENZE = ['' => 'Tutti', 'scaduti' => 'Scaduti', 'in-scadenza' => 'In scadenza', 'da-controllare' => 'Scaduti o in scadenza'];
     public const COLONNE = [
         'codice_articolo' => 'Codice', 'label_articolo' => 'Etichetta', 'marca' => 'Marca', 'modello' => 'Modello',
         'giacenza' => 'Giacenza', 'in_giro' => 'In giro', 'disponibilita' => 'Disponibilità',
@@ -59,7 +64,12 @@ final class Magazzino
                                       IF(m.sicura_moschettone = 1, 'con ghiera', 'senza ghiera'))
                         ELSE ''
                       END, ' ', COALESCE(m.anno_fabbricazione, '')) AS label_articolo,
-               t.tipologia,
+               t.tipologia, t.vita_anni,
+               COALESCE(m.anno_fabbricazione, m.anno_acquisto) + t.vita_anni AS anno_scadenza,
+               CASE WHEN t.vita_anni IS NULL OR COALESCE(m.anno_fabbricazione, m.anno_acquisto) IS NULL OR m.rottamato = 1 THEN NULL
+                    WHEN YEAR(CURDATE()) > COALESCE(m.anno_fabbricazione, m.anno_acquisto) + t.vita_anni THEN 'scaduto'
+                    WHEN YEAR(CURDATE()) >= COALESCE(m.anno_fabbricazione, m.anno_acquisto) + t.vita_anni - 1 THEN 'in-scadenza'
+                    ELSE NULL END AS stato_scadenza,
                COALESCE(g.giacenza, 0) AS giacenza,
                COALESCE(ig.in_giro, 0) AS in_giro,
                COALESCE(g.giacenza, 0) - COALESCE(ig.in_giro, 0) AS disponibilita
@@ -74,6 +84,16 @@ final class Magazzino
                        SELECT codice_articolo, numero_per_in_giro FROM dettaglio_trasferimento_attivita) x
                       GROUP BY codice_articolo) ig
                  ON ig.codice_articolo = m.codice_articolo";
+
+    /** Il segno «scaduto» o «in scadenza» di un articolo (riga di articoli()), o ''. */
+    public static function segnoScadenza(array $a): string
+    {
+        return match ($a['stato_scadenza'] ?? null) {
+            'scaduto' => ' <span class="badge text-bg-danger" data-gic="scaduto" title="Vita di ' . (int) $a['vita_anni'] . ' anni finita nel ' . (int) $a['anno_scadenza'] . '">Scaduto</span>',
+            'in-scadenza' => ' <span class="badge text-bg-warning" data-gic="in-scadenza" title="Vita di ' . (int) $a['vita_anni'] . ' anni">Scade nel ' . (int) $a['anno_scadenza'] . '</span>',
+            default => '',
+        };
+    }
 
     /** materiale_v come sottoquery, per chi deve unire le etichette (movimentazione). */
     public static function sqlArticoli(): string
@@ -119,6 +139,14 @@ final class Magazzino
         if (!empty($filtri['disponibili'])) {
             $dove[] = 'disponibilita > 0';
         }
+        $scad = $filtri['scadenza'] ?? '';
+        if ($scad === 'scaduti') {
+            $dove[] = "stato_scadenza = 'scaduto'";
+        } elseif ($scad === 'in-scadenza') {
+            $dove[] = "stato_scadenza = 'in-scadenza'";
+        } elseif ($scad === 'da-controllare') {
+            $dove[] = 'stato_scadenza IS NOT NULL';
+        }
         $ordine = isset(self::COLONNE[$filtri['ordine'] ?? '']) ? $filtri['ordine'] : 'label_articolo';
         $verso = ($filtri['verso'] ?? 'asc') === 'desc' ? 'DESC' : 'ASC';
         return Db::righe(
@@ -146,6 +174,7 @@ final class Magazzino
             'rottamato'   => isset(self::ROTTAMATI[$s('rottamato')]) ? $s('rottamato') : 'tutti',
             'in_giro'     => $s('in_giro') === '1',
             'disponibili' => $s('disponibili') === '1',
+            'scadenza'    => isset(self::SCADENZE[$s('scadenza')]) ? $s('scadenza') : '',
             'ordine'      => isset(self::COLONNE[$s('ordine')]) ? $s('ordine') : 'label_articolo',
             'verso'       => $s('verso') === 'desc' ? 'desc' : 'asc',
         ];
@@ -310,7 +339,7 @@ final class Magazzino
     // ------------------------------------------------------ carico/scarico
 
     /**
-     * @param array{testo?:string,tipo?:string,codice?:string} $filtri
+     * @param array{testo?:string,tipo?:string,codice?:string,motivo?:string,anno?:string} $filtri
      * @return array<int,array<string,mixed>> dal più recente
      */
     public static function movimenti(array $filtri = []): array
@@ -326,6 +355,17 @@ final class Magazzino
             $dove[] = 'c.codice_articolo = ?';
             $par[] = $filtri['codice'];
         }
+        $motivo = (string) ($filtri['motivo'] ?? '');
+        if (isset(self::MOTIVI[$motivo])) {
+            $dove[] = 'c.motivo_scarico = ?';
+            $par[] = $motivo;
+        } elseif ($motivo === 'non-indicato') {
+            $dove[] = "c.carico_scarico = 'Scarico' AND c.motivo_scarico IS NULL";
+        }
+        if (ctype_digit((string) ($filtri['anno'] ?? ''))) {
+            $dove[] = 'YEAR(COALESCE(c.data_carico, c.data_scarico)) = ?';
+            $par[] = (int) $filtri['anno'];
+        }
         $testo = trim((string) ($filtri['testo'] ?? ''));
         if ($testo !== '') {
             $like = '%' . addcslashes($testo, '%_\\') . '%';
@@ -335,7 +375,7 @@ final class Magazzino
         return Db::righe(
             'SELECT c.id_carico_scarico_materiale AS id, c.carico_scarico, c.codice_articolo,
                     IF(c.carico_scarico = \'Carico\', c.pezzi_nuovi, c.pezzi_rottamati) AS pezzi,
-                    COALESCE(c.data_carico, c.data_scarico) AS data,
+                    COALESCE(c.data_carico, c.data_scarico) AS data, c.motivo_scarico, c.nota_scarico,
                     a.label_articolo, a.giacenza
                FROM carico_scarico_magazzino c
                LEFT JOIN (' . self::SQL_ARTICOLI . ') a ON a.codice_articolo = c.codice_articolo'
@@ -345,6 +385,29 @@ final class Magazzino
         );
     }
 
+    /**
+     * Pezzi scaricati per motivo in un anno («non-indicato» per gli scarichi
+     * registrati senza motivo, prima della 0.17.0).
+     *
+     * @return array<string,int>
+     */
+    public static function scarichiPerMotivo(int $anno): array
+    {
+        Permessi::esigiAccesso();
+        $righe = Db::righe("SELECT COALESCE(motivo_scarico, 'non-indicato') AS motivo, SUM(pezzi_rottamati) AS pezzi
+                              FROM carico_scarico_magazzino WHERE carico_scarico = 'Scarico' AND YEAR(data_scarico) = ?
+                             GROUP BY COALESCE(motivo_scarico, 'non-indicato')", [$anno]);
+        return array_map('intval', array_column($righe, 'pezzi', 'motivo'));
+    }
+
+    /** @return list<int> gli anni con movimenti, dal più recente */
+    public static function anniMovimenti(): array
+    {
+        Permessi::esigiAccesso();
+        return array_map('intval', array_column(Db::righe('SELECT DISTINCT YEAR(COALESCE(data_carico, data_scarico)) AS a FROM carico_scarico_magazzino
+                                                             WHERE COALESCE(data_carico, data_scarico) IS NOT NULL ORDER BY a DESC'), 'a'));
+    }
+
     /** @return array<string,mixed>|null */
     public static function movimento(string $id): ?array
     {
@@ -352,7 +415,7 @@ final class Magazzino
         return Db::riga(
             'SELECT id_carico_scarico_materiale AS id, carico_scarico, codice_articolo,
                     IF(carico_scarico = \'Carico\', pezzi_nuovi, pezzi_rottamati) AS pezzi,
-                    COALESCE(data_carico, data_scarico) AS data
+                    COALESCE(data_carico, data_scarico) AS data, motivo_scarico, nota_scarico
                FROM carico_scarico_magazzino WHERE id_carico_scarico_materiale = ?',
             [$id]
         );
@@ -365,7 +428,7 @@ final class Magazzino
      *         di lei, per l'avviso; null se non c'è niente da segnalare
      * @throws RegolaEccezione
      */
-    public static function registraMovimento(?string $id, string $tipo, string $codice, string $pezzi, string $data): ?int
+    public static function registraMovimento(?string $id, string $tipo, string $codice, string $pezzi, string $data, string $motivo = '', string $nota = ''): ?int
     {
         Permessi::esigi('carico_scarico');
         if (!in_array($tipo, ['Carico', 'Scarico'], true)) {
@@ -386,7 +449,21 @@ final class Magazzino
         if ($id !== null && Db::valore('SELECT 1 FROM note_spese_righe WHERE id_carico = ?', [$id])) {
             throw new RegolaEccezione('Questo carico viene dal rimborso di una nota spese: si cambia annullando il rimborso dalla nota.');
         }
-        return Db::transazione(static function () use ($id, $tipo, $codice, $n, $data): ?int {
+        // R-MAG-4: uno scarico dice perché; un carico non ha motivo.
+        $motivo = trim($motivo);
+        $nota = trim($nota);
+        if ($tipo === 'Scarico' && !isset(self::MOTIVI[$motivo])) {
+            throw new RegolaEccezione('Indica il motivo dello scarico: rotto, perso, scaduto, ritirato per controllo o altro.');
+        }
+        if ($tipo === 'Scarico' && $motivo === 'altro' && $nota === '') {
+            throw new RegolaEccezione('Con il motivo «Altro» scrivi una nota che spieghi.');
+        }
+        if (mb_strlen($nota) > 255) {
+            throw new RegolaEccezione('La nota non può superare i 255 caratteri.');
+        }
+        $motivo = $tipo === 'Scarico' ? $motivo : null;
+        $nota = $tipo === 'Scarico' && $nota !== '' ? $nota : null;
+        return Db::transazione(static function () use ($id, $tipo, $codice, $n, $data, $motivo, $nota): ?int {
             if (Db::valore('SELECT 1 FROM materiale WHERE codice_articolo = ? FOR UPDATE', [$codice]) === null) {
                 throw new RegolaEccezione('Articolo non trovato.');
             }
@@ -396,17 +473,17 @@ final class Magazzino
                   WHERE codice_articolo = ? AND id_carico_scarico_materiale <> ?',
                 [$codice, $id ?? '']
             );
-            $valori = $tipo === 'Carico' ? [$n, null, $data, null] : [null, $n, null, $data];
+            $valori = $tipo === 'Carico' ? [$n, null, $data, null, null, null] : [null, $n, null, $data, $motivo, $nota];
             if ($id === null) {
                 Db::esegui(
                     'INSERT INTO carico_scarico_magazzino (id_carico_scarico_materiale, carico_scarico, codice_articolo,
-                            pezzi_nuovi, pezzi_rottamati, data_carico, data_scarico) VALUES (?, ?, ?, ?, ?, ?, ?)',
+                            pezzi_nuovi, pezzi_rottamati, data_carico, data_scarico, motivo_scarico, nota_scarico) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
                     [Testo::uuid(), $tipo, $codice, ...$valori]
                 );
             } else {
                 $c = Db::esegui(
                     'UPDATE carico_scarico_magazzino SET carico_scarico = ?, codice_articolo = ?, pezzi_nuovi = ?,
-                            pezzi_rottamati = ?, data_carico = ?, data_scarico = ? WHERE id_carico_scarico_materiale = ?',
+                            pezzi_rottamati = ?, data_carico = ?, data_scarico = ?, motivo_scarico = ?, nota_scarico = ? WHERE id_carico_scarico_materiale = ?',
                     [$tipo, $codice, ...$valori, $id]
                 )->rowCount();
                 if ($c === 0 && Db::valore('SELECT 1 FROM carico_scarico_magazzino WHERE id_carico_scarico_materiale = ?', [$id]) === null) {

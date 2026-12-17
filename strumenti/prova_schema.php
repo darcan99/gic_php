@@ -7,6 +7,7 @@ declare(strict_types=1);
  *  0.13.0 2026-12-17  D.Candela  Vincoli di 005_organi.sql.
  *  0.14.0 2026-12-17  D.Candela  Vincoli di 006_email.sql.
  *  0.15.0 2026-12-17  D.Candela  Vincoli di 007_anagrafica.sql.
+ *  0.17.0 2026-12-17  D.Candela  Vincoli di 008_magazzino.sql.
  * ============================================================================
  *  GIC-PHP — Gestionale per gruppi speleologici
  * ============================================================================
@@ -337,6 +338,16 @@ try {
     deve_fallire($pdo, 'la stessa iscrizione due volte', sprintf($iscr, 'i2', 2026), $esito);
     deve_fallire($pdo, 'anno 1900', sprintf($iscr, 'i3', 1900), $esito);
     deve_fallire($pdo, 'ente con iscrizioni: non si cancella', 'DELETE FROM enti WHERE id_ente = 1', $esito);
+    echo "\nMagazzino (008_magazzino.sql)\n";
+    $sql = preg_replace('/^\s*--.*$/m', '', file_get_contents(__DIR__ . '/../database/008_magazzino.sql'));
+    foreach (array_filter(array_map('trim', preg_split('/;\s*\R/', $sql))) as $istruzione) {
+        $pdo->query($istruzione)->fetchAll();
+    }
+    deve_riuscire($pdo, 'vita di 10 anni', "UPDATE tipologia_materiale SET vita_anni = 10 LIMIT 1", $esito);
+    deve_fallire($pdo, 'vita di 0 anni', "UPDATE tipologia_materiale SET vita_anni = 0 LIMIT 1", $esito);
+    deve_riuscire($pdo, 'scarico con motivo', "INSERT INTO carico_scarico_magazzino (id_carico_scarico_materiale, carico_scarico, pezzi_rottamati, motivo_scarico) VALUES ('m1', 'Scarico', 1, 'perso')", $esito);
+    deve_fallire($pdo, 'motivo inesistente', "INSERT INTO carico_scarico_magazzino (id_carico_scarico_materiale, carico_scarico, pezzi_rottamati, motivo_scarico) VALUES ('m2', 'Scarico', 1, 'rubato')", $esito);
+    deve_fallire($pdo, 'un carico con motivo', "INSERT INTO carico_scarico_magazzino (id_carico_scarico_materiale, carico_scarico, pezzi_nuovi, motivo_scarico) VALUES ('m3', 'Carico', 1, 'rotto')", $esito);
     deve_valere($pdo, '...via punti, delibere e presenze; la carica resta senza il legame', "SELECT CONCAT((SELECT COUNT(*) FROM riunioni_punti), (SELECT COUNT(*) FROM delibere), (SELECT COUNT(*) FROM presenze), (SELECT COUNT(*) FROM cariche WHERE id_riunione IS NULL), (SELECT COUNT(*) FROM email_invii WHERE id_riunione IS NULL))", '00011', $esito);
 } finally {
     $pdo->exec("DROP DATABASE IF EXISTS `$nomeDb`");

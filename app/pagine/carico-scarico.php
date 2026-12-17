@@ -10,12 +10,13 @@ declare(strict_types=1);
  *                  tutti; registra, modifica ed elimina chi ha il permesso
  *                  «carico_scarico». Il CSV (carico-scarico-csv)
  *                  usa gli stessi filtri e le colonne dell'originale.
- *  Versione .....: 0.4.0
+ *  Versione .....: 0.17.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.4.0  2026-12-16  D.Candela  Prima stesura.
+ *  0.17.0 2026-12-17  D.Candela  Motivo degli scarichi: colonna, filtro e riepilogo per anno.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -23,7 +24,12 @@ defined('GIC_ROOT') or exit;
 $filtri = [
     'testo' => is_string($_GET['testo'] ?? null) ? trim($_GET['testo']) : '',
     'tipo'  => in_array($_GET['tipo'] ?? '', ['Carico', 'Scarico'], true) ? $_GET['tipo'] : '',
+    'motivo' => is_string($_GET['motivo'] ?? null) && (isset(Magazzino::MOTIVI[$_GET['motivo']]) || $_GET['motivo'] === 'non-indicato') ? $_GET['motivo'] : '',
+    'anno'  => is_string($_GET['anno'] ?? null) && ctype_digit($_GET['anno']) ? $_GET['anno'] : '',
 ];
+$anni = Magazzino::anniMovimenti();
+$annoRiepilogo = $filtri['anno'] !== '' ? (int) $filtri['anno'] : (int) date('Y');
+$perMotivo = Magazzino::scarichiPerMotivo($annoRiepilogo);
 $movimenti = Magazzino::movimenti($filtri);
 $puo = Permessi::ha('carico_scarico');
 $e = static fn($v): string => Testo::esc($v === null ? null : (string) $v);
@@ -41,9 +47,9 @@ $csv = 'index.php?' . http_build_query(['p' => 'carico-scarico-csv'] + array_fil
 
 <form method="get" action="index.php" class="row g-2 align-items-end mb-2" role="search">
   <input type="hidden" name="p" value="carico-scarico">
-  <div class="col-md-6"><label class="form-label small" for="testo">Cerca</label>
+  <div class="col-md-4"><label class="form-label small" for="testo">Cerca</label>
     <input class="form-control" type="search" id="testo" name="testo" value="<?= $e($filtri['testo']) ?>" placeholder="Articolo o codice"></div>
-  <div class="col-md-4">
+  <div class="col-md-3">
     <span class="form-label small d-block">Tipo</span>
     <div class="btn-group w-100" role="group" aria-label="Tipo">
       <?php foreach (['' => 'Tutti', 'Carico' => 'Carichi', 'Scarico' => 'Scarichi'] as $k => $l): ?>
@@ -52,16 +58,29 @@ $csv = 'index.php?' . http_build_query(['p' => 'carico-scarico-csv'] + array_fil
       <?php endforeach; ?>
     </div>
   </div>
+  <div class="col-6 col-md-2"><label class="form-label small" for="motivo">Motivo</label>
+    <select class="form-select form-select-sm" id="motivo" name="motivo"><option value="">Tutti</option>
+      <?php foreach (Magazzino::MOTIVI + ['non-indicato' => 'Non indicato'] as $k => $l): ?><option value="<?= $k ?>"<?= $filtri['motivo'] === $k ? ' selected' : '' ?>><?= $l ?></option><?php endforeach; ?>
+    </select></div>
+  <div class="col-6 col-md-1"><label class="form-label small" for="anno">Anno</label>
+    <select class="form-select form-select-sm" id="anno" name="anno"><option value="">Tutti</option>
+      <?php foreach ($anni as $a): ?><option<?= (string) $a === $filtri['anno'] ? ' selected' : '' ?>><?= $a ?></option><?php endforeach; ?>
+    </select></div>
   <div class="col-md-2"><button class="btn btn-secondary w-100" type="submit">Filtra</button></div>
 </form>
+
+<p class="small mb-2" data-gic="scarichi-per-motivo"><strong>Pezzi scaricati nel <?= $annoRiepilogo ?>:</strong>
+  <?php if ($perMotivo === []): ?>nessuno.<?php else: ?>
+  <?= implode(' · ', array_map(static fn(string $k, int $n): string => (Magazzino::MOTIVI[$k] ?? 'non indicato') . ' ' . $n, array_keys($perMotivo), $perMotivo)) ?>
+  <?php endif; ?></p>
 
 <p class="small text-body-secondary" data-gic="conteggio"><?= count($movimenti) ?> movimenti</p>
 
 <?php if ($movimenti === []): ?>
-<div class="alert alert-light border">Nessun movimento<?= $filtri['testo'] !== '' || $filtri['tipo'] !== '' ? ' con i filtri attivi' : '' ?>.</div>
+<div class="alert alert-light border">Nessun movimento<?= array_filter($filtri) !== [] ? ' con i filtri attivi' : '' ?>.</div>
 <?php else: ?>
 <div class="table-responsive"><table class="table table-hover align-middle">
-  <thead><tr><th>Data</th><th>Tipo</th><th>Articolo</th><th class="text-center">Pezzi</th><?php if ($puo): ?><th class="text-end">Azioni</th><?php endif; ?></tr></thead>
+  <thead><tr><th>Data</th><th>Tipo</th><th>Articolo</th><th class="text-center">Pezzi</th><th>Motivo</th><?php if ($puo): ?><th class="text-end">Azioni</th><?php endif; ?></tr></thead>
   <tbody>
   <?php foreach ($movimenti as $m): ?>
     <tr data-movimento="<?= $e($m['id']) ?>">
@@ -70,6 +89,7 @@ $csv = 'index.php?' . http_build_query(['p' => 'carico-scarico-csv'] + array_fil
       <td><a href="index.php?p=articolo&amp;codice=<?= $e(rawurlencode((string) $m['codice_articolo'])) ?>"><?= $e($m['label_articolo']) ?></a>
           <span class="font-monospace small text-body-secondary"><?= $e($m['codice_articolo']) ?></span></td>
       <td class="text-center"><?= $m['carico_scarico'] === 'Carico' ? '+' : '−' ?><?= (int) $m['pezzi'] ?></td>
+      <td class="small"><?php if ($m['carico_scarico'] === 'Scarico'): ?><?= $m['motivo_scarico'] !== null ? $e(Magazzino::MOTIVI[$m['motivo_scarico']]) : '<span class="text-body-secondary">non indicato</span>' ?><?= $m['nota_scarico'] !== null ? '<div class="text-body-secondary">' . $e($m['nota_scarico']) . '</div>' : '' ?><?php endif; ?></td>
       <?php if ($puo): ?>
       <td class="text-end"><a class="btn btn-sm btn-link" href="index.php?p=movimento&amp;id=<?= $e($m['id']) ?>">Modifica</a></td>
       <?php endif; ?>

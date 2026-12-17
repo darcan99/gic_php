@@ -12,7 +12,7 @@ declare(strict_types=1);
  *                  Dalla 0.6.0 anche la sezione «Attività e progetti»:
  *                  dove è in giro l'articolo e tutti i suoi movimenti su
  *                  attività e progetti (MaterialeArticoloTab).
- *  Versione .....: 0.11.0
+ *  Versione .....: 0.17.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -20,6 +20,7 @@ declare(strict_types=1);
  *  0.4.0  2026-12-16  D.Candela  Prima stesura.
  *  0.6.0  2026-12-16  D.Candela  Sezione «Attività e progetti».
  *  0.11.0 2026-12-17  D.Candela  Per l'admin, le note spese con cui l'articolo è stato acquistato. Anno di acquisto e spesa d'acquisto. I carichi dei rimborsi rimandano alla nota.
+ *  0.17.0 2026-12-17  D.Candela  Vita della tipologia, anno di scadenza e segno «scaduto/in scadenza»; motivo degli scarichi.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -66,7 +67,7 @@ $c = rawurlencode($codice);
 <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
   <div>
     <h1 class="h3 mb-0"><?= $e($a['label_articolo']) ?></h1>
-    <p class="font-monospace text-body-secondary mb-0"><?= $e($a['codice_articolo']) ?><?= $a['rottamato'] ? ' <span class="badge text-bg-secondary">Rottamato</span>' : '' ?></p>
+    <p class="font-monospace text-body-secondary mb-0"><?= $e($a['codice_articolo']) ?><?= $a['rottamato'] ? ' <span class="badge text-bg-secondary">Rottamato</span>' : '' ?><?= Magazzino::segnoScadenza($a) ?></p>
   </div>
   <div class="d-flex flex-wrap gap-2">
     <?php if ($puoMovimenti): ?>
@@ -99,6 +100,7 @@ $c = rawurlencode($codice);
       <dt class="col-5">Tipologia</dt><dd class="col-7"><?= $e($a['tipologia'] ?? $a['codice_tipologia']) ?: '—' ?></dd>
       <dt class="col-5">Anno di fabbricazione</dt><dd class="col-7"><?= $e($a['anno_fabbricazione']) ?: '—' ?></dd>
       <dt class="col-5">Anno di acquisto</dt><dd class="col-7" data-gic="anno-acquisto"><?= $e($a['anno_acquisto']) ?: '—' ?></dd>
+      <dt class="col-5">Scadenza</dt><dd class="col-7" data-gic="scadenza"><?php if ($a['vita_anni'] === null): ?>nessun limite per la tipologia<?php elseif ($a['anno_scadenza'] === null): ?>vita di <?= (int) $a['vita_anni'] ?> anni, ma mancano gli anni di fabbricazione e di acquisto<?php else: ?>fine <?= (int) $a['anno_scadenza'] ?> <span class="text-body-secondary">(vita di <?= (int) $a['vita_anni'] ?> anni dal <?= (int) ($a['anno_scadenza'] - $a['vita_anni']) ?>)</span><?php endif; ?></dd>
       <?php if (Permessi::isAdmin() && $a['id_movimento_acquisto'] !== null && ($spesa = Contabilita::movimento($a['id_movimento_acquisto'])) !== null): ?>
       <dt class="col-5">Spesa d'acquisto</dt><dd class="col-7" data-gic="spesa-acquisto"><a href="index.php?p=contabilita-movimento&amp;id=<?= $e(rawurlencode($spesa['id_movimento'])) ?>"><?= Viste::data($spesa['data']) ?> · € <?= Contabilita::euro($spesa['importo']) ?></a> · <?= $e($spesa['descrizione']) ?></dd>
       <?php endif; ?>
@@ -146,13 +148,14 @@ $c = rawurlencode($codice);
 <p class="text-body-secondary small">Nessun movimento.</p>
 <?php else: ?>
 <div class="table-responsive"><table class="table table-sm align-middle">
-  <thead><tr><th>Data</th><th>Tipo</th><th class="text-center">Pezzi</th><?php if ($puoMovimenti): ?><th class="text-end">Azioni</th><?php endif; ?></tr></thead>
+  <thead><tr><th>Data</th><th>Tipo</th><th class="text-center">Pezzi</th><th>Motivo</th><?php if ($puoMovimenti): ?><th class="text-end">Azioni</th><?php endif; ?></tr></thead>
   <tbody>
   <?php foreach ($movimenti as $m): ?>
     <tr data-movimento="<?= $e($m['id']) ?>">
       <td><?= $e(Csv::data($m['data'])) ?></td>
       <td><?= $m['carico_scarico'] === 'Carico' ? '<span class="badge text-bg-success">Carico</span>' : '<span class="badge text-bg-warning">Scarico</span>' ?></td>
       <td class="text-center"><?= $m['carico_scarico'] === 'Carico' ? '+' : '−' ?><?= (int) $m['pezzi'] ?></td>
+      <td class="small"><?php if ($m['carico_scarico'] === 'Scarico'): ?><?= $m['motivo_scarico'] !== null ? $e(Magazzino::MOTIVI[$m['motivo_scarico']]) : '<span class="text-body-secondary">non indicato</span>' ?><?= $m['nota_scarico'] !== null ? ' · ' . $e($m['nota_scarico']) : '' ?><?php endif; ?></td>
       <?php if ($puoMovimenti && isset($daRimborsi[$m['id']])): ?>
       <td class="text-end small" data-gic="da-rimborso"><a href="index.php?p=rimborso&amp;id=<?= $e(rawurlencode($daRimborsi[$m['id']])) ?>">da una nota spese</a></td>
       <?php elseif ($puoMovimenti): ?>
