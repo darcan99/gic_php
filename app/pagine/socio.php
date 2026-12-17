@@ -17,13 +17,14 @@ declare(strict_types=1);
  *                  Niente finestre modali: i piccoli moduli si aprono con
  *                  <details>, che funziona senza JavaScript e con la CSP
  *                  che vieta gli script nella pagina.
- *  Versione .....: 0.6.0
+ *  Versione .....: 0.13.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.3.0  2026-12-16  D.Candela  Prima stesura.
  *  0.6.0  2026-12-16  D.Candela  Progetti, attività e uscite portano alle loro schede.
+ *  0.13.0 2026-12-17  D.Candela  Cariche sociali del socio.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -83,6 +84,7 @@ $mio = Soci::eIlMio($id);
 $ris = Soci::riservati($id);
 $periodi = Soci::periodi($id);
 $progetti = Soci::progetti($id);
+$cariche = Organi::diSocio($id);
 $tutte = Soci::partecipazioni($id);
 
 $anniStorico = array_values(array_unique(array_filter(array_map(static fn($p) => substr((string) $p['data'], 0, 4), $tutte))));
@@ -244,6 +246,17 @@ $e = static fn($v): string => Testo::esc($v === null ? null : (string) $v);
   </div>
 
   <div class="col-lg-7">
+    <?php if ($cariche !== []): ?>
+    <section class="mb-4" data-gic="cariche">
+      <h2 class="h5">Cariche sociali</h2>
+      <ul class="list-unstyled">
+      <?php foreach ($cariche as $c): ?>
+        <li><?= $e($c['ruolo']) ?> — <?= $e($c['organo']) ?>, dal <?= Viste::data($c['dal']) ?><?= $c['al'] ? ' al ' . Viste::data($c['al']) : ' <span class="badge text-bg-success">in carica</span>' ?></li>
+      <?php endforeach; ?>
+      </ul>
+    </section>
+    <?php endif; ?>
+
     <section class="mb-4" data-gic="progetti">
       <h2 class="h5">Progetti</h2>
       <?php if ($progetti === []): ?>

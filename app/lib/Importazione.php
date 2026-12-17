@@ -32,7 +32,7 @@ declare(strict_types=1);
  *                  copia di sicurezza dei dati attuali; tutto in una
  *                  transazione con le chiavi esterne attive, quindi un
  *                  errore lascia i dati com'erano.
- *  Versione .....: 0.11.0
+ *  Versione .....: 0.13.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -40,6 +40,7 @@ declare(strict_types=1);
  *  0.7.0  2026-12-16  D.Candela  Prima stesura.
  *  0.10.0 2026-12-17  D.Candela  La contabilità si importa solo se il file la contiene.
  *  0.11.0 2026-12-17  D.Candela  Le note spese seguono la contabilità nell'importazione. Il legame dell'articolo alla spesa d'acquisto si rimette dopo la contabilità.
+ *  0.13.0 2026-12-17  D.Candela  Organi sociali, cariche e riunioni si importano solo se il file li contiene; altrimenti si dice quanti legami ai soci si perdono.
  * ============================================================================
  */
 
@@ -60,6 +61,12 @@ final class Importazione
      * ha: allora la contabilità attuale resta com'è.
      */
     public const CONTABILITA = ['contabilita_impostazioni', 'contabilita_conti', 'contabilita_movimenti', 'ricevute', 'note_spese', 'note_spese_righe'];
+
+    /**
+     * Organi sociali e riunioni (0.13.0): come la contabilità, si sostituiscono
+     * solo se il file li contiene.
+     */
+    public const ORGANI = ['organi_impostazioni', 'organi', 'organi_ruoli', 'riunioni', 'riunioni_punti', 'delibere', 'presenze', 'cariche'];
 
     /** Schede con partecipanti: tabella → [tipo per Partecipanti, colonna id]. */
     private const SCHEDE = [
@@ -131,8 +138,8 @@ final class Importazione
         $t = $dati['tabelle'];
         $tabelle = [];
         $ignorate = [];
-        foreach ([...self::TABELLE, 'partecipanti', ...self::CONTABILITA] as $nome) {
-            if (in_array($nome, self::CONTABILITA, true) && !self::conContabilita($t)) {
+        foreach ([...self::TABELLE, 'partecipanti', ...self::CONTABILITA, ...self::ORGANI] as $nome) {
+            if ((in_array($nome, self::CONTABILITA, true) && !self::conContabilita($t)) || (in_array($nome, self::ORGANI, true) && !self::conOrgani($t))) {
                 continue;
             }
             $nelFile = $nome === 'partecipanti' ? self::contaPartecipanti($t) : count($t[$nome] ?? []);
@@ -154,7 +161,10 @@ final class Importazione
         if (!self::conContabilita($t)) {
             $avvisi[] = 'Il file non contiene la contabilità: prima nota, conti e ricevute attuali restano come sono.';
         }
-        $sconosciute = array_values(array_diff(array_keys($t), self::TABELLE, self::NON_DATI, self::CONTABILITA));
+        if (!self::conOrgani($t)) {
+            $avvisi[] = 'Il file non contiene organi sociali e riunioni: cariche, verbali e delibere attuali restano come sono.';
+        }
+        $sconosciute = array_values(array_diff(array_keys($t), self::TABELLE, self::NON_DATI, self::CONTABILITA, self::ORGANI));
         if ($sconosciute !== []) {
             $avvisi[] = 'Tabelle del file che GIC-PHP non conosce e non importa: ' . implode(', ', $sconosciute) . '.';
         }
@@ -193,6 +203,13 @@ final class Importazione
             // cadranno con i soci (ON DELETE SET NULL): si contano per dirlo.
             $legamiSoci = $contabilita ? 0 : (int) Db::valore('SELECT (SELECT COUNT(*) FROM contabilita_movimenti WHERE id_socio IS NOT NULL) + (SELECT COUNT(*) FROM ricevute WHERE id_socio IS NOT NULL)
                  + (SELECT COUNT(*) FROM note_spese WHERE id_socio IS NOT NULL) + (SELECT COUNT(*) FROM note_spese_righe WHERE codice_articolo IS NOT NULL OR id_carico IS NOT NULL)');
+            $organi = self::conOrgani($t);
+            $legamiOrgani = $organi ? 0 : (int) Db::valore('SELECT (SELECT COUNT(*) FROM cariche WHERE id_socio IS NOT NULL) + (SELECT COUNT(*) FROM presenze WHERE id_socio IS NOT NULL)');
+            if ($organi) {
+                foreach (array_reverse(self::ORGANI) as $nome) {
+                    Db::esegui("DELETE FROM `$nome`");
+                }
+            }
             if ($contabilita) {
                 foreach (array_reverse(self::CONTABILITA) as $nome) {
                     Db::esegui("DELETE FROM `$nome`");
@@ -221,6 +238,14 @@ final class Importazione
                 foreach (self::CONTABILITA as $nome) {
                     $contate[$nome] = self::caricaTabella($nome, (array) ($t[$nome] ?? []));
                 }
+            }
+            if ($organi) {
+                foreach (self::ORGANI as $nome) {
+                    $contate[$nome] = self::caricaTabella($nome, (array) ($t[$nome] ?? []));
+                }
+                Db::esegui('INSERT IGNORE INTO organi_impostazioni (id) VALUES (1)');
+            } elseif ($legamiOrgani > 0) {
+                $avvisi[] = "$legamiOrgani cariche o presenze alle riunioni erano legate a un socio: il legame si è perso con la sostituzione dei soci (i nomi restano).";
             }
             // Il materiale è arrivato prima delle uscite: il legame alla spesa d'acquisto si rimette ora, se l'uscita c'è.
             foreach ($spese as $codice => $mov) {
@@ -284,6 +309,11 @@ final class Importazione
     private static function conContabilita(array $t): bool
     {
         return array_key_exists('ricevute', $t) && array_key_exists('contabilita_movimenti', $t);
+    }
+
+    private static function conOrgani(array $t): bool
+    {
+        return array_key_exists('organi', $t) && array_key_exists('riunioni', $t) && array_key_exists('cariche', $t);
     }
 
     private static function daGicPhp(array $t): bool

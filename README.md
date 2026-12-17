@@ -4,7 +4,8 @@ Gestionale gratuito e open source per gruppi speleologici: soci, attività e
 progetti, pianificazione, magazzino del materiale (chi ha preso cosa e quando
 lo riporta), rendiconto annuale e, per le associazioni di promozione sociale,
 contabilità per cassa con le ricevute e i rimborsi spese ai soci (anche su
-autocertificazione dei volontari).
+autocertificazione dei volontari), organi sociali, assemblee e riunioni con i
+verbali.
 
 È la riscrittura in **PHP + MySQL** di
 [Gestionale Speleo (GIC)](https://github.com/poporni/GIC-gestionale-speleo) di
@@ -20,11 +21,12 @@ importazione delle copie di sicurezza (anche dall'originale su Supabase).
 Avvio guidato del primo accesso per l'admin, pianificazione delle uscite.
 La conversione dell'originale è completa. In più rispetto all'originale:
 contabilità per cassa dell'APS con il rendiconto Modello D e le ricevute,
-rimborsi spese ai soci collegati al magazzino.
+rimborsi spese ai soci collegati al magazzino, organi sociali e cariche,
+assemblee e riunioni con presenze, deleghe, numero legale, verbali e delibere.
 
 | Parte | Stato |
 | --- | --- |
-| Schema MySQL (`database/001_installazione.sql`, `002_contabilita.sql`, `003_rimborsi.sql`, `004_autocertificazioni.sql`) | fatto, 93 prove |
+| Schema MySQL (`database/001_installazione.sql`, `002_contabilita.sql`, `003_rimborsi.sql`, `004_autocertificazioni.sql`, `005_organi.sql`) | fatto, 120 prove |
 | Mappa delle regole dell'originale (`docs/ANALISI.md`) | fatta |
 | Installazione dal browser | fatta |
 | Accesso, utenze e permessi | fatto, 70 prove via HTTP |
@@ -39,6 +41,7 @@ rimborsi spese ai soci collegati al magazzino.
 | Importazione da un'installazione Supabase o da una copia di GIC-PHP | fatta |
 | Contabilità per cassa dell'APS (prima nota, conti, Modello D) e ricevute | fatta, 65 prove via HTTP; non c'è nell'originale |
 | Rimborsi spese ai soci (anche senza scontrino, art. 17 CTS), anno e spesa d'acquisto del materiale | fatti, 79 prove via HTTP; non c'è nell'originale |
+| Organi sociali e cariche; assemblee e riunioni con convocazione, presenze e deleghe, numero legale, verbale, delibere ed elezioni | fatti, 67 prove via HTTP; non c'è nell'originale |
 
 ## Aggiornare un'installazione
 
@@ -46,7 +49,8 @@ Si sostituiscono i file sul server lasciando `config.php` e la cartella
 `dati/`. Alla prima pagina aperta GIC-PHP crea da sé le tabelle nuove (la
 0.10.0 quelle della contabilità, `database/002_contabilita.sql`; la 0.11.0
 quelle dei rimborsi e due colonne del materiale, `database/003_rimborsi.sql`;
-la 0.12.0 le colonne delle autocertificazioni, `database/004_autocertificazioni.sql`): non
+la 0.12.0 le colonne delle autocertificazioni, `database/004_autocertificazioni.sql`;
+la 0.13.0 organi, cariche e riunioni, `database/005_organi.sql`): non
 serve phpMyAdmin. Prima di aggiornare conviene scaricare una copia di
 sicurezza da Configurazione.
 
@@ -54,7 +58,8 @@ sicurezza da Configurazione.
 
 `strumenti/demo.php` crea un'istanza con dati inventati (soci, magazzino,
 attività, progetti, pianificazione, prima nota, ricevute, note spese in tutti
-gli stati). Con XAMPP:
+gli stati, direttivo eletto in assemblea, verbali chiusi e una prossima
+assemblea). Con XAMPP:
 
     php strumenti/demo.php C:/xampp/htdocs http://localhost 127.0.0.1 3306 root
 

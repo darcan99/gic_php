@@ -19,13 +19,14 @@ declare(strict_types=1);
  *                  (predefinito gic_demo) se ci sono già.
  *                  Accessi: admin@demo.it / Demo-Admin-1 (amministratore),
  *                  anna@demo.it / Demo-Socio-1 (socia).
- *  Versione .....: 0.12.0
+ *  Versione .....: 0.13.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.11.0 2026-12-17  D.Candela  Prima stesura.
  *  0.12.0 2026-12-17  D.Candela  Spese autocertificate.
+ *  0.13.0 2026-12-17  D.Candela  Organi sociali, assemblea con elezione, riunione del direttivo, prossima assemblea.
  * ============================================================================
  */
 
@@ -198,7 +199,62 @@ $r = $luca->post('index.php?p=rimborso-modulo', ['data' => $giorni(8), 'descrizi
 $admin->get($r['location']);
 $admin->post($r['location'], ['azione' => 'respingi', 'motivo' => 'Il pranzo non rientra nelle spese rimborsabili']);
 
+// ----------------------------------------------------- organi e riunioni
+$ruolo = static fn(int $o, string $n): string => (string) $db->query("SELECT id_ruolo FROM organi_ruoli WHERE id_organo = $o AND nome = '$n'")->fetchColumn();
+foreach ([['Presidente', 1], ['Segretario', 2], ['Tesoriere', 4], ['Consigliere', 3], ['Consigliere', 5]] as [$n, $s]) {
+    $admin->get('index.php?p=carica-modulo');
+    $admin->post('index.php?p=carica-modulo', ['id_ruolo' => $ruolo(1, $n), 'id_socio' => (string) $s, 'dal' => ($Y - 3) . '-04-20', 'al' => '']);
+}
+$verbalizza = static function (string $id, array $presenze, array $deleghe, array $testi, array $delibere, string $presidente, string $segretario) use ($admin, $db): void {
+    $url = 'index.php?p=riunione&id=' . rawurlencode($id);
+    $admin->get($url);
+    $admin->post($url, ['azione' => 'presenze', 'modo' => array_fill_keys($presenze, 'presente') + array_fill_keys(array_keys($deleghe), 'delega'), 'delegato' => $deleghe]);
+    $punti = $db->query("SELECT id_punto FROM riunioni_punti WHERE id_riunione = '$id' ORDER BY posizione")->fetchAll(PDO::FETCH_COLUMN);
+    $admin->post($url, ['azione' => 'verbale', 'tenuta_in' => 'prima', 'ora_inizio' => '18:15', 'ora_fine' => '20:30', 'presidente' => $presidente, 'segretario' => $segretario,
+        'verbale' => array_combine($punti, $testi), 'delibere' => array_combine($punti, $delibere)]);
+};
+// Assemblea di aprile: rendiconto ed elezione del direttivo.
+$admin->get('index.php?p=riunione-modulo');
+$r = $admin->post('index.php?p=riunione-modulo', ['chi' => 'assemblea', 'prima_data' => "$Y-04-17", 'prima_ora' => '18:00', 'seconda_data' => "$Y-04-18", 'seconda_ora' => '18:00',
+    'luogo' => 'Sede sociale, via delle Grotte 1', 'punti' => "Approvazione del rendiconto $P\nElezione del Consiglio direttivo e del Collegio dei probiviri\nVarie ed eventuali",
+    'note_convocazione' => "Il rendiconto è consultabile in sede dal 1° aprile."]);
+preg_match('/[?&]id=([^&#]+)/', $r['location'], $m);
+$a1 = rawurldecode($m[1]);
+$verbalizza($a1, [1, 2, 3, 4, 5], [6 => '4'], [
+    "Il tesoriere illustra il rendiconto $P, chiuso con un avanzo; segue la discussione.",
+    'Si procede all\'elezione per alzata di mano sui candidati presentati.',
+    'Nessun altro argomento.',
+], [
+    [['testo' => "Approva il rendiconto $P.", 'favorevoli' => '6', 'contrari' => '0', 'astenuti' => '0', 'esito' => 'approvata']],
+    [['testo' => 'Elegge il Consiglio direttivo per il triennio: Bianchi Anna, Ferri Marco, Verdi Luca, Neri Giulia, Galli Paolo; e il Collegio dei probiviri.', 'favorevoli' => '5', 'contrari' => '0', 'astenuti' => '1', 'esito' => 'approvata']],
+    [],
+], 'Ferri, Marco', 'Bianchi, Anna');
+$admin->post('index.php?p=riunione&id=' . rawurlencode($a1), ['azione' => 'elezione', 'id_organo' => '1', 'rinnovo' => '1', 'eletti' => [
+    $ruolo(1, 'Presidente') => ['2'], $ruolo(1, 'Vicepresidente') => ['1'], $ruolo(1, 'Segretario') => ['3'], $ruolo(1, 'Tesoriere') => ['4'], $ruolo(1, 'Consigliere') => ['5']]]);
+$admin->post('index.php?p=riunione&id=' . rawurlencode($a1), ['azione' => 'elezione', 'id_organo' => '3', 'rinnovo' => '1', 'eletti' => [
+    $ruolo(3, 'Presidente') => ['6'], $ruolo(3, 'Proboviro') => ['7']]]);
+$admin->post('index.php?p=riunione&id=' . rawurlencode($a1), ['azione' => 'chiudi']);
+// Riunione del direttivo, tre settimane fa.
+$admin->get('index.php?p=riunione-modulo');
+$r = $admin->post('index.php?p=riunione-modulo', ['chi' => 'O1', 'prima_data' => $giorni(21), 'prima_ora' => '21:00', 'luogo' => 'Sede sociale',
+    'collegamento' => 'https://meet.example.org/gsdemo', 'punti' => "Programma del corso di introduzione " . ($Y + 1) . "\nAcquisto di nuove corde"]);
+preg_match('/[?&]id=([^&#]+)/', $r['location'], $m);
+$o1 = rawurldecode($m[1]);
+$verbalizza($o1, [1, 2, 3, 4], [], [
+    'Si discute il calendario delle lezioni e delle uscite.',
+    'Il magazziniere segnala due corde da sostituire.',
+], [
+    [['testo' => 'Approva il programma del corso, dal 15 marzo, con quota di iscrizione di 150 euro.', 'favorevoli' => '4', 'contrari' => '0', 'astenuti' => '0', 'esito' => 'approvata']],
+    [['testo' => 'Autorizza l\'acquisto di due corde statiche da 50 m, fino a 250 euro.', 'favorevoli' => '3', 'contrari' => '0', 'astenuti' => '1', 'esito' => 'approvata']],
+], 'Bianchi, Anna', 'Verdi, Luca');
+$admin->post('index.php?p=riunione&id=' . rawurlencode($o1), ['azione' => 'chiudi']);
+// Prossima assemblea, ancora da tenere.
+$admin->get('index.php?p=riunione-modulo');
+$admin->post('index.php?p=riunione-modulo', ['chi' => 'assemblea', 'prima_data' => date('Y-m-d', strtotime('+30 days')), 'prima_ora' => '20:00',
+    'seconda_data' => date('Y-m-d', strtotime('+31 days')), 'seconda_ora' => '20:30', 'luogo' => 'Sede sociale, via delle Grotte 1',
+    'punti' => "Programma delle attività " . ($Y + 1) . "\nQuota associativa " . ($Y + 1) . "\nVarie ed eventuali"]);
+
 $conta = static fn(string $t): int => (int) $db->query("SELECT COUNT(*) FROM $t")->fetchColumn();
-printf("Demo pronta: %s\n  soci %d · articoli %d · attività %d · movimenti %d · ricevute %d · note spese %d\n",
-    $base, $conta('soci'), $conta('materiale'), $conta('attivita'), $conta('contabilita_movimenti'), $conta('ricevute'), $conta('note_spese'));
+printf("Demo pronta: %s\n  soci %d · articoli %d · attività %d · movimenti %d · ricevute %d · note spese %d · cariche %d · riunioni %d\n",
+    $base, $conta('soci'), $conta('materiale'), $conta('attivita'), $conta('contabilita_movimenti'), $conta('ricevute'), $conta('note_spese'), $conta('cariche'), $conta('riunioni'));
 echo "  admin@demo.it / Demo-Admin-1 (amministratore) · anna@demo.it / Demo-Socio-1 (socia)\n";

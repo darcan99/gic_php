@@ -4,6 +4,7 @@ declare(strict_types=1);
  *  0.10.0 2026-12-17  D.Candela  Vincoli di 002_contabilita.sql.
  *  0.11.0 2026-12-17  D.Candela  Vincoli di 003_rimborsi.sql.
  *  0.12.0 2026-12-17  D.Candela  Vincoli di 004_autocertificazioni.sql.
+ *  0.13.0 2026-12-17  D.Candela  Vincoli di 005_organi.sql.
  * ============================================================================
  *  GIC-PHP — Gestionale per gruppi speleologici
  * ============================================================================
@@ -265,6 +266,45 @@ try {
     deve_riuscire($pdo, 'spesa autocertificata con tipologia', "INSERT INTO note_spese_righe (id_riga, id_nota, posizione, data_spesa, descrizione, importo, autocertificata, tipologia) VALUES ('s6', 'n1', 6, '2026-02-01', 'Benzina', 8, 1, 'Carburante')", $esito);
     deve_riuscire($pdo, 'eliminata la nota, via le sue spese', "DELETE FROM note_spese WHERE id_nota = 'n1'", $esito);
     deve_valere($pdo, '...tutte', 'SELECT COUNT(*) FROM note_spese_righe', 0, $esito);
+    echo "\nOrgani e riunioni (005_organi.sql)\n";
+    foreach (['005_organi.sql', '005_organi.sql'] as $file) {
+        $sql = preg_replace('/^\s*--.*$/m', '', file_get_contents(__DIR__ . '/../database/' . $file));
+        foreach (array_filter(array_map('trim', preg_split('/;\s*\R/', $sql))) as $istruzione) {
+            $pdo->query($istruzione)->fetchAll();
+        }
+    }
+    deve_valere($pdo, '37 tabelle; lo script si può ripetere senza danni',
+        "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()", 37, $esito);
+    deve_valere($pdo, 'tre organi e nove ruoli iniziali, non duplicati', 'SELECT CONCAT((SELECT COUNT(*) FROM organi), \'|\', (SELECT COUNT(*) FROM organi_ruoli))', '3|9', $esito);
+    deve_fallire($pdo, 'una seconda riga di impostazioni', 'INSERT INTO organi_impostazioni (id) VALUES (2)', $esito);
+    deve_fallire($pdo, 'più di 20 deleghe', 'UPDATE organi_impostazioni SET deleghe_massime = 21', $esito);
+    deve_fallire($pdo, 'regola del numero legale inesistente', "UPDATE organi_impostazioni SET quorum_organi = 'tutti'", $esito);
+    deve_fallire($pdo, 'due ruoli con lo stesso nome nello stesso organo', "INSERT INTO organi_ruoli (id_organo, nome) VALUES (1, 'Presidente')", $esito);
+    $riunione = "INSERT INTO riunioni (id_riunione, tipo, straordinaria, id_organo, libro, prima_convocazione, seconda_convocazione, luogo, anno, numero, creata_il, modificata_il)
+                 VALUES ('%s', '%s', %d, %s, '%s', '2026-04-20 18:00', %s, 'Sede', %s, %s, NOW(), NOW())";
+    deve_riuscire($pdo, 'assemblea valida', sprintf($riunione, 'a1', 'assemblea', 0, 'NULL', 'A', "'2026-04-21 18:00'", '2026', '1'), $esito);
+    deve_fallire($pdo, 'assemblea con un organo', sprintf($riunione, 'a2', 'assemblea', 0, '1', 'A', 'NULL', 'NULL', 'NULL'), $esito);
+    deve_fallire($pdo, 'riunione di organo senza organo', sprintf($riunione, 'a3', 'organo', 0, 'NULL', 'O1', 'NULL', 'NULL', 'NULL'), $esito);
+    deve_fallire($pdo, 'riunione di organo straordinaria', sprintf($riunione, 'a4', 'organo', 1, '1', 'O1', 'NULL', 'NULL', 'NULL'), $esito);
+    deve_fallire($pdo, 'seconda convocazione prima della prima', sprintf($riunione, 'a5', 'assemblea', 0, 'NULL', 'A', "'2026-04-19 18:00'", 'NULL', 'NULL'), $esito);
+    deve_fallire($pdo, 'due verbali con lo stesso numero nel libro e nell\'anno', sprintf($riunione, 'a6', 'assemblea', 0, 'NULL', 'A', 'NULL', '2026', '1'), $esito);
+    deve_riuscire($pdo, 'stesso numero in un altro libro', sprintf($riunione, 'a7', 'organo', 0, '1', 'O1', 'NULL', '2026', '1'), $esito);
+    deve_fallire($pdo, 'organo con riunioni: non si cancella', 'DELETE FROM organi WHERE id_organo = 1', $esito);
+    deve_riuscire($pdo, 'punto all\'ordine del giorno', "INSERT INTO riunioni_punti (id_punto, id_riunione, posizione, titolo) VALUES ('p1', 'a1', 1, 'Rendiconto')", $esito);
+    deve_fallire($pdo, 'due punti nella stessa posizione', "INSERT INTO riunioni_punti (id_punto, id_riunione, posizione, titolo) VALUES ('p2', 'a1', 1, 'Altro')", $esito);
+    $delibera = "INSERT INTO delibere (id_delibera, id_riunione, id_punto, posizione, libro, anno, numero, testo, favorevoli, esito) VALUES ('%s', 'a1', 'p1', %d, 'A', 2026, %d, 'Approva', %s, '%s')";
+    deve_riuscire($pdo, 'delibera valida', sprintf($delibera, 'd1', 1, 1, '10', 'approvata'), $esito);
+    deve_fallire($pdo, 'due delibere con lo stesso numero', sprintf($delibera, 'd2', 2, 1, '10', 'approvata'), $esito);
+    deve_fallire($pdo, 'voti negativi', sprintf($delibera, 'd3', 3, 2, '-1', 'approvata'), $esito);
+    deve_fallire($pdo, 'esito inesistente', sprintf($delibera, 'd4', 4, 3, '1', 'rinviata'), $esito);
+    deve_riuscire($pdo, 'presenza valida', "INSERT INTO presenze (id_presenza, id_riunione, id_socio, nome_socio, modo) VALUES ('x1', 'a1', 1, 'Rossi, Mario', 'presente')", $esito);
+    deve_fallire($pdo, 'lo stesso socio due volte', "INSERT INTO presenze (id_presenza, id_riunione, id_socio, nome_socio, modo) VALUES ('x2', 'a1', 1, 'Rossi, Mario', 'delega')", $esito);
+    $carica = "INSERT INTO cariche (id_carica, id_ruolo, id_socio, nome_socio, dal, al, id_riunione) VALUES ('%s', 1, 1, 'Rossi, Mario', '%s', %s, 'a1')";
+    deve_riuscire($pdo, 'carica valida', sprintf($carica, 'c1', '2026-04-20', 'NULL'), $esito);
+    deve_fallire($pdo, 'carica che finisce prima di cominciare', sprintf($carica, 'c2', '2026-04-20', "'2026-04-19'"), $esito);
+    deve_fallire($pdo, 'ruolo con cariche: non si cancella', 'DELETE FROM organi_ruoli WHERE id_ruolo = 1', $esito);
+    deve_riuscire($pdo, 'eliminata la riunione', "DELETE FROM riunioni WHERE id_riunione = 'a1'", $esito);
+    deve_valere($pdo, '...via punti, delibere e presenze; la carica resta senza il legame', "SELECT CONCAT((SELECT COUNT(*) FROM riunioni_punti), (SELECT COUNT(*) FROM delibere), (SELECT COUNT(*) FROM presenze), (SELECT COUNT(*) FROM cariche WHERE id_riunione IS NULL))", '0001', $esito);
 } finally {
     $pdo->exec("DROP DATABASE IF EXISTS `$nomeDb`");
 }

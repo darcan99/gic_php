@@ -10,7 +10,7 @@ declare(strict_types=1);
  *
  *                  Ogni sezione ha il suo modulo e la sua «azione»; dopo il
  *                  salvataggio si torna alla stessa sezione (ancora #…).
- *  Versione .....: 0.12.0
+ *  Versione .....: 0.13.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -20,6 +20,7 @@ declare(strict_types=1);
  *  0.8.0  2026-12-16  D.Candela  Pulsante «Avvio guidato».
  *  0.10.0 2026-12-17  D.Candela  Sezione «Contabilità e ricevute».
  *  0.12.0 2026-12-17  D.Candela  Sezione dei rimborsi senza scontrino (art. 17, c. 4, CTS).
+ *  0.13.0 2026-12-17  D.Candela  Collegamento a organi, ruoli e regole delle riunioni.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -199,6 +200,8 @@ $intestazione = static fn(string $icona, string $titolo, string $testo): string 
   <?php endforeach; ?>
   </div>
 </section>
+
+<p class="mb-4"><a class="btn btn-outline-secondary btn-sm" href="index.php?p=organi-configura" data-gic="organi-configura"><i class="bi bi-diagram-3" aria-hidden="true"></i> Organi sociali, ruoli e regole delle riunioni</a></p>
 
 <section id="soci" class="card card-body mb-4">
   <?= $intestazione('bi-people', 'Visibilità dei soci per gli utenti semplici', 'Gli admin vedono sempre tutto. La data di nascita resta visibile solo all\'admin e al socio stesso.') ?>

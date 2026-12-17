@@ -934,3 +934,76 @@ Il testo della dichiarazione e la voce del Modello D in cui registrare questi
 rimborsi (l'admin la sceglie spesa per spesa) vanno confermati da chi tiene la
 contabilità. Non si controlla che il socio sia iscritto al registro dei
 volontari (art. 17, comma 1): GIC-PHP non tiene quel registro.
+
+## 19. Organi sociali, assemblee e riunioni (0.13.0)
+
+Modulo nuovo, non c'è nell'originale. Richiesta di Dario: registrare le
+cariche sociali, vedere il direttivo in carica, gestire assemblee e riunioni
+del direttivo. Scelte: organi e ruoli configurabili; convocazione, presenze
+con deleghe e numero legale, verbale con delibere, elezioni; tutti i soci
+leggono, gli admin scrivono. L'invio delle convocazioni per email è della
+0.14.0.
+
+### Organi, ruoli, cariche (`Organi`)
+
+Si parte da Consiglio direttivo (Presidente, Vicepresidente, Segretario,
+Tesoriere, Consigliere), Organo di controllo e Collegio dei probiviri; l'admin
+li adatta allo statuto. Una carica è socio + ruolo + periodo (dal, al; al
+vuoto = in carica), col nome del socio copiato come per le note spese.
+
+| Regola | Cosa | Dove |
+| --- | --- | --- |
+| R-ORG-1 | Un ruolo «a persona unica» non ha periodi sovrapposti | `Organi::controllaSovrapposizioni` |
+| R-ORG-2 | Un socio non ha due cariche insieme nello stesso organo | idem |
+| R-ORG-3 | Organo o ruolo con cariche o riunioni non si elimina (l'organo si disattiva) | `eliminaOrgano`, `eliminaRuolo`, FK senza azione |
+| R-ORG-4 | L'elezione apre le cariche dal giorno della riunione; col rinnovo chiude le uscenti il giorno prima, tutto in una transazione | `registraElezione` |
+
+### Riunioni (`Riunioni`)
+
+Due tipi: assemblea dei soci (ordinaria o straordinaria) e riunione di un
+organo. Ogni tipo ha il suo **libro** (`A`, oppure `O` + id dell'organo), con
+numerazione per anno di verbali e delibere.
+
+| Regola | Cosa |
+| --- | --- |
+| R-RIU-1 | Convocazione con data, ora, luogo e almeno un punto; la seconda convocazione viene dopo la prima (anche CHECK) |
+| R-RIU-2 | Aventi diritto: soci attivi (con la ricevuta della quota dell'anno, se richiesto) o componenti in carica alla data. Delega solo a un presente, al più `deleghe_massime` per socio; niente deleghe negli organi |
+| R-RIU-3 | I voti di una delibera non superano i votanti (presenti + deleghe) |
+| R-RIU-4 | Si chiude una riunione iniziata, con convocazione in cui si è tenuta, presidente, segretario, verbale di ogni punto e numero legale |
+| R-RIU-5 | Alla chiusura: numero successivo del libro per l'anno, nell'ordine delle date, e numeri alle delibere; il numero degli aventi diritto si fissa. Si riapre solo l'ultimo verbale; chiuso non si modifica né si elimina |
+| R-RIU-6 | I soci leggono convocazioni e verbali chiusi; bozze e scrittura agli admin |
+
+**Numero legale.** Regole in `organi_impostazioni`, una per assemblea
+ordinaria e straordinaria in prima e seconda convocazione, e una per gli
+organi: metà, maggioranza, due terzi, tre quarti, qualunque numero. I valori
+iniziali seguono l'art. 21 c.c. (metà in prima, qualunque numero in seconda,
+tre quarti per le modifiche statutarie) e l'art. 24 CTS per le deleghe (3).
+Il numero legale si conta su presenti più deleghe. Le maggioranze per
+approvare non si calcolano: l'esito lo scrive chi verbalizza, con i voti.
+
+**Ordine del giorno.** Una riga per punto; correggendo la convocazione un
+punto con lo stesso titolo tiene verbale e delibere.
+
+**Concorrenza.** La chiusura blocca le riunioni del libro e dell'anno
+(`FOR UPDATE`) e c'è il vincolo UNIQUE (libro, anno, numero) su riunioni e
+delibere.
+
+### Schema (`database/005_organi.sql`)
+
+`organi_impostazioni`, `organi`, `organi_ruoli`, `riunioni`,
+`riunioni_punti`, `delibere`, `presenze`, `cariche`: 37 tabelle in tutto.
+Punti, delibere e presenze cadono con la riunione; le cariche restano senza il
+legame. I soci si legano con ON DELETE SET NULL, ma `Soci::elimina` blocca un
+socio con cariche o presenze.
+
+### Importazione
+
+Gruppo `ORGANI`, sostituito solo se il file contiene `organi`, `riunioni` e
+`cariche`. Altrimenti restano, e se i soci vengono sostituiti si dice quante
+cariche e presenze perdono il legame.
+
+### Da far verificare
+
+Le regole del numero legale e delle deleghe vanno allineate allo statuto
+dell'associazione. Il testo dell'avviso di convocazione e del verbale è un
+modello generico.

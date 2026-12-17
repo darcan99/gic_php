@@ -1,5 +1,32 @@
 # Cronologia
 
+## 0.13.0 — 2026-12-17
+
+Organi sociali, assemblee e riunioni: modulo nuovo, non c'è nell'originale.
+Dettagli e regole in `docs/ANALISI.md` §19.
+
+- **Organi sociali**: tutti vedono chi è in carica oggi (direttivo, organo di
+  controllo, probiviri…) e lo storico delle cariche; gli admin le registrano
+  con le date. Un ruolo «a persona unica» (presidente, tesoriere…) non ha due
+  persone nello stesso periodo, e nessuno ha due cariche insieme nello
+  stesso organo. Organi e ruoli si adattano allo statuto.
+- **Assemblee e riunioni degli organi**: convocazione con prima e seconda
+  convocazione, luogo, collegamento online e ordine del giorno; avviso
+  stampabile con il modulo di delega.
+- **Presenze, deleghe e numero legale**: gli aventi diritto sono i soci attivi
+  (volendo solo con la quota dell'anno) o i componenti in carica; deleghe solo
+  a soci presenti e fino al massimo stabilito; il numero legale si calcola per
+  la prima e la seconda convocazione con le regole della Configurazione.
+- **Verbale e delibere**: verbale per punto, delibere con i voti; chiudendo il
+  verbale, verbale e delibere prendono il numero del libro per l'anno, senza
+  buchi e nell'ordine delle date. Si riapre solo l'ultimo. Registro delle
+  delibere e stampa del libro dei verbali dell'anno.
+- **Elezioni**: dalla riunione si registrano le cariche elette; con il
+  rinnovo, quelle uscenti si chiudono il giorno prima.
+- I soci leggono convocazioni e verbali chiusi; le bozze restano agli admin.
+  Un socio con cariche o presenze nei verbali non si elimina.
+- Copie di sicurezza e importazione comprendono organi e riunioni (si
+  sostituiscono solo se il file li contiene).
 ## 0.12.2 — 2026-12-17
 
 - Titoli dei gruppi del menu evidenziati con i colori del gruppo.
