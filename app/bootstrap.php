@@ -22,6 +22,7 @@ declare(strict_types=1);
  *  0.11.0 2026-12-17  D.Candela  Versione 0.11.0.
  *  0.12.0 2026-12-17  D.Candela  Versione 0.12.0.
  *  0.12.1 2026-12-17  D.Candela  Versione 0.12.1.
+ *  0.12.2 2026-12-17  D.Candela  Versione 0.12.2.
  * ============================================================================
  */
 
@@ -29,7 +30,7 @@ declare(strict_types=1);
 define('GIC_ROOT', str_replace('\\', '/', dirname(__DIR__)));
 
 /** Versione dell'applicativo: unica fonte per l'interfaccia. */
-define('GIC_VERSIONE', '0.12.1');
+define('GIC_VERSIONE', '0.12.2');
 
 /** Indirizzo del codice sorgente: la AGPL chiede di offrirlo a chi usa il sito. */
 define('GIC_SORGENTE', 'https://github.com/darcan99/gic_php');

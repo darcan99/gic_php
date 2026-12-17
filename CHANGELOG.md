@@ -1,5 +1,9 @@
 # Cronologia
 
+## 0.12.2 — 2026-12-17
+
+- Titoli dei gruppi del menu evidenziati con i colori del gruppo.
+
 ## 0.12.1 — 2026-12-17
 
 - **Menu laterale** al posto della barra con diciassette voci in fila: le

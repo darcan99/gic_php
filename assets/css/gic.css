@@ -5,7 +5,7 @@
  *  Descrizione ..: Stile proprio sopra Bootstrap. I quattro colori del gruppo
  *                  arrivano come variabili CSS dal layout, letti dalla
  *                  configurazione.
- *  Versione .....: 0.12.1
+ *  Versione .....: 0.12.2
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ============================================================================ */
@@ -49,11 +49,15 @@
 }
 .gic-gruppo {
   font-size: .72rem;
-  font-weight: 600;
+  font-weight: 700;
   text-transform: uppercase;
   letter-spacing: .06em;
-  color: var(--bs-secondary-color);
-  padding: .9rem .75rem .25rem;
+  color: var(--gic-blu);
+  margin: .9rem .25rem .3rem;
+  padding: .25rem .5rem;
+  border-left: 3px solid var(--gic-giallo);
+  background: var(--gic-giallo-sfondo);
+  border-radius: 0 .25rem .25rem 0;
 }
 .gic-laterale .nav-link {
   color: var(--bs-body-color);
