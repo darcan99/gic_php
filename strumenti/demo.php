@@ -1,0 +1,204 @@
+<?php
+declare(strict_types=1);
+/**
+ * ============================================================================
+ *  GIC-PHP — Gestionale per gruppi speleologici
+ * ============================================================================
+ *  File .........: strumenti/demo.php
+ *  Descrizione ..: Crea (o ricrea da zero) un'istanza dimostrativa con dati
+ *                  inventati: soci, magazzino, attività, progetti,
+ *                  pianificazione, prima nota, ricevute, note spese. I dati
+ *                  passano dall'applicazione (via HTTP) dove contano le
+ *                  regole: ricevute, rimborsi.
+ *
+ *                  Uso:
+ *                    php strumenti/demo.php RADICE_WEB URL_RADICE DB_HOST DB_PORTA DB_UTENTE [DB_PASSWORD] [NOME]
+ *                  es. php strumenti/demo.php C:/xampp/htdocs http://localhost 127.0.0.1 3306 root
+ *
+ *                  Cancella la cartella RADICE_WEB/NOME e il database NOME
+ *                  (predefinito gic_demo) se ci sono già.
+ *                  Accessi: admin@demo.it / Demo-Admin-1 (amministratore),
+ *                  anna@demo.it / Demo-Socio-1 (socia).
+ *  Versione .....: 0.12.0
+ *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
+ *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
+ * ----------------------------------------------------------------------------
+ *  CRONOLOGIA
+ *  0.11.0 2026-12-17  D.Candela  Prima stesura.
+ *  0.12.0 2026-12-17  D.Candela  Spese autocertificate.
+ * ============================================================================
+ */
+
+require __DIR__ . '/../prove/comune.php';
+require __DIR__ . '/../prove/Browser.php';
+
+[$radiceWeb, $urlRadice, $dbHost, $dbPorta, $dbUtente, $dbPassword, $nome] = array_pad(array_slice($argv, 1), 7, '');
+if ($dbUtente === '') {
+    exit("Uso: php strumenti/demo.php RADICE_WEB URL_RADICE DB_HOST DB_PORTA DB_UTENTE [DB_PASSWORD] [NOME]\n");
+}
+$nome = $nome !== '' ? $nome : 'gic_demo';
+if (!preg_match('/^[a-z0-9_]{1,40}$/', $nome)) {
+    exit("Nome non valido: solo lettere minuscole, cifre e _.\n");
+}
+$cartella = rtrim(str_replace('\\', '/', $radiceWeb), '/') . '/' . $nome;
+$base = rtrim($urlRadice, '/') . '/' . $nome . '/';
+
+$server = new PDO("mysql:host=$dbHost;port=$dbPorta;charset=utf8mb4", $dbUtente, $dbPassword, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+$server->exec("DROP DATABASE IF EXISTS `$nome`");
+$server->exec("CREATE DATABASE `$nome` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+elimina($cartella);
+copia(dirname(__DIR__), $cartella);
+
+$admin = new Browser($base);
+$admin->get('installa.php');
+$r = $admin->post('installa.php', ['host' => $dbHost, 'porta' => $dbPorta, 'nome' => $nome, 'utente' => $dbUtente,
+    'password_db' => $dbPassword, 'nome_gruppo' => 'Gruppo Speleologico Demo', 'email' => 'admin@demo.it',
+    'password' => 'Demo-Admin-1', 'conferma' => 'Demo-Admin-1']);
+if (!str_contains($r['corpo'], 'Installazione completata')) {
+    exit("Installazione non riuscita.\n");
+}
+$db = new PDO("mysql:host=$dbHost;port=$dbPorta;dbname=$nome;charset=utf8mb4", $dbUtente, $dbPassword, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+$Y = (int) date('Y');
+$P = $Y - 1;
+$giorni = static fn(int $n): string => date('Y-m-d', strtotime("-$n days"));
+
+// ------------------------------------------------------------------ soci
+$db->exec("UPDATE configurazione_gruppo SET avvio_completato = 1");
+$db->exec("INSERT INTO soci (id_socio, nome, cognome, anno_di_associazione, attivo) VALUES
+  (1, 'Marco', 'Ferri', 1998, 1), (2, 'Anna', 'Bianchi', 2010, 1), (3, 'Luca', 'Verdi', 2015, 1),
+  (4, 'Giulia', 'Neri', 2019, 1), (5, 'Paolo', 'Galli', 2005, 1), (6, 'Sara', 'Conti', 2022, 1),
+  (7, 'Elena', 'Moretti', 2024, 1), (8, 'Franco', 'Rinaldi', 1985, 0)");
+$db->exec("INSERT INTO soci_riservati (id_socio, email, numero_telefono) VALUES
+  (1, 'marco.ferri@esempio.it', '333 0000001'), (2, 'anna.bianchi@esempio.it', '333 0000002'), (3, 'luca.verdi@esempio.it', NULL)");
+$db->exec("UPDATE utenti SET id_socio = 1 WHERE email = 'admin@demo.it'");
+$hash = password_hash('Demo-Socio-1', PASSWORD_DEFAULT);
+$db->exec("INSERT INTO utenti (id_utente, email, password_hash, ruolo, id_socio, deve_cambiare_password) VALUES
+  ('demo-anna', 'anna@demo.it', '$hash', 'utente', 2, 0), ('demo-luca', 'luca@demo.it', '$hash', 'utente', 3, 0)");
+$db->exec("INSERT INTO magazzinieri (id_socio, attivo) VALUES (5, 1)");
+
+// -------------------------------------------------------------- magazzino
+$db->exec("INSERT INTO materiale (codice_articolo, codice_tipologia, marca, modello, anno_fabbricazione, anno_acquisto, lunghezza_corda) VALUES
+  ('CRDSTT0602022', 'CRDSTT', 'Beal', 'Spelenium 10', 2022, 2022, 60),
+  ('CRDSTT0402019', 'CRDSTT', 'Edelrid', 'Rap Line II', 2019, 2020, 40),
+  ('CRDSTT0202024', 'CRDSTT', 'Teufelberger', 'Patron Plus', 2024, NULL, 20)");
+$db->exec("INSERT INTO materiale (codice_articolo, codice_tipologia, marca, modello, anno_fabbricazione, anno_acquisto, forma_moschettone, sicura_moschettone) VALUES
+  ('MSCALLPSG2021', 'MSCALL', 'Petzl', 'Attache', 2021, 2021, 'HMS (Pera)', 1),
+  ('MSCALLONG2018', 'MSCALL', 'Kong', 'Ovalone', 2018, 2018, 'simmetrico (ovale)', 0)");
+$db->exec("INSERT INTO materiale (codice_articolo, codice_tipologia, marca, modello, anno_fabbricazione, anno_acquisto, tipo_ancoraggio) VALUES
+  ('NCRALLVRL2020', 'NCRALL', 'Raumer', 'Vrillée', 2020, 2020, 'vrillee')");
+$db->exec("INSERT INTO materiale (codice_articolo, codice_tipologia, marca, modello, anno_fabbricazione, anno_acquisto) VALUES
+  ('DPICSCDPI2023', 'DPICSC', 'Kong', 'Scarab', 2023, 2023), ('DPICSCDPI2016', 'DPICSC', 'Petzl', 'Ecrin Roc', 2016, 2016)");
+$db->exec("UPDATE materiale SET rottamato = 1, note = 'Calotta incrinata' WHERE codice_articolo = 'DPICSCDPI2016'");
+$db->exec("INSERT INTO carico_scarico_magazzino (id_carico_scarico_materiale, carico_scarico, codice_articolo, pezzi_nuovi, pezzi_rottamati, data_carico, data_scarico) VALUES
+  ('dm-1', 'Carico', 'CRDSTT0602022', 4, NULL, '2022-03-10', NULL), ('dm-2', 'Carico', 'CRDSTT0402019', 3, NULL, '2020-02-01', NULL),
+  ('dm-3', 'Scarico', 'CRDSTT0402019', NULL, 1, NULL, '$P-11-20'), ('dm-4', 'Carico', 'MSCALLPSG2021', 30, NULL, '2021-05-05', NULL),
+  ('dm-5', 'Carico', 'MSCALLONG2018', 20, NULL, '2018-04-04', NULL), ('dm-6', 'Carico', 'NCRALLVRL2020', 40, NULL, '2020-06-06', NULL),
+  ('dm-7', 'Carico', 'DPICSCDPI2023', 10, NULL, '2023-01-15', NULL), ('dm-8', 'Carico', 'DPICSCDPI2016', 6, NULL, '2016-01-15', NULL),
+  ('dm-9', 'Scarico', 'DPICSCDPI2016', NULL, 6, NULL, '$P-09-01')");
+
+// ---------------------------------------------------- attività e progetti
+$db->exec("INSERT INTO attivita (id_attivita, data_compilazione, data_attivita, tipo_attivita, topos_attivita, descrizione_attivita, id_socio, organizzatore) VALUES
+  ('da-1', '$P-04-12', '$P-04-12', 'Rilievo', 'Grotta del Vento Freddo', 'Rilievo del ramo nord fino al sifone', 1, 'Ferri, Marco'),
+  ('da-2', '$P-10-05', '$P-10-05', 'Palestra', 'Palestra di roccia di Sasso Bianco', 'Ripasso delle manovre di progressione', 2, 'Bianchi, Anna'),
+  ('da-3', '$Y-03-22', '$Y-03-22', 'Corso', 'Grotta Scuola', 'Uscita del corso di primo livello', 2, 'Bianchi, Anna'),
+  ('da-4', '{$giorni(20)}', '{$giorni(20)}', 'Esplorazione', 'Abisso della Faggeta', 'Disostruzione al meandro terminale', 3, 'Verdi, Luca')");
+foreach (['da-1' => [1, 3, 5], 'da-2' => [2, 4, 6, 7], 'da-3' => [2, 4, 6, 7, 1], 'da-4' => [3, 5, 1]] as $a => $soci) {
+    foreach ($soci as $i => $s) {
+        $db->exec("INSERT INTO partecipanti (id_attivita, posizione, id_socio) VALUES ('$a', $i, $s)");
+    }
+}
+$db->exec("INSERT INTO partecipanti (id_attivita, posizione, nome_ospite) VALUES ('da-3', 5, 'Corsista esterno')");
+$db->exec("INSERT INTO progetti (id_progetto, data_compilazione, tipo_progetto, topos_progetto, descrizione_progetto, id_socio, organizzatore, data_inizio_progetto, chiuso) VALUES
+  ('dp-1', '$Y-04-01', 'Esplorazione/scavo', 'Altopiano della Faggeta', 'Campagna di esplorazione $Y', 3, 'Verdi, Luca', '$Y-04-01', 0),
+  ('dp-2', '$P-02-01', 'Rilievo', 'Grotta del Vento Freddo', 'Nuovo rilievo topografico', 1, 'Ferri, Marco', '$P-02-01', 1)");
+$db->exec("INSERT INTO partecipanti (id_progetto, posizione, id_socio) VALUES ('dp-1', 0, 3), ('dp-1', 1, 5), ('dp-1', 2, 1), ('dp-2', 0, 1), ('dp-2', 1, 3)");
+$db->exec("INSERT INTO uscite_di_progetto (id_uscita, data_compilazione, progetto_padre, data_uscita, tipo_uscita, topos_uscita, id_socio, organizzatore) VALUES
+  ('du-1', '$Y-05-10', 'dp-1', '$Y-05-10', 'Esplorazione/scavo', 'Abisso della Faggeta', 3, 'Verdi, Luca'),
+  ('du-2', '$Y-09-14', 'dp-1', '$Y-09-14', 'Esplorazione/scavo', 'Pozzo delle Felci', 5, 'Galli, Paolo')");
+$db->exec("INSERT INTO partecipanti (id_uscita, posizione, id_socio) VALUES ('du-1', 0, 3), ('du-1', 1, 5), ('du-2', 0, 5), ('du-2', 1, 1)");
+$mag = (int) $db->query('SELECT id_magazziniere FROM magazzinieri')->fetchColumn();
+$db->exec("INSERT INTO trasferimento_materiale_attivita VALUES ('dt-1', 'da-4', $mag, 3)");
+$db->exec("INSERT INTO dettaglio_trasferimento_attivita (id_dettaglio_attivita, id_trasferimento_materiale_attivita, data_trasferimento_materiale, ingresso_uscita, codice_articolo, pezzi_consegnati, pezzi_restituiti) VALUES
+  ('dd-1', 'dt-1', '{$giorni(21)}', 'Consegna', 'CRDSTT0602022', 2, 0), ('dd-2', 'dt-1', '{$giorni(21)}', 'Consegna', 'MSCALLPSG2021', 10, 0),
+  ('dd-3', 'dt-1', '{$giorni(19)}', 'Riconsegna', 'MSCALLPSG2021', 0, 10)");
+$db->exec("INSERT INTO pianificazione (id_pianificazione, data_compilazione, id_socio, data_inizio, tipo, topos, descrizione, stato, priorita, perche_interessante, id_progetto) VALUES
+  ('dpi-1', CURDATE(), 3, DATE_ADD(CURDATE(), INTERVAL 10 DAY), 'Esplorazione/scavo', 'Abisso della Faggeta', 'Armo del pozzo nuovo', 'programmata', 'alta', 'Forte corrente d''aria oltre la strettoia', 'dp-1'),
+  ('dpi-2', CURDATE(), 2, DATE_ADD(CURDATE(), INTERVAL 40 DAY), 'Corso', 'Grotta Scuola', 'Uscita del corso di secondo livello', 'programmata', 'media', NULL, NULL),
+  ('dpi-3', CURDATE(), 1, NULL, 'Ricerca', 'Valle dei Lupi', 'Battuta in superficie', 'da_pianificare', 'bassa', 'Segnalazione di un pastore', NULL)");
+$db->exec("INSERT INTO pianificazione_materiale VALUES ('dpm-1', 'dpi-1', 'CRDSTT0602022', 2), ('dpm-2', 'dpi-1', 'NCRALLVRL2020', 12)");
+
+// ------------------------------------------------------------ contabilità
+$db->exec("UPDATE contabilita_conti SET saldo_iniziale = 350, data_saldo_iniziale = '$P-01-01' WHERE id_conto = 1");
+$db->exec("UPDATE contabilita_conti SET saldo_iniziale = 2400, data_saldo_iniziale = '$P-01-01' WHERE id_conto = 2");
+$admin->get('index.php?p=login');
+$admin->post('index.php?p=login', ['email' => 'admin@demo.it', 'password' => 'Demo-Admin-1']);
+$admin->get('index.php?p=configurazione');
+$admin->post('index.php?p=configurazione', ['azione' => 'contabilita', 'denominazione' => 'Gruppo Speleologico Demo APS', 'codice_fiscale' => '90000000000',
+    'sede' => 'Via delle Grotte 1, 00100 Roma', 'iscrizione_runts' => 'RUNTS, sezione APS, rep. n. 0000', 'firmatario' => 'Il Tesoriere',
+    'regime_bollo' => 'esente', 'dicitura_esenzione' => 'Esente da imposta di bollo ai sensi dell\'art. 82, comma 5, del D.Lgs. 117/2017.',
+    'soglia_bollo' => '77,47', 'importo_bollo' => '2,00', 'bollo_virtuale' => '', 'testo_liberalita' => 'Erogazione liberale senza controprestazione, a sostegno delle attività istituzionali.']);
+$admin->post('index.php?p=configurazione', ['azione' => 'autocertificazioni', 'autocert_attive' => '1', 'autocert_delibera' => "delibera del Consiglio direttivo del 15/01/$Y",
+    'autocert_tipologie' => "Carburante per le uscite in grotta\nPedaggi e parcheggi per le uscite\nCarburo per le esplorazioni", 'autocert_limite_giorno' => '10,00', 'autocert_limite_mese' => '150,00']);
+$mov = static function (string $tipo, array $d) use ($admin): void {
+    $admin->get("index.php?p=contabilita-movimento&tipo=$tipo");
+    $admin->post("index.php?p=contabilita-movimento&tipo=$tipo", $d + ['dopo' => 'scheda']);
+};
+$ric = static function (array $d) use ($admin): void {
+    $admin->get('index.php?p=ricevuta-modulo');
+    $admin->post('index.php?p=ricevuta-modulo', $d);
+};
+// Anno precedente, per il confronto nel Modello D.
+foreach ([1, 2, 3, 4, 5, 6] as $i => $s) {
+    $ric(['tipo' => 'quota', 'id_socio' => (string) $s, 'causale' => "Quota associativa $P", 'data' => "$P-01-" . sprintf('%02d', 10 + $i), 'importo' => '40', 'id_conto' => '1', 'metodo' => 'contanti']);
+}
+$mov('uscita', ['data' => "$P-02-15", 'importo' => '310', 'voce' => 'U-A2', 'id_conto' => '2', 'metodo' => 'bonifico', 'controparte' => 'Compagnia assicurativa', 'descrizione' => "Assicurazione soci $P"]);
+$mov('uscita', ['data' => "$P-03-01", 'importo' => '600', 'voce' => 'U-A3', 'id_conto' => '2', 'metodo' => 'bonifico', 'controparte' => 'Comune', 'descrizione' => "Affitto della sede $P"]);
+$ric(['tipo' => 'corso', 'id_socio' => '', 'intestatario' => 'Corsista esterno', 'causale' => 'Iscrizione al corso di primo livello', 'data' => "$P-09-20", 'importo' => '150', 'id_conto' => '2', 'metodo' => 'bonifico']);
+$mov('giroconto', ['data' => "$P-12-10", 'importo' => '200', 'id_conto' => '1', 'id_conto_destinazione' => '2', 'descrizione' => 'Versamento contanti in banca']);
+// Anno in corso.
+foreach ([1, 2, 3, 4, 5, 6, 7] as $i => $s) {
+    $ric(['tipo' => 'quota', 'id_socio' => (string) $s, 'causale' => "Quota associativa $Y", 'data' => "$Y-01-" . sprintf('%02d', 8 + $i), 'importo' => '40', 'id_conto' => '1', 'metodo' => 'contanti']);
+}
+$mov('uscita', ['data' => "$Y-02-14", 'importo' => '330', 'voce' => 'U-A2', 'id_conto' => '2', 'metodo' => 'bonifico', 'controparte' => 'Compagnia assicurativa', 'descrizione' => "Assicurazione soci $Y"]);
+$mov('uscita', ['data' => "$Y-03-01", 'importo' => '600', 'voce' => 'U-A3', 'id_conto' => '2', 'metodo' => 'bonifico', 'controparte' => 'Comune', 'descrizione' => "Affitto della sede $Y"]);
+$ric(['tipo' => 'corso', 'id_socio' => '7', 'causale' => 'Iscrizione al corso di primo livello', 'data' => "$Y-03-05", 'importo' => '120', 'id_conto' => '2', 'metodo' => 'bonifico']);
+$ric(['tipo' => 'liberalita', 'id_socio' => '', 'intestatario' => 'Rossi Mario', 'codice_fiscale' => 'RSSMRA80A01H501U', 'causale' => 'Contributo per il nuovo rilievo',
+      'data' => "$Y-06-18", 'importo' => '250', 'id_conto' => '2', 'metodo' => 'bonifico']);
+$mov('entrata', ['data' => "$Y-07-30", 'importo' => '500', 'voce' => 'E-A6', 'id_conto' => '2', 'metodo' => 'bonifico', 'controparte' => 'Regione', 'descrizione' => 'Contributo per la campagna di esplorazione']);
+$mov('giroconto', ['data' => "$Y-04-02", 'importo' => '150', 'id_conto' => '1', 'id_conto_destinazione' => '2', 'descrizione' => 'Versamento contanti in banca']);
+
+// ------------------------------------------------------------- note spese
+// Rimborsata, con la corda caricata in magazzino.
+$admin->get('index.php?p=rimborso-modulo');
+$r = $admin->post('index.php?p=rimborso-modulo', ['id_socio' => '3', 'data' => $giorni(30), 'descrizione' => 'Materiale per la campagna di esplorazione', 'righe' => [
+    ['data_spesa' => $giorni(32), 'descrizione' => 'Corda statica 20 m', 'importo' => '58,00', 'documento' => 'Fattura 118', 'voce' => 'U-A1', 'codice_articolo' => 'CRDSTT0202024', 'pezzi' => '2'],
+    ['data_spesa' => $giorni(31), 'descrizione' => 'Carburo e batterie', 'importo' => '23,50', 'documento' => 'Scontrino 77', 'voce' => 'U-A1'],
+]]);
+preg_match('/[?&]id=([^&#]+)/', $r['location'], $m);
+$admin->get($r['location']);
+$admin->post($r['location'], ['azione' => 'rimborsa', 'data' => $giorni(25), 'id_conto' => '2', 'metodo' => 'bonifico']);
+// Da approvare e respinta, presentate dai soci.
+$anna = new Browser($base);
+$anna->get('index.php?p=login');
+$anna->post('index.php?p=login', ['email' => 'anna@demo.it', 'password' => 'Demo-Socio-1']);
+$anna->get('index.php?p=rimborso-modulo');
+$anna->post('index.php?p=rimborso-modulo', ['data' => $giorni(3), 'descrizione' => 'Materiale per il corso', 'righe' => [
+    ['data_spesa' => $giorni(4), 'descrizione' => 'Moschettoni con ghiera (5)', 'importo' => '64,50', 'documento' => 'Scontrino 2210', 'codice_articolo' => 'MSCALLPSG2021', 'pezzi' => '5'],
+    ['data_spesa' => $giorni(4), 'descrizione' => 'Fotocopie dispense', 'importo' => '18,00', 'documento' => 'Ricevuta 45'],
+    ['data_spesa' => $giorni(5), 'descrizione' => 'Benzina per l\'uscita del corso', 'importo' => '9,50', 'tipologia' => 'Carburante per le uscite in grotta'],
+    ['data_spesa' => $giorni(6), 'descrizione' => 'Parcheggio alla Grotta Scuola', 'importo' => '4,00', 'tipologia' => 'Pedaggi e parcheggi per le uscite'],
+]]);
+$luca = new Browser($base);
+$luca->get('index.php?p=login');
+$luca->post('index.php?p=login', ['email' => 'luca@demo.it', 'password' => 'Demo-Socio-1']);
+$luca->get('index.php?p=rimborso-modulo');
+$r = $luca->post('index.php?p=rimborso-modulo', ['data' => $giorni(8), 'descrizione' => 'Viaggio', 'righe' => [
+    ['data_spesa' => $giorni(9), 'descrizione' => 'Pranzo', 'importo' => '15,00', 'documento' => ''],
+]]);
+$admin->get($r['location']);
+$admin->post($r['location'], ['azione' => 'respingi', 'motivo' => 'Il pranzo non rientra nelle spese rimborsabili']);
+
+$conta = static fn(string $t): int => (int) $db->query("SELECT COUNT(*) FROM $t")->fetchColumn();
+printf("Demo pronta: %s\n  soci %d · articoli %d · attività %d · movimenti %d · ricevute %d · note spese %d\n",
+    $base, $conta('soci'), $conta('materiale'), $conta('attivita'), $conta('contabilita_movimenti'), $conta('ricevute'), $conta('note_spese'));
+echo "  admin@demo.it / Demo-Admin-1 (amministratore) · anna@demo.it / Demo-Socio-1 (socia)\n";

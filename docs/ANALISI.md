@@ -884,3 +884,53 @@ elenca.
   hanno limiti e una delibera a monte, si valuteranno a parte.
 - Il **costo** nel magazzino come colonna a sé: resta nella riga della nota
   spese o nell'uscita collegata.
+
+## 18. Rimborsi ai volontari su autocertificazione (0.12.0)
+
+L'art. 17 del D.Lgs. 117/2017 (Codice del Terzo settore) vieta i rimborsi
+forfettari ai volontari (comma 3) ma, al comma 4, ammette il rimborso su
+autocertificazione resa ai sensi dell'art. 46 del DPR 445/2000, se le spese
+non superano **10 € al giorno e 150 € al mese** e l'organo sociale competente
+**delibera** le tipologie di spesa e le attività di volontariato per cui è
+ammesso. Il comma 4 non vale per la donazione di sangue e di organi, che qui
+non interessa.
+
+### Configurazione
+
+Sezione «Rimborsi ai volontari senza scontrino»: interruttore, estremi della
+delibera, tipologie ammesse (una per riga), limiti al giorno e al mese. I
+limiti predefiniti sono quelli di legge e si possono solo abbassare (anche il
+database lo impedisce). Senza delibera o senza tipologie l'interruttore non
+si accende.
+
+### Regola R-RIMB-7
+
+- Una spesa è autocertificata quando ha una tipologia: deve essere tra quelle
+  ammesse in quel momento, non ha scontrino e non può essere materiale di
+  magazzino (che va documentato).
+- Per ogni socio, nei giorni e nei mesi delle spese della nota, le spese
+  autocertificate di tutte le sue note **non respinte** (rimborsate comprese)
+  restano nei limiti. Il controllo si fa al salvataggio, all'approvazione e
+  al rimborso: se i limiti scendono nel frattempo, la nota si ferma. Le note
+  già chiuse in giorni e mesi diversi non bloccano le nuove.
+- La tipologia si copia nella spesa: togliere una tipologia dalla delibera non
+  cambia le note già presentate (in modifica resta proponibile).
+
+### Stampa
+
+La nota spese aggiunge la dichiarazione sostitutiva di certificazione, con le
+spese autocertificate, il totale e la delibera, sopra la firma del socio.
+
+### Schema (`database/004_autocertificazioni.sql`)
+
+Colonne in `contabilita_impostazioni` (autocert_*) e in `note_spese_righe`
+(`autocertificata`, `tipologia`). Lo script aggiunge solo colonne: Schema lo
+riconosce dal segno `note_spese_righe.autocertificata` (manca la colonna →
+errore 42S22 → si esegue).
+
+### Da far verificare a chi segue i conti
+
+Il testo della dichiarazione e la voce del Modello D in cui registrare questi
+rimborsi (l'admin la sceglie spesa per spesa) vanno confermati da chi tiene la
+contabilità. Non si controlla che il socio sia iscritto al registro dei
+volontari (art. 17, comma 1): GIC-PHP non tiene quel registro.

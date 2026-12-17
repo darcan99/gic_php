@@ -9,12 +9,13 @@ declare(strict_types=1);
  *                  righe: quelle già inserite (con «togli») e tre vuote;
  *                  «Salva e aggiungi altre spese» ne dà altre. La voce del
  *                  rendiconto la sceglie solo l'admin.
- *  Versione .....: 0.11.0
+ *  Versione .....: 0.12.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.11.0 2026-12-17  D.Candela  Prima stesura.
+ *  0.12.0 2026-12-17  D.Candela  Spese senza scontrino: tipologia autocertificata.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -37,9 +38,11 @@ if ($nota !== null && !Rimborsi::puoModificare($nota)) {
 }
 $errore = '';
 $v = ['id_socio' => (string) ($nota['id_socio'] ?? ($admin ? '' : Rimborsi::mioSocio())), 'data' => $nota['data'] ?? date('Y-m-d'), 'descrizione' => $nota['descrizione'] ?? ''];
-$campiRiga = ['data_spesa', 'descrizione', 'importo', 'documento', 'voce', 'codice_articolo', 'pezzi'];
+$campiRiga = ['data_spesa', 'descrizione', 'importo', 'documento', 'tipologia', 'voce', 'codice_articolo', 'pezzi'];
+$autocert = Rimborsi::autocert();
+$conAutocert = Rimborsi::autocertAmmesse($autocert);
 $righe = array_map(static fn(array $r): array => ['data_spesa' => $r['data_spesa'], 'descrizione' => $r['descrizione'], 'importo' => Contabilita::euro($r['importo']),
-    'documento' => (string) $r['documento'], 'voce' => $r['voce'], 'codice_articolo' => (string) $r['codice_articolo'], 'pezzi' => (string) $r['pezzi']], $nota['righe'] ?? []);
+    'documento' => (string) $r['documento'], 'tipologia' => (string) $r['tipologia'], 'voce' => $r['voce'], 'codice_articolo' => (string) $r['codice_articolo'], 'pezzi' => (string) $r['pezzi']], $nota['righe'] ?? []);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $postate = array_values(array_filter((array) ($_POST['righe'] ?? []), 'is_array'));
@@ -83,7 +86,7 @@ $opzioniVoci = static function (string $scelta) use ($e): string {
     }
     return $h;
 };
-$tutte = [...$righe, ...array_fill(0, Rimborsi::RIGHE_VUOTE, ['data_spesa' => date('Y-m-d'), 'descrizione' => '', 'importo' => '', 'documento' => '', 'voce' => 'U-A1', 'codice_articolo' => '', 'pezzi' => ''])];
+$tutte = [...$righe, ...array_fill(0, Rimborsi::RIGHE_VUOTE, ['data_spesa' => date('Y-m-d'), 'descrizione' => '', 'importo' => '', 'documento' => '', 'tipologia' => '', 'voce' => 'U-A1', 'codice_articolo' => '', 'pezzi' => ''])];
 $azione = 'index.php?p=rimborso-modulo' . ($id !== null ? '&amp;id=' . $e(rawurlencode($id)) : '');
 ?>
 <nav class="small mb-2"><a href="index.php?p=rimborsi">Rimborsi spese</a></nav>
@@ -111,6 +114,11 @@ $azione = 'index.php?p=rimborso-modulo' . ($id !== null ? '&amp;id=' . $e(rawurl
     <legend class="form-label fs-6">Spese</legend>
     <p class="form-text mt-0">Una riga per scontrino o fattura. Se la spesa è materiale che entra in magazzino, scegli l'articolo e i pezzi: al rimborso si registra il carico.
       Se l'articolo non esiste ancora, va creato prima nel Magazzino.</p>
+    <?php if ($conAutocert): ?>
+    <div class="alert alert-light border small py-2" data-gic="autocert-info"><i class="bi bi-pen" aria-hidden="true"></i> <b>Senza scontrino?</b> Per le tipologie ammesse dalla delibera
+      (<?= $e($autocert['delibera']) ?>) puoi autocertificare la spesa: scegli la tipologia sotto lo scontrino. Limiti: € <?= Contabilita::euro($autocert['giorno']) ?> al giorno e € <?= Contabilita::euro($autocert['mese']) ?> al mese.
+      Nella stampa della nota firmerai la dichiarazione.</div>
+    <?php endif; ?>
     <div class="table-responsive">
     <table class="table table-sm align-middle mb-2" data-gic="righe-spese">
       <thead><tr><th style="width: 9rem">Data</th><th>Descrizione</th><th style="width: 7rem">Importo (€)</th><th style="width: 8rem">Scontrino</th>
@@ -121,7 +129,9 @@ $azione = 'index.php?p=rimborso-modulo' . ($id !== null ? '&amp;id=' . $e(rawurl
           <td><input class="form-control form-control-sm" type="date" name="righe[<?= $i ?>][data_spesa]" value="<?= $e($r['data_spesa']) ?>" max="<?= date('Y-m-d') ?>" aria-label="Data della spesa"></td>
           <td><input class="form-control form-control-sm" name="righe[<?= $i ?>][descrizione]" maxlength="255" value="<?= $e($r['descrizione']) ?>" aria-label="Descrizione"></td>
           <td><input class="form-control form-control-sm text-end" name="righe[<?= $i ?>][importo]" inputmode="decimal" value="<?= $e($r['importo']) ?>" aria-label="Importo"></td>
-          <td><input class="form-control form-control-sm" name="righe[<?= $i ?>][documento]" maxlength="100" value="<?= $e($r['documento']) ?>" aria-label="Scontrino o fattura"></td>
+          <td><input class="form-control form-control-sm" name="righe[<?= $i ?>][documento]" maxlength="100" value="<?= $e($r['documento']) ?>" aria-label="Scontrino o fattura">
+            <?php if ($conAutocert || $r['tipologia'] !== ''): ?><select class="form-select form-select-sm mt-1" name="righe[<?= $i ?>][tipologia]" aria-label="Senza scontrino: tipologia autocertificata"><option value="">con scontrino</option>
+              <?php foreach (array_unique([...$autocert['tipologie'], ...($r['tipologia'] !== '' ? [$r['tipologia']] : [])]) as $t): ?><option value="<?= $e($t) ?>"<?= $t === $r['tipologia'] ? ' selected' : '' ?>>senza: <?= $e($t) ?></option><?php endforeach; ?></select><?php endif; ?></td>
           <?php if ($admin): ?><td><select class="form-select form-select-sm" name="righe[<?= $i ?>][voce]" aria-label="Voce del rendiconto"><?= $opzioniVoci($r['voce'] ?: 'U-A1') ?></select></td><?php endif; ?>
           <td><select class="form-select form-select-sm" name="righe[<?= $i ?>][codice_articolo]" aria-label="Articolo di magazzino"><?= $opzioniArticoli($r['codice_articolo']) ?></select></td>
           <td><input class="form-control form-control-sm" type="number" min="1" step="1" name="righe[<?= $i ?>][pezzi]" value="<?= $e($r['pezzi']) ?>" aria-label="Pezzi"></td>

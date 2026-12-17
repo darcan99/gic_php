@@ -10,7 +10,7 @@ declare(strict_types=1);
  *
  *                  Ogni sezione ha il suo modulo e la sua «azione»; dopo il
  *                  salvataggio si torna alla stessa sezione (ancora #…).
- *  Versione .....: 0.10.0
+ *  Versione .....: 0.12.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -19,6 +19,7 @@ declare(strict_types=1);
  *  0.7.0  2026-12-16  D.Candela  Pulsante per importare una copia.
  *  0.8.0  2026-12-16  D.Candela  Pulsante «Avvio guidato».
  *  0.10.0 2026-12-17  D.Candela  Sezione «Contabilità e ricevute».
+ *  0.12.0 2026-12-17  D.Candela  Sezione dei rimborsi senza scontrino (art. 17, c. 4, CTS).
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -81,6 +82,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $bozzaConti = $_POST;
                 Ricevute::salvaImpostazioni($_POST);
                 Auth::messaggio('successo', 'Dati per la contabilità e le ricevute salvati.');
+                break;
+            case 'autocertificazioni':
+                $sezione = 'autocertificazioni';
+                $bozzaAutocert = $_POST;
+                Rimborsi::salvaAutocert($_POST);
+                Auth::messaggio('successo', 'Regole dei rimborsi senza scontrino salvate.');
                 break;
             case 'crea-backup':
                 // Si scarica subito, come nell'originale: la pagina resta questa.
@@ -252,6 +259,40 @@ $intestazione = static fn(string $icona, string $titolo, string $testo): string 
         <div class="form-text">Si stampa sulle ricevute delle erogazioni liberali. Fallo verificare da chi segue i conti dell'associazione.</div></div>
     </div>
     <button class="btn btn-primary mt-3" type="submit" name="azione" value="contabilita">Salva</button>
+  </form>
+</section>
+
+<?php
+$ac = Rimborsi::autocert();
+if (isset($bozzaAutocert) && $sezioneErrore === 'autocertificazioni') {
+    $ac = ['attive' => !empty($bozzaAutocert['autocert_attive']), 'delibera' => (string) ($bozzaAutocert['autocert_delibera'] ?? ''),
+           'tipologie' => preg_split('/\R/', (string) ($bozzaAutocert['autocert_tipologie'] ?? '')), 'giorno' => (string) ($bozzaAutocert['autocert_limite_giorno'] ?? ''), 'mese' => (string) ($bozzaAutocert['autocert_limite_mese'] ?? '')];
+}
+$importoCampo = static fn(string $v): string => str_contains($v, ',') || $v === '' ? $v : Contabilita::euro($v);
+?>
+<section id="autocertificazioni" class="card card-body mb-4">
+  <?= $intestazione('bi-pen', 'Rimborsi ai volontari senza scontrino', 'L\'art. 17, comma 4, del D.Lgs. 117/2017 ammette il rimborso su autocertificazione (art. 46 DPR 445/2000) fino a 10 € al giorno e 150 € al mese per volontario, per le tipologie di spesa e di attività stabilite con delibera dell\'organo sociale. Senza delibera le note spese accettano solo spese con scontrino.') ?>
+  <?= $avviso('autocertificazioni') ?>
+  <form method="post" action="index.php?p=configurazione#autocertificazioni" data-gic="autocertificazioni">
+    <?= Auth::campoToken() ?>
+    <div class="form-check form-switch mb-3"><input class="form-check-input" type="checkbox" role="switch" id="autocert_attive" name="autocert_attive" value="1"<?= $ac['attive'] ? ' checked' : '' ?>>
+      <label class="form-check-label" for="autocert_attive">Ammetti le spese autocertificate nelle note spese</label></div>
+    <div class="row g-3">
+      <div class="col-12"><label class="form-label" for="autocert_delibera">Delibera</label>
+        <input class="form-control" id="autocert_delibera" name="autocert_delibera" maxlength="255" value="<?= $e($ac['delibera']) ?>" placeholder="Es. Delibera del Consiglio direttivo del 15/01/2026, verbale n. 3">
+        <div class="form-text">Si stampa sulla nota spese, nella dichiarazione del socio.</div></div>
+      <div class="col-md-8"><label class="form-label" for="autocert_tipologie">Tipologie di spesa ammesse, una per riga</label>
+        <textarea class="form-control" id="autocert_tipologie" name="autocert_tipologie" rows="4" placeholder="Carburante per le uscite in grotta&#10;Pedaggi e parcheggi per le uscite&#10;Carburo per le esplorazioni"><?= $e(implode("\n", $ac['tipologie'])) ?></textarea>
+        <div class="form-text">Come scritte nella delibera. Togliere una tipologia non cambia le note già presentate.</div></div>
+      <div class="col-md-2"><label class="form-label" for="autocert_limite_giorno">Al giorno (€)</label>
+        <input class="form-control text-end" id="autocert_limite_giorno" name="autocert_limite_giorno" inputmode="decimal" value="<?= $e($importoCampo($ac['giorno'])) ?>">
+        <div class="form-text">Al più 10,00.</div></div>
+      <div class="col-md-2"><label class="form-label" for="autocert_limite_mese">Al mese (€)</label>
+        <input class="form-control text-end" id="autocert_limite_mese" name="autocert_limite_mese" inputmode="decimal" value="<?= $e($importoCampo($ac['mese'])) ?>">
+        <div class="form-text">Al più 150,00.</div></div>
+    </div>
+    <p class="small text-body-secondary mt-3 mb-0">Le regole vanno verificate con chi segue i conti dell'associazione: GIC-PHP applica i limiti, non dà consulenza. I rimborsi forfettari restano vietati (art. 17, comma 3).</p>
+    <button class="btn btn-primary mt-3" type="submit" name="azione" value="autocertificazioni">Salva</button>
   </form>
 </section>
 

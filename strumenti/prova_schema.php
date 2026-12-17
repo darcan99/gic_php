@@ -3,6 +3,7 @@ declare(strict_types=1);
 /**
  *  0.10.0 2026-12-17  D.Candela  Vincoli di 002_contabilita.sql.
  *  0.11.0 2026-12-17  D.Candela  Vincoli di 003_rimborsi.sql.
+ *  0.12.0 2026-12-17  D.Candela  Vincoli di 004_autocertificazioni.sql.
  * ============================================================================
  *  GIC-PHP — Gestionale per gruppi speleologici
  * ============================================================================
@@ -214,9 +215,11 @@ try {
     }
     deve_valere($pdo, '27 tabelle; lo script si può ripetere senza danni',
         "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()", 27, $esito);
-    $sql003 = preg_replace('/^\s*--.*$/m', '', file_get_contents(__DIR__ . '/../database/003_rimborsi.sql'));
-    foreach (array_filter(array_map('trim', preg_split('/;\s*\R/', $sql003))) as $istruzione) {
-        $pdo->query($istruzione)->fetchAll();
+    foreach (['003_rimborsi.sql', '004_autocertificazioni.sql'] as $file) {
+        $sql = preg_replace('/^\s*--.*$/m', '', file_get_contents(__DIR__ . '/../database/' . $file));
+        foreach (array_filter(array_map('trim', preg_split('/;\s*\R/', $sql))) as $istruzione) {
+            $pdo->query($istruzione)->fetchAll();
+        }
     }
     deve_valere($pdo, '003_rimborsi.sql: 29 tabelle',
         "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()", 29, $esito);
@@ -255,6 +258,11 @@ try {
     deve_fallire($pdo, 'due spese nella stessa posizione', sprintf($spesa, 's4', 0, '5', 'NULL', 'NULL'), $esito);
     deve_riuscire($pdo, 'eliminata l\'uscita', "DELETE FROM contabilita_movimenti WHERE id_movimento = 'm9'", $esito);
     deve_valere($pdo, '...l\'articolo e la spesa perdono il legame, non i dati', "SELECT (SELECT COUNT(*) FROM materiale WHERE codice_articolo = 'CRD-001' AND id_movimento_acquisto IS NULL AND anno_acquisto = 2026) + (SELECT COUNT(*) FROM note_spese_righe WHERE id_riga = 's1' AND id_movimento IS NULL)", 2, $esito);
+    deve_fallire($pdo, 'limite al giorno sopra i 10 €', 'UPDATE contabilita_impostazioni SET autocert_limite_giorno = 10.01', $esito);
+    deve_fallire($pdo, 'limite al mese sopra i 150 €', 'UPDATE contabilita_impostazioni SET autocert_limite_mese = 151', $esito);
+    deve_valere($pdo, 'limiti predefiniti: quelli di legge', "SELECT CONCAT(autocert_attive, '|', autocert_limite_giorno, '|', autocert_limite_mese) FROM contabilita_impostazioni", '0|10.00|150.00', $esito);
+    deve_fallire($pdo, 'spesa autocertificata senza tipologia', sprintf(str_replace('id_movimento)', 'id_movimento, autocertificata)', str_replace(", 'm9')", ", NULL, 1)", $spesa)), 's5', 5, '5', 'NULL', 'NULL'), $esito);
+    deve_riuscire($pdo, 'spesa autocertificata con tipologia', "INSERT INTO note_spese_righe (id_riga, id_nota, posizione, data_spesa, descrizione, importo, autocertificata, tipologia) VALUES ('s6', 'n1', 6, '2026-02-01', 'Benzina', 8, 1, 'Carburante')", $esito);
     deve_riuscire($pdo, 'eliminata la nota, via le sue spese', "DELETE FROM note_spese WHERE id_nota = 'n1'", $esito);
     deve_valere($pdo, '...tutte', 'SELECT COUNT(*) FROM note_spese_righe', 0, $esito);
 } finally {

@@ -26,14 +26,23 @@ declare(strict_types=1);
  *                              elimina; le sue uscite e i suoi carichi non si
  *                              toccano dalla prima nota o dal magazzino: si
  *                              annulla il rimborso dalla nota.
+ *                    R-RIMB-7  una spesa senza scontrino si rimborsa su
+ *                              autocertificazione (art. 17, c. 4, D.Lgs.
+ *                              117/2017) solo se la Configurazione la ammette,
+ *                              con una delibera e le tipologie ammesse; per
+ *                              ogni socio, le spese autocertificate non
+ *                              superano i limiti al giorno e al mese (al più
+ *                              10 e 150 €), contando le note non respinte; si
+ *                              ricontrolla all'approvazione e al rimborso.
  *                  Il rimborso dà all'articolo l'anno e la spesa d'acquisto,
  *                  se non li ha già.
- *  Versione .....: 0.11.0
+ *  Versione .....: 0.12.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.11.0 2026-12-17  D.Candela  Prima stesura.
+ *  0.12.0 2026-12-17  D.Candela  Spese autocertificate dai volontari (R-RIMB-7).
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -46,6 +55,10 @@ final class Rimborsi
         'respinta'   => 'Respinta',
         'rimborsata' => 'Rimborsata',
     ];
+
+    /** Limiti di legge delle spese autocertificate (art. 17, c. 4, CTS): la delibera può solo abbassarli. */
+    public const MAX_GIORNO = '10.00';
+    public const MAX_MESE = '150.00';
 
     /** Righe vuote in fondo al modulo, come per il materiale della pianificazione. */
     public const RIGHE_VUOTE = 3;
@@ -75,6 +88,95 @@ final class Rimborsi
             return false;
         }
         return Permessi::isAdmin() || (self::puoVedere($n) && in_array($n['stato'], ['presentata', 'respinta'], true));
+    }
+
+    // ---------------------------------------------------- autocertificazioni
+
+    /** @return array{attive:bool,delibera:string,tipologie:list<string>,giorno:string,mese:string} */
+    public static function autocert(): array
+    {
+        $i = Db::riga('SELECT autocert_attive, autocert_delibera, autocert_tipologie, autocert_limite_giorno, autocert_limite_mese FROM contabilita_impostazioni WHERE id = 1') ?? [];
+        $tip = array_values(array_unique(array_filter(array_map('trim', preg_split('/\R/', (string) ($i['autocert_tipologie'] ?? ''))), static fn($t): bool => $t !== '')));
+        return ['attive' => (bool) ($i['autocert_attive'] ?? false), 'delibera' => (string) ($i['autocert_delibera'] ?? ''), 'tipologie' => $tip,
+                'giorno' => (string) ($i['autocert_limite_giorno'] ?? self::MAX_GIORNO), 'mese' => (string) ($i['autocert_limite_mese'] ?? self::MAX_MESE)];
+    }
+
+    /** Si possono presentare spese autocertificate: attive, con delibera e tipologie. */
+    public static function autocertAmmesse(?array $a = null): bool
+    {
+        $a ??= self::autocert();
+        return $a['attive'] && $a['delibera'] !== '' && $a['tipologie'] !== [];
+    }
+
+    /** Dalla Configurazione. @throws RegolaEccezione */
+    public static function salvaAutocert(array $d): void
+    {
+        Permessi::esigiAdmin();
+        $attive = !empty($d['autocert_attive']);
+        $delibera = Campi::testo($d['autocert_delibera'] ?? '', 255, 'Delibera') ?? '';
+        $tipologie = array_values(array_unique(array_filter(array_map('trim', preg_split('/\R/', is_string($d['autocert_tipologie'] ?? null) ? $d['autocert_tipologie'] : '')), static fn($t): bool => $t !== '')));
+        foreach ($tipologie as $t) {
+            if (mb_strlen($t) > 150) {
+                throw new RegolaEccezione('Ogni tipologia sta in 150 caratteri: «' . mb_substr($t, 0, 40) . '…» è troppo lunga.');
+            }
+        }
+        if ($attive && ($delibera === '' || $tipologie === [])) {
+            throw new RegolaEccezione('Per ammettere le autocertificazioni servono gli estremi della delibera e almeno una tipologia di spesa: la legge le lega a una delibera dell\'organo sociale.');
+        }
+        $giorno = Contabilita::importo($d['autocert_limite_giorno'] ?? '', 'Limite al giorno');
+        $mese = Contabilita::importo($d['autocert_limite_mese'] ?? '', 'Limite al mese');
+        if (self::centesimi($giorno) > self::centesimi(self::MAX_GIORNO) || self::centesimi($mese) > self::centesimi(self::MAX_MESE)) {
+            throw new RegolaEccezione('I limiti non possono superare quelli di legge: € 10,00 al giorno e € 150,00 al mese.');
+        }
+        Db::esegui('UPDATE contabilita_impostazioni SET autocert_attive = ?, autocert_delibera = ?, autocert_tipologie = ?, autocert_limite_giorno = ?, autocert_limite_mese = ? WHERE id = 1',
+            [$attive ? 1 : 0, $delibera, implode("\n", $tipologie), $giorno, $mese]);
+    }
+
+    private static function centesimi(mixed $importo): int
+    {
+        return (int) round((float) $importo * 100);
+    }
+
+    /**
+     * R-RIMB-7: nei giorni e nei mesi delle spese autocertificate $nuove,
+     * queste più quelle del socio nelle altre note non respinte (tranne
+     * $esclusa) restano nei limiti. Solo quei giorni e mesi: se i limiti
+     * scendono, le note già chiuse non bloccano le nuove.
+     *
+     * @param list<array<string,mixed>> $nuove con data_spesa, importo, autocertificata
+     * @throws RegolaEccezione
+     */
+    private static function controllaLimiti(int $socio, ?string $esclusa, array $nuove): void
+    {
+        $nuove = array_values(array_filter($nuove, static fn(array $s): bool => !empty($s['autocertificata'])));
+        if ($nuove === []) {
+            return;
+        }
+        $righe = [...Db::righe("SELECT r.data_spesa, r.importo FROM note_spese_righe r JOIN note_spese n ON n.id_nota = r.id_nota
+                             WHERE n.id_socio = ? AND n.stato <> 'respinta' AND r.autocertificata = 1 AND n.id_nota <> ?", [$socio, $esclusa ?? '']), ...$nuove];
+        $giorniNuovi = array_flip(array_column($nuove, 'data_spesa'));
+        $mesiNuovi = array_flip(array_map(static fn(array $s): string => substr((string) $s['data_spesa'], 0, 7), $nuove));
+        $a = self::autocert();
+        $giorni = $mesi = [];
+        foreach ($righe as $r) {
+            $giorni[$r['data_spesa']] = ($giorni[$r['data_spesa']] ?? 0) + self::centesimi($r['importo']);
+            $mese = substr((string) $r['data_spesa'], 0, 7);
+            $mesi[$mese] = ($mesi[$mese] ?? 0) + self::centesimi($r['importo']);
+        }
+        ksort($giorni);
+        ksort($mesi);
+        foreach (array_intersect_key($giorni, $giorniNuovi) as $g => $c) {
+            if ($c > self::centesimi($a['giorno'])) {
+                throw new RegolaEccezione('Spese senza scontrino del ' . Viste::data($g) . ': € ' . Contabilita::euro($c / 100) . ' in tutto, oltre il limite di € '
+                    . Contabilita::euro($a['giorno']) . ' al giorno (art. 17, comma 4, D.Lgs. 117/2017).');
+            }
+        }
+        foreach (array_intersect_key($mesi, $mesiNuovi) as $m => $c) {
+            if ($c > self::centesimi($a['mese'])) {
+                throw new RegolaEccezione('Spese senza scontrino di ' . substr($m, 5, 2) . '/' . substr($m, 0, 4) . ': € ' . Contabilita::euro($c / 100)
+                    . ' in tutto, oltre il limite di € ' . Contabilita::euro($a['mese']) . ' al mese (art. 17, comma 4, D.Lgs. 117/2017).');
+            }
+        }
     }
 
     // ----------------------------------------------------------- lettura
@@ -207,6 +309,7 @@ final class Rimborsi
         $data = Campi::data($d['data'] ?? '', 'La data della nota non è valida.');
         $descrizione = Campi::testo($d['descrizione'] ?? '', 255, 'Descrizione');
         $spese = self::validaRighe($righe, $admin, $id);
+        self::controllaLimiti($socio, $id, $spese);
 
         return (string) Db::transazione(static function () use ($id, $vecchia, $admin, $socio, $nome, $data, $descrizione, $spese): string {
             $utente = Auth::utente()['id_utente'];
@@ -226,9 +329,9 @@ final class Rimborsi
                 Db::esegui('DELETE FROM note_spese_righe WHERE id_nota = ?', [$id]);
             }
             foreach ($spese as $i => $s) {
-                Db::esegui('INSERT INTO note_spese_righe (id_riga, id_nota, posizione, data_spesa, descrizione, importo, documento, voce, codice_articolo, pezzi)
-                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-                    [Testo::uuid(), $id, $i, $s['data_spesa'], $s['descrizione'], $s['importo'], $s['documento'], $s['voce'], $s['codice_articolo'], $s['pezzi']]);
+                Db::esegui('INSERT INTO note_spese_righe (id_riga, id_nota, posizione, data_spesa, descrizione, importo, documento, autocertificata, tipologia, voce, codice_articolo, pezzi)
+                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                    [Testo::uuid(), $id, $i, $s['data_spesa'], $s['descrizione'], $s['importo'], $s['documento'], $s['autocertificata'] ? 1 : 0, $s['tipologia'], $s['voce'], $s['codice_articolo'], $s['pezzi']]);
             }
             return $id;
         });
@@ -244,6 +347,7 @@ final class Rimborsi
     {
         // Il socio non sceglie la voce del Modello D: resta quella che c'era.
         $vociPrima = $idNota === null ? [] : array_column(Db::righe('SELECT posizione, voce FROM note_spese_righe WHERE id_nota = ?', [$idNota]), 'voce', 'posizione');
+        $autocert = self::autocert();
         $esito = [];
         $n = 0;
         foreach ($righe as $r) {
@@ -280,9 +384,22 @@ final class Rimborsi
                 }
                 $pezzi = (int) $p;
             }
+            // R-RIMB-7: la tipologia dice che la spesa è senza scontrino.
+            $tipologia = ($campi['tipologia'] ?? '') !== '' ? $campi['tipologia'] : null;
+            if ($tipologia !== null) {
+                if (!self::autocertAmmesse($autocert)) {
+                    throw new RegolaEccezione("$etichetta: le spese senza scontrino non sono ammesse (manca la delibera in Configurazione).");
+                }
+                if (!in_array($tipologia, $autocert['tipologie'], true)) {
+                    throw new RegolaEccezione("$etichetta: la tipologia scelta non è tra quelle ammesse dalla delibera.");
+                }
+                if ($articolo !== null) {
+                    throw new RegolaEccezione("$etichetta: il materiale per il magazzino va rimborsato con lo scontrino, non con l'autocertificazione.");
+                }
+            }
             $esito[] = ['data_spesa' => $data, 'descrizione' => $descr, 'importo' => $importo,
-                        'documento' => Campi::testo($campi['documento'] ?? '', 100, 'Scontrino'), 'voce' => $voce,
-                        'codice_articolo' => $articolo, 'pezzi' => $pezzi];
+                        'documento' => $tipologia !== null ? null : Campi::testo($campi['documento'] ?? '', 100, 'Scontrino'), 'voce' => $voce,
+                        'codice_articolo' => $articolo, 'pezzi' => $pezzi, 'autocertificata' => $tipologia !== null, 'tipologia' => $tipologia];
         }
         if ($esito === []) {
             throw new RegolaEccezione('Inserisci almeno una spesa, con il suo importo.');
@@ -294,9 +411,12 @@ final class Rimborsi
     public static function approva(string $id): void
     {
         Permessi::esigiAdmin();
-        $n = Db::riga('SELECT stato FROM note_spese WHERE id_nota = ?', [$id]) ?? throw new RegolaEccezione('Nota spese non trovata.');
+        $n = Db::riga('SELECT stato, id_socio FROM note_spese WHERE id_nota = ?', [$id]) ?? throw new RegolaEccezione('Nota spese non trovata.');
         if ($n['stato'] !== 'presentata') {
             throw new RegolaEccezione('Si approva solo una nota da approvare.');
+        }
+        if ($n['id_socio'] !== null) {
+            self::controllaLimiti((int) $n['id_socio'], $id, Db::righe('SELECT data_spesa, importo, autocertificata FROM note_spese_righe WHERE id_nota = ?', [$id]));
         }
         Db::esegui('UPDATE note_spese SET stato = \'approvata\', approvata_da = ?, approvata_il = UTC_TIMESTAMP(), motivo_respinta = NULL,
                         modificata_il = UTC_TIMESTAMP() WHERE id_nota = ?', [Auth::utente()['id_utente'], $id]);
@@ -337,6 +457,9 @@ final class Rimborsi
             $n = Db::riga('SELECT * FROM note_spese WHERE id_nota = ? FOR UPDATE', [$id]) ?? throw new RegolaEccezione('Nota spese non trovata.');
             if ($n['stato'] !== 'approvata') {
                 throw new RegolaEccezione('Si rimborsa solo una nota approvata.');
+            }
+            if ($n['id_socio'] !== null) {
+                self::controllaLimiti((int) $n['id_socio'], $id, Db::righe('SELECT data_spesa, importo, autocertificata FROM note_spese_righe WHERE id_nota = ?', [$id]));
             }
             $righe = Db::righe('SELECT * FROM note_spese_righe WHERE id_nota = ? ORDER BY posizione', [$id]);
             $ultima = max(array_column($righe, 'data_spesa'));

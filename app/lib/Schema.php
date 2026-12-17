@@ -9,7 +9,7 @@ declare(strict_types=1);
  *                  aggiorna quelli già installati. La usa l'installazione dal
  *                  browser, per chi non ha accesso a phpMyAdmin o alla riga
  *                  di comando, e index.php a ogni richiesta (aggiorna()).
- *  Versione .....: 0.11.0
+ *  Versione .....: 0.12.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -18,6 +18,7 @@ declare(strict_types=1);
  *  0.10.0  2026-12-17  D.Candela  Script 002 della contabilità; aggiorna()
  *                                 per le installazioni esistenti.
  *  0.11.0 2026-12-17  D.Candela  Script 003 delle note spese.
+ *  0.12.0 2026-12-17  D.Candela  Script 004 (solo colonne): segno «tabella.colonna».
  * ============================================================================
  */
 
@@ -28,12 +29,13 @@ final class Schema
 
     /**
      * Gli aggiornamenti dopo il primo script: file → una tabella che lo
-     * script crea. Se la tabella manca, lo script non è ancora stato
-     * eseguito su questo database.
+     * script crea, o «tabella.colonna» se aggiunge solo colonne. Se manca,
+     * lo script non è ancora stato eseguito su questo database.
      */
     private const AGGIORNAMENTI = [
         '002_contabilita.sql' => 'ricevute',
         '003_rimborsi.sql'    => 'note_spese',
+        '004_autocertificazioni.sql' => 'note_spese_righe.autocertificata',
     ];
 
     /** Quante tabelle ha già il database collegato. */
@@ -77,12 +79,14 @@ final class Schema
     public static function aggiorna(PDO $pdo): array
     {
         $eseguiti = [];
-        foreach (self::AGGIORNAMENTI as $file => $tabella) {
+        foreach (self::AGGIORNAMENTI as $file => $segno) {
+            [$tabella, $colonna] = array_pad(explode('.', $segno, 2), 2, '1');
             try {
-                $pdo->query("SELECT 1 FROM `$tabella` LIMIT 0")->fetchAll();
+                $pdo->query("SELECT " . ($colonna === '1' ? '1' : "`$colonna`") . " FROM `$tabella` LIMIT 0")->fetchAll();
                 continue;
             } catch (PDOException $e) {
-                if ($e->getCode() !== '42S02') {
+                // 42S02: manca la tabella; 42S22: manca la colonna.
+                if (!in_array($e->getCode(), ['42S02', '42S22'], true)) {
                     throw $e;
                 }
             }

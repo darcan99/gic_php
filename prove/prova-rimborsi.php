@@ -13,12 +13,13 @@ declare(strict_types=1);
  *
  *                  Uso:
  *                    php prove/prova-rimborsi.php RADICE_WEB URL_RADICE DB_HOST DB_PORTA DB_UTENTE [DB_PASSWORD]
- *  Versione .....: 0.11.0
+ *  Versione .....: 0.12.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.11.0 2026-12-17  D.Candela  Prima stesura.
+ *  0.12.0 2026-12-17  D.Candela  Spese autocertificate (R-RIMB-7).
  * ============================================================================
  */
 
@@ -253,6 +254,51 @@ try {
     $luca->post("index.php?p=rimborso&id=$n3", ['azione' => 'elimina']);
     verifica((int) $uno("SELECT COUNT(*) FROM note_spese WHERE id_nota = '$n3'") === 0 && (int) $uno("SELECT COUNT(*) FROM note_spese_righe WHERE id_nota = '$n3'") === 0, 'il socio elimina una sua nota da approvare', $esito);
 
+    echo "\n8. Spese senza scontrino (R-RIMB-7)\n";
+    $r = $anna->get('index.php?p=rimborso-modulo');
+    verifica(!str_contains($r['corpo'], '[tipologia]') && !str_contains($r['corpo'], 'data-gic="autocert-info"'), 'senza delibera il modulo non offre l\'autocertificazione', $esito);
+    $r = $anna->post('index.php?p=rimborso-modulo', ['data' => $oggi, 'righe' => [$riga($oggi, '5', ['tipologia' => 'Carburante'])]]);
+    verifica(str_contains(testo($r), 'non sono ammesse'), '...e la rifiuta', $esito);
+    $conf = ['azione' => 'autocertificazioni', 'autocert_attive' => '1', 'autocert_delibera' => '', 'autocert_tipologie' => "Carburante per le uscite\nPedaggi e parcheggi\n", 'autocert_limite_giorno' => '10,00', 'autocert_limite_mese' => '150,00'];
+    $r = $admin->post('index.php?p=configurazione', $conf);
+    verifica(str_contains(testo($r), 'servono gli estremi della delibera'), 'Configurazione: attivarle senza delibera è rifiutato', $esito);
+    $r = $admin->post('index.php?p=configurazione', ['autocert_delibera' => 'delibera del Consiglio direttivo del 15/01/2026', 'autocert_limite_giorno' => '12'] + $conf);
+    verifica(str_contains(testo($r), 'non possono superare quelli di legge'), '...e così un limite sopra i 10 € al giorno', $esito);
+    $r = $admin->post('index.php?p=configurazione', ['autocert_delibera' => 'delibera del Consiglio direttivo del 15/01/2026'] + $conf);
+    verifica($r['stato'] === 302 && $uno('SELECT CONCAT(autocert_attive, "|", autocert_tipologie, "|", autocert_limite_giorno) FROM contabilita_impostazioni') === "1|Carburante per le uscite\nPedaggi e parcheggi|10.00",
+        'delibera, tipologie e limiti salvati', $esito);
+    $r = $anna->get('index.php?p=rimborso-modulo');
+    verifica(str_contains($r['corpo'], 'data-gic="autocert-info"') && str_contains($r['corpo'], '>senza: Pedaggi e parcheggi</option>'), 'ora il modulo la offre, con le tipologie', $esito);
+    $r = $anna->post('index.php?p=rimborso-modulo', ['data' => $oggi, 'righe' => [$riga($oggi, '5', ['tipologia' => 'Pranzo'])]]);
+    verifica(str_contains(testo($r), 'non è tra quelle ammesse'), 'tipologia non deliberata: rifiutata', $esito);
+    $r = $anna->post('index.php?p=rimborso-modulo', ['data' => $oggi, 'righe' => [$riga($oggi, '5', ['tipologia' => 'Pedaggi e parcheggi', 'codice_articolo' => 'CRD-50', 'pezzi' => '1'])]]);
+    verifica(str_contains(testo($r), 'va rimborsato con lo scontrino'), 'materiale di magazzino senza scontrino: rifiutato', $esito);
+    $r = $anna->post('index.php?p=rimborso-modulo', ['data' => $oggi, 'righe' => [
+        $riga($oggi, '6', ['descrizione' => 'Benzina', 'tipologia' => 'Carburante per le uscite']), $riga($oggi, '4,50', ['descrizione' => 'Parcheggio', 'tipologia' => 'Pedaggi e parcheggi'])]]);
+    verifica(str_contains(testo($r), 'oltre il limite di € 10,00 al giorno'), '10,50 € nello stesso giorno: oltre il limite', $esito);
+    $r = $anna->post('index.php?p=rimborso-modulo', ['data' => $oggi, 'descrizione' => 'Uscita in grotta', 'righe' => [
+        $riga($oggi, '6', ['descrizione' => 'Benzina', 'documento' => 'non conta', 'tipologia' => 'Carburante per le uscite']), $riga($oggi, '4', ['descrizione' => 'Parcheggio', 'tipologia' => 'Pedaggi e parcheggi']),
+        $riga($oggi, '30', ['descrizione' => 'Torcia', 'documento' => 'Scontrino 9'])]]);
+    $n4 = idDa($r);
+    verifica($n4 !== '' && $uno("SELECT GROUP_CONCAT(CONCAT(autocertificata, ':', COALESCE(documento, '-'), ':', COALESCE(tipologia, '-')) ORDER BY posizione SEPARATOR '|') FROM note_spese_righe WHERE id_nota = '$n4'")
+          === '1:-:Carburante per le uscite|1:-:Pedaggi e parcheggi|0:Scontrino 9:-', 'esattamente 10 €: accettata; lo scontrino conta solo per la spesa documentata', $esito);
+    $r = $anna->post('index.php?p=rimborso-modulo', ['data' => $oggi, 'righe' => [$riga($oggi, '1', ['tipologia' => 'Pedaggi e parcheggi'])]]);
+    verifica(str_contains(testo($r), 'oltre il limite di € 10,00 al giorno'), 'un\'altra nota lo stesso giorno: conta anche la prima', $esito);
+    $r = $anna->get("index.php?p=rimborso&id=$n4");
+    verifica(substr_count($r['corpo'], 'data-gic="autocertificata"') === 2, 'la scheda segnala le spese autocertificate', $esito);
+    $r = $anna->get("index.php?p=rimborso-stampa&id=$n4");
+    verifica(str_contains($r['corpo'], 'data-gic="dichiarazione"') && str_contains(testo($r), 'art. 46 DPR 445/2000') && str_contains(testo($r), 'dalla delibera del Consiglio direttivo del 15/01/2026')
+          && str_contains(testo($r), 'per complessivi € 10,00'), 'la stampa ha la dichiarazione sostitutiva da firmare, con la delibera', $esito);
+    $admin->post('index.php?p=configurazione', ['autocert_delibera' => 'delibera del Consiglio direttivo del 15/01/2026', 'autocert_limite_giorno' => '5'] + $conf);
+    $r = $admin->post("index.php?p=rimborso&id=$n4", ['azione' => 'approva']);
+    verifica(str_contains(testo($r), 'oltre il limite di € 5,00 al giorno') && $uno("SELECT stato FROM note_spese WHERE id_nota = '$n4'") === 'presentata', 'limite abbassato dopo: all\'approvazione si ricontrolla', $esito);
+    $admin->post('index.php?p=configurazione', ['autocert_delibera' => 'delibera del Consiglio direttivo del 15/01/2026'] + $conf);
+    $admin->post("index.php?p=rimborso&id=$n4", ['azione' => 'respingi', 'motivo' => 'Prova']);
+    $r = $anna->post('index.php?p=rimborso-modulo', ['data' => $oggi, 'righe' => [$riga($oggi, '9', ['tipologia' => 'Pedaggi e parcheggi'])]]);
+    verifica(idDa($r) !== '', 'una nota respinta non conta nei limiti', $esito);
+    $admin->post('index.php?p=configurazione', ['autocert_attive' => ''] + ['autocert_delibera' => 'delibera del Consiglio direttivo del 15/01/2026'] + $conf);
+    verifica(!str_contains($anna->get('index.php?p=rimborso-modulo')['corpo'], 'data-gic="autocert-info"'), 'spente in Configurazione, il modulo non le offre più', $esito);
+
     echo "\n7. Copia di sicurezza\n";
     $r = $admin->post('index.php?p=configurazione', ['azione' => 'crea-backup']);
     $copia = $admin->get($r['location'])['corpo'];
@@ -262,7 +308,7 @@ try {
     $file = preg_match('/file=([^&]+)/', $r['location'], $m) ? rawurldecode($m[1]) : '';
     $admin->get('index.php?p=importa&file=' . rawurlencode($file));
     $r = $admin->post('index.php?p=importa&file=' . rawurlencode($file), ['azione' => 'importa', 'capito' => '1']);
-    verifica(str_contains(testo($r), 'Importazione completata') && (int) $uno('SELECT COUNT(*) FROM note_spese') === 2
+    verifica(str_contains(testo($r), 'Importazione completata') && (int) $uno('SELECT COUNT(*) FROM note_spese') === 4
           && $uno("SELECT id_carico FROM note_spese_righe WHERE id_nota = '$n1' AND posizione = 0") === $uno('SELECT id_carico_scarico_materiale FROM carico_scarico_magazzino'),
         'ripristino: note spese e collegamento al carico tornano com\'erano', $esito, mb_substr(testo($r), 0, 300));
     verifica($uno("SELECT GROUP_CONCAT(CONCAT(codice_articolo, ':', anno_acquisto, ':', id_movimento_acquisto) ORDER BY codice_articolo) FROM materiale") === 'CASCO-1:2024:mov-casco,CRD-50:' . date('Y', strtotime($ieri)) . ':' . $uno("SELECT id_movimento FROM contabilita_movimenti WHERE voce = 'U-I1'"),

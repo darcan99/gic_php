@@ -8,12 +8,13 @@ declare(strict_types=1);
  *  Descrizione ..: Scheda di una nota spese. Il socio la corregge o la
  *                  elimina finché non è approvata; l'admin la approva, la
  *                  respinge, la rimborsa o annulla il rimborso.
- *  Versione .....: 0.11.0
+ *  Versione .....: 0.12.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.11.0 2026-12-17  D.Candela  Prima stesura.
+ *  0.12.0 2026-12-17  D.Candela  Spese autocertificate segnalate.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -85,7 +86,7 @@ $campoToken = Auth::campoToken();
   <tbody>
   <?php foreach ($n['righe'] as $r): ?>
     <tr<?= $r['codice_articolo'] !== null ? ' data-articolo="' . $e($r['codice_articolo']) . '"' : '' ?>>
-      <td class="text-nowrap"><?= Viste::data($r['data_spesa']) ?></td><td><?= $e($r['descrizione']) ?></td><td class="small"><?= $e($r['documento']) ?></td>
+      <td class="text-nowrap"><?= Viste::data($r['data_spesa']) ?></td><td><?= $e($r['descrizione']) ?></td><td class="small"><?= $r['autocertificata'] ? '<span class="badge text-bg-light border" data-gic="autocertificata">autocertificata</span> ' . $e($r['tipologia']) : $e($r['documento']) ?></td>
       <?= $admin ? '<td class="small">' . ($r['id_movimento'] !== null ? '<a href="index.php?p=contabilita-movimento&amp;id=' . $e(rawurlencode($r['id_movimento'])) . '">' . $e(Contabilita::nomeVoce($r['voce'])) . '</a>' : $e(Contabilita::nomeVoce($r['voce']))) . '</td>' : '' ?>
       <td class="small"><?php if ($r['codice_articolo'] !== null): ?><a href="index.php?p=articolo&amp;codice=<?= $e(rawurlencode($r['codice_articolo'])) ?>"><?= $e($r['nome_articolo'] ?: $r['codice_articolo']) ?></a> × <?= (int) $r['pezzi'] ?>
         <?= $r['id_carico'] !== null ? '<span class="badge text-bg-success">caricato</span>' : '' ?><?php endif; ?></td>

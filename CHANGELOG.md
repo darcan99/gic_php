@@ -1,5 +1,22 @@
 # Cronologia
 
+## 0.12.0 — 2026-12-17
+
+Rimborsi ai volontari senza scontrino, su autocertificazione (art. 17,
+comma 4, D.Lgs. 117/2017). Dettagli in `docs/ANALISI.md` §18.
+
+- **Configurazione**: si ammettono con gli estremi della delibera e le
+  tipologie di spesa ammesse; limiti al giorno e al mese, al più 10 e 150 €.
+- **Note spese**: una spesa può essere «senza scontrino» scegliendo la
+  tipologia; non vale per il materiale di magazzino. I limiti si controllano
+  per socio, contando le note non respinte, quando si salva, si approva e si
+  rimborsa.
+- **Stampa**: la nota porta la dichiarazione sostitutiva (art. 46 DPR
+  445/2000) con le spese autocertificate e la delibera, da firmare.
+- Gli aggiornamenti dello schema riconoscono anche gli script che aggiungono
+  solo colonne (`tabella.colonna`).
+- **Demo**: `strumenti/demo.php` crea un'istanza con dati di esempio.
+
 ## 0.11.0 — 2026-12-17
 
 Rimborsi spese ai soci e acquisto del materiale: modulo nuovo, non c'è

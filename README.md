@@ -3,7 +3,8 @@
 Gestionale gratuito e open source per gruppi speleologici: soci, attività e
 progetti, pianificazione, magazzino del materiale (chi ha preso cosa e quando
 lo riporta), rendiconto annuale e, per le associazioni di promozione sociale,
-contabilità per cassa con le ricevute e i rimborsi spese ai soci.
+contabilità per cassa con le ricevute e i rimborsi spese ai soci (anche su
+autocertificazione dei volontari).
 
 È la riscrittura in **PHP + MySQL** di
 [Gestionale Speleo (GIC)](https://github.com/poporni/GIC-gestionale-speleo) di
@@ -23,7 +24,7 @@ rimborsi spese ai soci collegati al magazzino.
 
 | Parte | Stato |
 | --- | --- |
-| Schema MySQL (`database/001_installazione.sql`, `002_contabilita.sql`, `003_rimborsi.sql`) | fatto, 88 prove |
+| Schema MySQL (`database/001_installazione.sql`, `002_contabilita.sql`, `003_rimborsi.sql`, `004_autocertificazioni.sql`) | fatto, 93 prove |
 | Mappa delle regole dell'originale (`docs/ANALISI.md`) | fatta |
 | Installazione dal browser | fatta |
 | Accesso, utenze e permessi | fatto, 70 prove via HTTP |
@@ -37,16 +38,29 @@ rimborsi spese ai soci collegati al magazzino.
 | Rendiconto ed esportazioni (CSV, stampa) | fatto, 55 prove via HTTP (con l'importazione) |
 | Importazione da un'installazione Supabase o da una copia di GIC-PHP | fatta |
 | Contabilità per cassa dell'APS (prima nota, conti, Modello D) e ricevute | fatta, 65 prove via HTTP; non c'è nell'originale |
-| Rimborsi spese ai soci, anno e spesa d'acquisto del materiale | fatti, 63 prove via HTTP; non c'è nell'originale |
+| Rimborsi spese ai soci (anche senza scontrino, art. 17 CTS), anno e spesa d'acquisto del materiale | fatti, 79 prove via HTTP; non c'è nell'originale |
 
 ## Aggiornare un'installazione
 
 Si sostituiscono i file sul server lasciando `config.php` e la cartella
 `dati/`. Alla prima pagina aperta GIC-PHP crea da sé le tabelle nuove (la
 0.10.0 quelle della contabilità, `database/002_contabilita.sql`; la 0.11.0
-quelle dei rimborsi e due colonne del materiale, `database/003_rimborsi.sql`): non
+quelle dei rimborsi e due colonne del materiale, `database/003_rimborsi.sql`;
+la 0.12.0 le colonne delle autocertificazioni, `database/004_autocertificazioni.sql`): non
 serve phpMyAdmin. Prima di aggiornare conviene scaricare una copia di
 sicurezza da Configurazione.
+
+## Provare la demo
+
+`strumenti/demo.php` crea un'istanza con dati inventati (soci, magazzino,
+attività, progetti, pianificazione, prima nota, ricevute, note spese in tutti
+gli stati). Con XAMPP:
+
+    php strumenti/demo.php C:/xampp/htdocs http://localhost 127.0.0.1 3306 root
+
+Poi si apre `http://localhost/gic_demo/` con `admin@demo.it` / `Demo-Admin-1`
+(amministratore) o `anna@demo.it` / `Demo-Socio-1` (socia). Ogni volta
+ricrea da zero la cartella e il database `gic_demo`: non usarlo su dati veri.
 
 ## Requisiti
 
