@@ -1,5 +1,11 @@
 # Cronologia
 
+## 0.25.1 — 2026-12-23
+
+- **Materiale scaduto**: anche consegnando dalla scheda di un'attività o di
+  un progetto l'elenco segna gli articoli scaduti, e dopo la consegna compare
+  un avviso. Come nella scheda dell'articolo, la consegna non è impedita.
+
 ## 0.25.0 — 2026-12-23
 
 **Tre rifiniture.** Dettagli in `docs/ANALISI.md` §31.

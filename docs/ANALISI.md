@@ -1462,7 +1462,8 @@ Prove: `prova-tesoriere.php` (36 verifiche).
 - **Chi**: serve il permesso «movimentazione», controllato nella classe. Il
   pulsante c'è solo se l'articolo non è rottamato e ha pezzi disponibili.
 - **Articolo scaduto**: un avviso prima della consegna, non un divieto, come
-  nel resto del magazzino.
+  nel resto del magazzino. Dalla 0.25.1 anche nella consegna da attività e
+  progetti: segnato nell'elenco, e avviso dopo la registrazione.
 - **Destinazioni proposte**: i progetti aperti e le 100 attività più recenti
   (`Movimentazione::ATTIVITA_RECENTI`). È un limite dell'elenco, non un
   divieto: per le altre si passa dalla loro scheda, come prima.

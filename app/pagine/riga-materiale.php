@@ -14,12 +14,13 @@ declare(strict_types=1);
  *                  con la loro disponibilità; per la riconsegna solo quelli
  *                  che il socio ha ancora in giro (R-MOV-1/2, controllate
  *                  comunque nel server).
- *  Versione .....: 0.6.0
+ *  Versione .....: 0.25.1
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.6.0  2026-12-16  D.Candela  Prima stesura.
+ *  0.25.1 2026-12-23  D.Candela  Gli articoli scaduti si riconoscono nell'elenco, e dopo la consegna un avviso.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -62,6 +63,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 Movimentazione::salvaConsegna($tipo, $idTrasf, $idRiga, $v['codice_articolo'], $v['pezzi'], $v['data']);
             }
             Auth::messaggio('successo', ($riconsegna ? 'Riconsegna' : 'Consegna') . ($idRiga === null ? ' registrata.' : ' salvata.'));
+            if (!$riconsegna && ($riga === null || $riga['codice_articolo'] !== $v['codice_articolo'])) {
+                $art = Magazzino::articolo($v['codice_articolo']);
+                if (($art['stato_scadenza'] ?? null) === 'scaduto') {
+                    Auth::messaggio('avviso', "Attenzione: «{$art['label_articolo']}» è scaduto (fine {$art['anno_scadenza']}). Va usato solo dove non serve alla sicurezza delle persone.");
+                    $ritorno = strstr($ritorno, '#', true) ?: $ritorno; // dall'alto: scorrendo a «Materiale» l'avviso non si vedrebbe
+                }
+            }
         }
         header('Location: ' . $ritorno);
         exit;
@@ -85,7 +93,8 @@ if ($riconsegna) {
             continue;
         }
         $disp = (int) $a['disponibilita'] + ($stesso ? (int) $riga['numero_per_in_giro'] : 0);
-        $articoli[] = ['codice_articolo' => $a['codice_articolo'], 'label' => $a['label_articolo'] . ' · ' . $a['codice_articolo'] . " (disponibili: $disp)"];
+        $articoli[] = ['codice_articolo' => $a['codice_articolo'], 'label' => $a['label_articolo'] . ' · ' . $a['codice_articolo'] . " (disponibili: $disp)"
+            . (($a['stato_scadenza'] ?? null) === 'scaduto' ? ' · SCADUTO (fine ' . (int) $a['anno_scadenza'] . ')' : '')];
     }
 }
 $e = [Viste::class, 'esc'];

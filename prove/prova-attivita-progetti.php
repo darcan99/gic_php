@@ -12,7 +12,7 @@ declare(strict_types=1);
  *
  *                  Uso:
  *                    php prove/prova-attivita-progetti.php RADICE_WEB URL_RADICE DB_HOST DB_PORTA DB_UTENTE [DB_PASSWORD]
- *  Versione .....: 0.25.0
+ *  Versione .....: 0.25.1
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -20,6 +20,7 @@ declare(strict_types=1);
  *  0.6.0  2026-12-16  D.Candela  Prima stesura.
  *  0.23.0 2026-12-23  D.Candela  Chi può modificare attività, progetti e uscite (R-REL-1).
  *  0.25.0 2026-12-23  D.Candela  Consegna diretta dalla scheda articolo (R-MOV-3).
+ *  0.25.1 2026-12-23  D.Candela  Avviso sugli articoli scaduti nella consegna da attività e progetti.
  * ============================================================================
  */
 
@@ -402,6 +403,22 @@ try {
     $admin->post($cd, ['destinazione' => 'progetto:' . $p1, 'id_magazziniere' => '', 'pezzi' => '1'] + $v);
     $r = $admin->get('index.php?p=articolo&codice=CASCO-01');
     verifica(str_contains(testo($r), 'Disponibilità: 0') && !str_contains($r['corpo'], 'data-gic="consegna"'), 'finiti i pezzi il pulsante sparisce', $esito);
+    // La stessa segnalazione passando dall'attività e dal progetto. CASCO-02: un pezzo solo, reso disponibile ogni volta.
+    foreach (['attivita' => 'rel-mia', 'progetto' => $p1] as $tipo => $dest) {
+        $r = $admin->post("index.php?p=trasferimento&tipo=$tipo&dest=$dest", ['id_socio' => '4', 'id_magazziniere' => '50']);
+        $riga = "index.php?p=riga-materiale&tipo=$tipo&trasf=" . daLocation($r, 'trasf');
+        $dati = ['codice_articolo' => 'CASCO-02', 'pezzi' => '1', 'data' => '2026-05-02'];
+        $t = testo($admin->get($riga));
+        verifica(str_contains($t, 'CASCO-02 (disponibili: 1) · SCADUTO (fine 2022)'), "$tipo: l'elenco segna gli articoli scaduti", $esito);
+        $r = $admin->post($riga, $dati);
+        verifica($r['stato'] === 302 && !str_contains($r['location'], '#') && str_contains(testo($admin->get($r['location'])), 'è scaduto (fine 2022)'),
+            '...la consegna si registra, con un avviso in cima alla pagina', $esito, $r['location']);
+        $r = $admin->post($riga . '&riconsegna=1', $dati + ['id_magazziniere' => '50']);
+        verifica($r['stato'] === 302 && !str_contains(testo($admin->get($r['location'])), 'è scaduto (fine'), '...la riconsegna non avvisa', $esito);
+    }
+    $db->exec("UPDATE tipologia_materiale SET vita_anni = 50 WHERE codice_tipologia = 'DPICSC'");
+    $r = $admin->post($riga, $dati);
+    verifica($r['stato'] === 302 && !str_contains(testo($admin->get($r['location'])), 'è scaduto (fine'), 'articolo non scaduto: nessun avviso', $esito);
     $r = $admin->get($cd);
     verifica(str_contains(testo($r), 'Nessun pezzo disponibile') && !str_contains($r['corpo'], 'name="pezzi"'), '...e la pagina lo dice', $esito);
     verifica($admin->get('index.php?p=consegna-articolo&articolo=NON-ESISTE')['stato'] === 404, 'articolo inesistente: 404', $esito);
