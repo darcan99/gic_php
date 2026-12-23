@@ -9,12 +9,13 @@ declare(strict_types=1);
  *                  senza parola d'ordine, contenuto del pacchetto, ripristino
  *                  da Configurazione (caricato o già sul server), rifiuti,
  *                  e ripristino su un server nuovo con ripristina.php.
- *  Versione .....: 0.22.0
+ *  Versione .....: 0.25.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.22.0 2026-12-17  D.Candela  Prima stesura.
+ *  0.25.0 2026-12-23  D.Candela  Il gettone sbagliato è sempre diverso da quello giusto (prima, una volta su 16, coincideva).
  * ============================================================================
  *
  *  Uso: php prove/prova-pacchetto.php RADICE_WEB URL_RADICE DB_HOST DB_PORTA DB_UTENTE [DB_PASSWORD]
@@ -219,7 +220,7 @@ try {
     verifica($r['stato'] === 200 && str_contains($r['corpo'], '<option selected>gic-gruppo.zip</option>') && $gettone !== '', 'ripristina.php propone il pacchetto che trova', $esito);
     $campi = ['gettone' => $gettone, 'pacchetto' => 'gic-gruppo.zip', 'parola' => 'Parola-Lunga-1', 'host' => $dbHost, 'porta' => $dbPorta, 'nome' => $sigla2, 'utente' => $dbUtente, 'password_db' => $dbPassword];
     $errore = static fn(array $r): string => preg_match('/data-gic="errore">([^<]*)</', $r['corpo'], $x) ? html_entity_decode($x[1], ENT_QUOTES | ENT_HTML5, 'UTF-8') : '';
-    $r = $nuovo->post('ripristina.php', ['gettone' => 'f' . substr($gettone, 1)] + $campi, false);
+    $r = $nuovo->post('ripristina.php', ['gettone' => ($gettone[0] === 'f' ? '0' : 'f') . substr($gettone, 1)] + $campi, false);
     verifica(str_contains($errore($r), 'scaduto'), 'senza il gettone giusto: niente', $esito, $errore($r));
     $r = $nuovo->post('ripristina.php', ['parola' => 'sbagliata'] + $campi, false);
     verifica(str_contains($errore($r), 'Parola d\'ordine sbagliata'), 'parola sbagliata: respinto', $esito, $errore($r));

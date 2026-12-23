@@ -12,13 +12,14 @@ declare(strict_types=1);
  *
  *                  Uso:
  *                    php prove/prova-attivita-progetti.php RADICE_WEB URL_RADICE DB_HOST DB_PORTA DB_UTENTE [DB_PASSWORD]
- *  Versione .....: 0.23.0
+ *  Versione .....: 0.25.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.6.0  2026-12-16  D.Candela  Prima stesura.
  *  0.23.0 2026-12-23  D.Candela  Chi può modificare attività, progetti e uscite (R-REL-1).
+ *  0.25.0 2026-12-23  D.Candela  Consegna diretta dalla scheda articolo (R-MOV-3).
  * ============================================================================
  */
 
@@ -367,6 +368,47 @@ try {
     $r = $sara->post('index.php?p=attivita-modulo&id=rel-altrui', ['topos_attivita' => 'Di tutti'] + $att);
     verifica($r['stato'] === 302 && $uno("SELECT topos_attivita FROM attivita WHERE id_attivita = 'rel-altrui'") === 'Di tutti' && $sara->post('index.php?p=attivita-scheda&id=rel-orfana', ['azione' => 'elimina'])['stato'] === 302,
         'spento: tutti modificano tutto, come prima', $esito);
+
+    // ------------------------------------------------------------------
+    echo "\n9. Consegna dalla scheda dell'articolo (R-MOV-3)\n";
+    $cd = 'index.php?p=consegna-articolo&articolo=CASCO-01';
+    $r = $admin->get('index.php?p=articolo&codice=CASCO-01');
+    verifica(str_contains($r['corpo'], 'data-gic="consegna"'), 'scheda articolo: c\'è il pulsante «Consegna»', $esito);
+    $db->exec("INSERT INTO progetti (id_progetto, tipo_progetto, topos_progetto, data_inizio_progetto, chiuso) VALUES
+        ('cd-senza', 'Rilievo', 'Senza titolo', '2026-02-01', 0), ('cd-chiuso', 'Rilievo', 'Chiuso', '2026-02-02', 1)");
+    $r = $admin->get($cd);
+    verifica(str_contains($r['corpo'], 'value="progetto:' . $p1 . '"') && str_contains($r['corpo'], 'value="attivita:rel-mia"') && !str_contains($r['corpo'], 'cd-chiuso'),
+        'si propongono progetti aperti e attività, non i progetti chiusi', $esito);
+    verifica(str_contains(testo($r), '01/02/2026 Rilievo Senza titolo'), '...un progetto senza titolo si riconosce lo stesso', $esito);
+    verifica(str_contains($r['corpo'], 'data-gic="disponibili">3<'), '...e si vedono i pezzi disponibili', $esito);
+    verifica(!str_contains($r['corpo'], 'data-gic="avviso-scaduto"'), '...senza avvisi se l\'articolo non è scaduto', $esito);
+    $db->exec("UPDATE tipologia_materiale SET vita_anni = 1 WHERE codice_tipologia = 'DPICSC'");
+    verifica(str_contains($admin->get($cd)['corpo'], 'data-gic="avviso-scaduto"'), '...se è scaduto lo si dice prima di consegnare', $esito);
+    $v = ['destinazione' => 'attivita:rel-mia', 'id_socio' => '4', 'id_magazziniere' => '50', 'pezzi' => '4', 'data' => '2026-05-01'];
+    $trasf = static fn(): int => $conta('trasferimento_materiale_attivita', "id_attivita = 'rel-mia'");
+    $r = $admin->post($cd, $v);
+    verifica(str_contains(testo($r), 'al massimo 3 pezzi') && $trasf() === 0, 'oltre la disponibilità: rifiutata, senza lasciare un trasferimento vuoto', $esito);
+    verifica(str_contains($r['corpo'], 'value="attivita:rel-mia" selected'), '...e il modulo resta compilato', $esito);
+    foreach ([['destinazione' => ''], ['destinazione' => 'soci:1'], ['destinazione' => 'attivita:inesistente'], ['id_socio' => ''], ['data' => '']] as $male) {
+        $r = $admin->post($cd, $male + ['pezzi' => '1'] + $v);
+        verifica($r['stato'] === 200 && str_contains($r['corpo'], 'data-gic="errore"') && $trasf() === 0, 'rifiutata con ' . json_encode($male), $esito, "stato {$r['stato']}");
+    }
+    $r = $admin->post($cd, ['pezzi' => '1'] + $v);
+    verifica($r['stato'] === 302 && str_contains($r['location'], 'p=articolo&codice=CASCO-01') && $trasf() === 1, 'consegna valida: si torna all\'articolo', $esito, $r['location']);
+    $admin->get($cd);
+    $admin->post($cd, ['pezzi' => '1'] + $v);
+    verifica($trasf() === 1 && $conta('dettaglio_trasferimento_attivita', "codice_articolo = 'CASCO-01'") === 2, 'stesso socio e magazziniere: stesso trasferimento', $esito);
+    $admin->get($cd);
+    $admin->post($cd, ['destinazione' => 'progetto:' . $p1, 'id_magazziniere' => '', 'pezzi' => '1'] + $v);
+    $r = $admin->get('index.php?p=articolo&codice=CASCO-01');
+    verifica(str_contains(testo($r), 'Disponibilità: 0') && !str_contains($r['corpo'], 'data-gic="consegna"'), 'finiti i pezzi il pulsante sparisce', $esito);
+    $r = $admin->get($cd);
+    verifica(str_contains(testo($r), 'Nessun pezzo disponibile') && !str_contains($r['corpo'], 'name="pezzi"'), '...e la pagina lo dice', $esito);
+    verifica($admin->get('index.php?p=consegna-articolo&articolo=NON-ESISTE')['stato'] === 404, 'articolo inesistente: 404', $esito);
+    $r = $sara->get('index.php?p=articolo&codice=CASCO-02');
+    verifica($r['stato'] === 200 && !str_contains($r['corpo'], 'data-gic="consegna"'), 'senza permesso «movimentazione»: niente pulsante', $esito);
+    $prima = $trasf();
+    verifica($sara->get($cd)['stato'] === 403 && $sara->post($cd, ['pezzi' => '1'] + $v)['stato'] === 403 && $trasf() === $prima, '...pagina e POST: 403', $esito);
 } finally {
     $server->exec("DROP DATABASE IF EXISTS `$sigla`");
     elimina($cartella);

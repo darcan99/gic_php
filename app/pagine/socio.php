@@ -17,7 +17,7 @@ declare(strict_types=1);
  *                  Niente finestre modali: i piccoli moduli si aprono con
  *                  <details>, che funziona senza JavaScript e con la CSP
  *                  che vieta gli script nella pagina.
- *  Versione .....: 0.19.0
+ *  Versione .....: 0.25.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -28,6 +28,7 @@ declare(strict_types=1);
  *  0.15.0 2026-12-17  D.Candela  Codice socio, foto, dati anagrafici completi, iscrizioni a SSI, CAI e altri enti.
  *  0.18.0 2026-12-17  D.Candela  Pulsante «Tesserino» per l'admin e per il socio stesso.
  *  0.19.0 2026-12-17  D.Candela  Riquadro «Documenti» collegati al socio (archivio).
+ *  0.25.0 2026-12-23  D.Candela  Frecce al socio precedente e successivo; CSV di attività e uscite.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -124,15 +125,23 @@ $anniStorico = array_values(array_unique(array_filter(array_map(static fn($p) =>
 rsort($anniStorico);
 $fAnno = is_string($_GET['anno'] ?? null) && in_array($_GET['anno'], $anniStorico, true) ? $_GET['anno'] : '';
 $fOrigine = is_string($_GET['origine'] ?? null) && in_array($_GET['origine'], ['Attività', 'Uscita di progetto'], true) ? $_GET['origine'] : '';
-$storico = array_filter($tutte, static fn($p) => ($fAnno === '' || str_starts_with((string) $p['data'], $fAnno))
-                                             && ($fOrigine === '' || $p['origine'] === $fOrigine));
+$storico = Soci::storico($tutte, $fAnno, $fOrigine);
+$vicini = Soci::vicini($id, (bool) $socio['attivo']);
 $nAttivita = count(array_filter($storico, static fn($p) => $p['origine'] === 'Attività'));
 
 $aperto = array_filter($periodi, static fn($p) => $p['anno_fine'] === null) !== [];
 $incoerente = (bool) $socio['attivo'] !== $aperto;
 $e = static fn($v): string => Testo::esc($v === null ? null : (string) $v);
 ?>
-<nav aria-label="Percorso" class="small mb-2"><a href="index.php?p=soci">Soci</a></nav>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+  <nav aria-label="Percorso" class="small"><a href="index.php?p=soci">Soci</a></nav>
+  <?php if ($vicini !== [null, null]): ?>
+  <div class="d-flex gap-2" data-gic="vicini">
+    <?php if ($vicini[0] !== null): ?><a class="btn btn-sm btn-outline-secondary" rel="prev" href="index.php?p=socio&amp;id=<?= (int) $vicini[0]['id_socio'] ?>"><i class="bi bi-chevron-left" aria-hidden="true"></i><span class="visually-hidden">Precedente:</span> <?= $e($vicini[0]['label_socio']) ?></a><?php endif; ?>
+    <?php if ($vicini[1] !== null): ?><a class="btn btn-sm btn-outline-secondary" rel="next" href="index.php?p=socio&amp;id=<?= (int) $vicini[1]['id_socio'] ?>"><span class="visually-hidden">Successivo:</span> <?= $e($vicini[1]['label_socio']) ?> <i class="bi bi-chevron-right" aria-hidden="true"></i></a><?php endif; ?>
+  </div>
+  <?php endif; ?>
+</div>
 <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
   <div class="d-flex gap-3 align-items-start">
     <?php if ($foto !== null): ?><img class="gic-foto-socio rounded border" src="<?= $e($foto) ?>" alt="Foto di <?= $e($socio['label_socio']) ?>" width="96"><?php endif; ?>
@@ -430,7 +439,10 @@ $e = static fn($v): string => Testo::esc($v === null ? null : (string) $v);
       <?php if ($storico === []): ?>
       <p class="text-body-secondary small">Nessuna attività né uscita.</p>
       <?php else: ?>
-      <p class="small text-body-secondary mb-1"><?= $nAttivita ?> attività, <?= count($storico) - $nAttivita ?> uscite di progetto</p>
+      <div class="d-flex justify-content-between align-items-center mb-1">
+        <p class="small text-body-secondary mb-0"><?= $nAttivita ?> attività, <?= count($storico) - $nAttivita ?> uscite di progetto</p>
+        <a class="btn btn-sm btn-outline-secondary" data-gic="storico-csv" href="<?= $e('index.php?' . http_build_query(['p' => 'socio-csv', 'id' => $id] + array_filter(['anno' => $fAnno, 'origine' => $fOrigine]))) ?>"><i class="bi bi-filetype-csv" aria-hidden="true"></i> Esporta CSV</a>
+      </div>
       <div class="table-responsive"><table class="table table-sm">
         <thead><tr><th>Data</th><th>Voce</th><th>Tipo</th><th>Luogo</th><th>Progetto</th><th>Ruolo</th></tr></thead>
         <tbody>

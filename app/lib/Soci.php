@@ -17,7 +17,7 @@ declare(strict_types=1);
  *                  nell'originale le teneva insieme il trigger, qui la
  *                  transazione, così un errore a metà non lascia un socio
  *                  attivo senza periodo aperto.
- *  Versione .....: 0.20.0
+ *  Versione .....: 0.25.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -28,6 +28,7 @@ declare(strict_types=1);
  *  0.15.0 2026-12-17  D.Candela  Codice socio, anagrafica completa con il controllo del codice fiscale (R-SOCI-7), foto (R-SOCI-8); un socio con iscrizioni agli enti non si elimina.
  *  0.19.0 2026-12-17  D.Candela  Un socio con documenti in archivio non si elimina (R-ARCH-6).
  *  0.20.0 2026-12-17  D.Candela  Un socio con un ruolo o un'iscrizione nella scuola non si elimina.
+ *  0.25.0 2026-12-23  D.Candela  vicini() per le frecce della scheda, storico() con i filtri in comune fra scheda e CSV.
  * ============================================================================
  */
 
@@ -232,6 +233,35 @@ final class Soci
             $r['ruolo'] = self::ruolo((bool) $r['organizza'], (bool) $r['partecipa']);
         }
         return $righe;
+    }
+
+    /**
+     * Le partecipazioni con i filtri della scheda (anno, voce). Li usano la
+     * pagina e il CSV, che così esporta esattamente quello che si vede.
+     *
+     * @param list<array<string,mixed>> $tutte da partecipazioni()
+     * @return list<array<string,mixed>>
+     */
+    public static function storico(array $tutte, string $anno, string $origine): array
+    {
+        return array_values(array_filter($tutte, static fn(array $p): bool => ($anno === '' || str_starts_with((string) $p['data'], $anno . '-'))
+                                                                      && ($origine === '' || $p['origine'] === $origine)));
+    }
+
+    /**
+     * Il socio prima e quello dopo in ordine alfabetico, fra quelli dello
+     * stesso stato (attivi o no). Solo per chi può aprire l'elenco.
+     *
+     * @return array{0:?array<string,mixed>,1:?array<string,mixed>}
+     */
+    public static function vicini(int $idSocio, bool $attivo): array
+    {
+        if (!self::paginaVisibile()) {
+            return [null, null];
+        }
+        $tutti = self::elenco(['stato' => $attivo ? 'attivi' : 'non-attivi']);
+        $i = array_search($idSocio, array_map('intval', array_column($tutti, 'id_socio')), true);
+        return $i === false ? [null, null] : [$tutti[$i - 1] ?? null, $tutti[$i + 1] ?? null];
     }
 
     /** @return array<int,array<string,mixed>> */

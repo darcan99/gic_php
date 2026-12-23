@@ -25,12 +25,13 @@ declare(strict_types=1);
  *
  *                  Leggere è per tutti; scrivere richiede il permesso
  *                  «movimentazione» (policy 18–33).
- *  Versione .....: 0.6.0
+ *  Versione .....: 0.25.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.6.0  2026-12-16  D.Candela  Prima stesura.
+ *  0.25.0 2026-12-23  D.Candela  destinazioni() e consegna(): consegna diretta dalla scheda dell'articolo (R-MOV-3).
  * ============================================================================
  */
 
@@ -45,6 +46,9 @@ final class Movimentazione
                        'dett' => 'dettaglio_trasferimento_progetti', 'idDett' => 'id_dettaglio_progetto', 'tabPadre' => 'progetti', 'nome' => 'progetto',
                        'nel' => 'nel progetto', 'in' => 'in questo progetto', 'manca' => 'Progetto non trovato.'],
     ];
+
+    /** Quante attività si propongono nella consegna diretta. */
+    public const ATTIVITA_RECENTI = 100;
 
     // ---------------------------------------------------------------- lettura
 
@@ -299,6 +303,42 @@ final class Movimentazione
             }
             self::verificaInGiro($tipo, $padre,
                 'Non puoi modificare questa consegna: per «%s» risulterebbero riconsegnati %d pezzi più di quelli consegnati. Elimina o modifica prima le riconsegne.');
+        });
+    }
+
+    /**
+     * Dove si può consegnare partendo dall'articolo: i progetti aperti e le
+     * attività più recenti (per le altre si passa dalla loro scheda).
+     *
+     * @return array{progetto:list<array{id:string,nome:string}>,attivita:list<array{id:string,nome:string}>}
+     */
+    public static function destinazioni(): array
+    {
+        Permessi::esigi('movimentazione');
+        return [
+            'progetto' => Db::righe("SELECT id_progetto AS id, COALESCE(NULLIF(TRIM(descrizione_progetto), ''),
+                                             CONCAT_WS(' ', DATE_FORMAT(data_inizio_progetto, '%d/%m/%Y'), tipo_progetto, topos_progetto)) AS nome FROM progetti WHERE chiuso = 0
+                                      ORDER BY data_inizio_progetto DESC, descrizione_progetto"),
+            'attivita' => Db::righe("SELECT id_attivita AS id, CONCAT_WS(' ', DATE_FORMAT(data_attivita, '%d/%m/%Y'), tipo_attivita, NULLIF(topos_attivita, '')) AS nome
+                                       FROM attivita ORDER BY data_attivita DESC, data_compilazione DESC, id_attivita LIMIT " . self::ATTIVITA_RECENTI),
+        ];
+    }
+
+    /**
+     * R-MOV-3: consegna in un passo solo. Va nel trasferimento di quel socio
+     * con quel magazziniere, creato se non c'è; poi vale R-MOV-1. Se la
+     * consegna è rifiutata non resta un trasferimento vuoto.
+     */
+    public static function consegna(string $tipo, string $idDest, int $idSocio, ?int $idMagazziniere, string $codice, string $pezzi, string $data): void
+    {
+        Permessi::esigi('movimentazione');
+        $c = self::cfg($tipo);
+        Db::transazione(static function () use ($c, $tipo, $idDest, $idSocio, $idMagazziniere, $codice, $pezzi, $data): void {
+            self::bloccaDestinazione($tipo, $idDest);
+            $trasf = Db::valore("SELECT {$c['idTrasf']} FROM {$c['trasf']} WHERE {$c['padre']} = ? AND id_socio = ? AND id_magazziniere <=> ? ORDER BY {$c['idTrasf']} LIMIT 1",
+                [$idDest, $idSocio, $idMagazziniere]);
+            $trasf = is_string($trasf) ? $trasf : self::salvaTrasferimento($tipo, $idDest, null, $idSocio, $idMagazziniere);
+            self::salvaConsegna($tipo, $trasf, null, $codice, $pezzi, $data);
         });
     }
 

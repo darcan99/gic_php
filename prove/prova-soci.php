@@ -15,13 +15,14 @@ declare(strict_types=1);
  *
  *                  Uso:
  *                    php prove/prova-soci.php RADICE_WEB URL_RADICE DB_HOST DB_PORTA DB_UTENTE [DB_PASSWORD]
- *  Versione .....: 0.15.0
+ *  Versione .....: 0.25.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.3.0  2026-12-16  D.Candela  Prima stesura.
  *  0.15.0 2026-12-17  D.Candela  Il CSV dei soci ha il codice socio e, per gli admin, codice fiscale e residenza.
+ *  0.25.0 2026-12-23  D.Candela  Frecce della scheda e CSV delle attività del socio.
  * ============================================================================
  */
 
@@ -221,6 +222,28 @@ try {
     verifica(str_contains(testo($r), '0 attività, 1 uscite di progetto'), 'filtro «solo uscite»', $esito);
     $r = $admin->get($qui . '&anno=2023');
     verifica(str_contains(testo($r), '1 attività, 0 uscite di progetto'), 'filtro per anno', $esito);
+    verifica(str_contains($r['corpo'], 'p=socio-csv&amp;id=' . $idRossi . '&amp;anno=2023'), 'il pulsante CSV porta con sé i filtri', $esito);
+    $csvSocio = 'index.php?p=socio-csv&id=' . $idRossi;
+    $r = $admin->get($csvSocio);
+    verifica(str_starts_with($r['corpo'], "\u{FEFF}Socio;Data;Voce;Tipo;Luogo;Progetto;Ruolo\r\n") && substr_count($r['corpo'], "\r\n") === 3
+          && str_contains($r['corpo'], 'Rossi, Mario;01/06/2025;Attività;Rilievo;Abisso Beta;;Partecipante e organizzatore'), 'CSV di attività e uscite del socio', $esito, $r['corpo']);
+    $r = $admin->get($csvSocio . '&anno=2023');
+    verifica(substr_count($r['corpo'], "\r\n") === 1 && str_contains($r['corpo'], '10/01/2023'), '...filtrato per anno', $esito);
+    $r = $admin->get($csvSocio . '&origine=' . urlencode('Uscita di progetto'));
+    verifica(substr_count($r['corpo'], "\r\n") === 1 && str_contains($r['corpo'], '02/04/2024'), '...e per voce', $esito);
+
+    $db->exec("INSERT INTO soci (nome, cognome, attivo) VALUES ('Freccia', 'Aa', 1), ('Freccia', 'Zz', 1), ('Freccia', 'Mm', 0)");
+    $attivi = array_map('intval', $db->query('SELECT id_socio FROM soci WHERE attivo = 1 ORDER BY label_socio')->fetchAll(PDO::FETCH_COLUMN));
+    $giusto = count($attivi) > 2;
+    foreach ($attivi as $i => $s) {
+        $c = $admin->get('index.php?p=socio&id=' . $s)['corpo'];
+        foreach (['prev' => $attivi[$i - 1] ?? null, 'next' => $attivi[$i + 1] ?? null] as $rel => $atteso) {
+            $trovato = preg_match('/rel="' . $rel . '" href="index\.php\?p=socio&amp;id=(\d+)"/', $c, $m) === 1 ? (int) $m[1] : null;
+            $giusto = $giusto && $trovato === $atteso;
+        }
+    }
+    verifica($giusto, 'frecce: i soci attivi in ordine alfabetico, dal primo all\'ultimo', $esito);
+    $db->exec("DELETE FROM soci WHERE nome = 'Freccia'");
 
     // ------------------------------------------------------------------
     echo "\n6. Eliminazione (R-SOCI-6)\n";
@@ -298,6 +321,8 @@ try {
     verifica($r['stato'] === 403, '...e la scheda degli altri', $esito, "stato {$r['stato']}");
     $r = $anna->get("index.php?p=socio&id=$idBianchi");
     verifica($r['stato'] === 200, 'la propria scheda si apre sempre', $esito, "stato {$r['stato']}");
+    verifica(!str_contains($r['corpo'], 'data-gic="vicini"'), '...senza frecce, che rivelerebbero gli altri nomi', $esito);
+    verifica($anna->get('index.php?p=socio-csv&id=' . $idRossi)['stato'] === 403 && $anna->get('index.php?p=socio-csv&id=' . $idBianchi)['stato'] === 200, 'CSV: il proprio sì, quello di un altro 403', $esito);
     $r = $admin->get('index.php?p=soci');
     verifica($r['stato'] === 200, 'l\'admin vede sempre la pagina', $esito);
 

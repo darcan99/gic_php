@@ -12,7 +12,7 @@ declare(strict_types=1);
  *                  Dalla 0.6.0 anche la sezione «Attività e progetti»:
  *                  dove è in giro l'articolo e tutti i suoi movimenti su
  *                  attività e progetti (MaterialeArticoloTab).
- *  Versione .....: 0.24.0
+ *  Versione .....: 0.25.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -24,6 +24,7 @@ declare(strict_types=1);
  *  0.19.0 2026-12-17  D.Candela  Riquadro «Documenti» collegati all'articolo (schede tecniche, DPI).
  *  0.23.0 2026-12-23  D.Candela  Pulsanti «Rottama» e «Rimetti in uso» (R-MAG-6).
  *  0.24.0 2026-12-23  D.Candela  Spesa d'acquisto e note spese anche al tesoriere, che la collega da qui (R-TES-4).
+ *  0.25.0 2026-12-23  D.Candela  Pulsante «Consegna» (R-MOV-3).
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -92,6 +93,9 @@ $c = rawurlencode($codice);
     <p class="font-monospace text-body-secondary mb-0"><?= $e($a['codice_articolo']) ?><?= $a['rottamato'] ? ' <span class="badge text-bg-secondary">Rottamato</span>' : '' ?><?= Magazzino::segnoScadenza($a) ?></p>
   </div>
   <div class="d-flex flex-wrap gap-2">
+    <?php if (Permessi::ha('movimentazione') && !$a['rottamato'] && $a['disponibilita'] > 0): ?>
+    <a class="btn btn-success btn-sm" href="index.php?p=consegna-articolo&amp;articolo=<?= $e($c) ?>" data-gic="consegna"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> Consegna</a>
+    <?php endif; ?>
     <?php if ($puoMovimenti): ?>
     <a class="btn btn-primary btn-sm" href="index.php?p=movimento&amp;articolo=<?= $e($c) ?>"><i class="bi bi-box-arrow-in-down" aria-hidden="true"></i> Registra movimento</a>
     <?php endif; ?>

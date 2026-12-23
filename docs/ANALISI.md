@@ -1452,3 +1452,23 @@ Prove: `prova-attivita-progetti.php` (parte 8), `prova-magazzino.php` (parte 9).
   organi, la spunta «Contabilità» va rimessa a mano sul ruolo.
 
 Prove: `prova-tesoriere.php` (36 verifiche).
+
+## 31. Rifiniture su soci e consegne (0.25.0)
+
+| Codice | Regola |
+|---|---|
+| R-MOV-3 | Dalla scheda dell'articolo si consegna in un passo solo. La consegna va nel trasferimento di quel socio con quel magazziniere nella destinazione scelta, creato se manca; poi vale R-MOV-1. Trasferimento e riga stanno nella stessa transazione: una consegna rifiutata non lascia un trasferimento vuoto. |
+
+- **Chi**: serve il permesso «movimentazione», controllato nella classe. Il
+  pulsante c'è solo se l'articolo non è rottamato e ha pezzi disponibili.
+- **Articolo scaduto**: un avviso prima della consegna, non un divieto, come
+  nel resto del magazzino.
+- **Destinazioni proposte**: i progetti aperti e le 100 attività più recenti
+  (`Movimentazione::ATTIVITA_RECENTI`). È un limite dell'elenco, non un
+  divieto: per le altre si passa dalla loro scheda, come prima.
+- **Frecce nella scheda del socio**: scorrono i soci dello stesso stato, in
+  ordine alfabetico, senza tenere conto dei filtri dell'elenco. Se la pagina
+  dei soci è riservata agli admin, il socio che apre la propria scheda non
+  le vede: mostrerebbero i nomi degli altri.
+- **CSV del socio** (`socio-csv`): lo scarica chi può aprire la scheda. I
+  filtri sono in `Soci::storico()`, la stessa funzione usata dalla pagina.

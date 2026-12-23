@@ -1,5 +1,18 @@
 # Cronologia
 
+## 0.25.0 — 2026-12-23
+
+**Tre rifiniture.** Dettagli in `docs/ANALISI.md` §31.
+
+- **Consegna dalla scheda dell'articolo**: il pulsante «Consegna» chiede in
+  un solo modulo progetto o attività, socio, magazziniere e pezzi. Prima
+  bisognava passare dalla scheda dell'attività o del progetto. Se
+  l'articolo è scaduto la pagina avverte, senza impedire la consegna.
+- **Scheda del socio**: frecce verso il socio precedente e il successivo, in
+  ordine alfabetico fra quelli dello stesso stato (attivi o non attivi).
+- **CSV di attività e uscite del socio**, con i filtri scelti nella scheda.
+- Nessuna modifica allo schema.
+
 ## 0.24.0 — 2026-12-23
 
 **Il tesoriere.** Finora la contabilità la scriveva solo un admin. Dettagli

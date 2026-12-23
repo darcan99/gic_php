@@ -11,7 +11,7 @@ declare(strict_types=1);
  *
  *                  Pagine via querystring e non URL riscritti: niente
  *                  mod_rewrite, quindi funziona su qualunque hosting.
- *  Versione .....: 0.24.0
+ *  Versione .....: 0.25.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -35,6 +35,7 @@ declare(strict_types=1);
  *  0.21.0 2026-12-17  D.Candela  Rotta drive-ritorno; la coda dello specchio su Drive si lavora dopo le pagine.
  *  0.22.0 2026-12-17  D.Candela  Rotta del backup completo.
  *  0.24.0 2026-12-23  D.Candela  Accesso «contabile» (admin e tesoriere) per le pagine della contabilità; impostazioni delle ricevute.
+ *  0.25.0 2026-12-23  D.Candela  Rotte consegna-articolo e socio-csv.
  * ============================================================================
  */
 
@@ -85,6 +86,7 @@ $pagine = [
     'progetto-modulo' => ['file' => 'progetto-modulo.php', 'accesso' => 'utente', 'titolo' => 'Progetto', 'menu' => 'progetti'],
     'uscita'          => ['file' => 'uscita.php',          'accesso' => 'utente', 'titolo' => 'Uscita di progetto', 'menu' => 'progetti'],
     'trasferimento'   => ['file' => 'trasferimento.php',   'accesso' => 'utente', 'titolo' => 'Trasferimento di materiale'],
+    'consegna-articolo' => ['file' => 'consegna-articolo.php', 'accesso' => 'utente', 'titolo' => 'Consegna di materiale', 'menu' => 'magazzino'],
     'riga-materiale'  => ['file' => 'riga-materiale.php',  'accesso' => 'utente', 'titolo' => 'Movimento di materiale'],
     'materiale-csv'   => ['file' => 'materiale-csv.php',   'accesso' => 'utente', 'titolo' => 'Materiale', 'grezza' => true],
     'pianificazione'  => ['file' => 'pianificazione.php',  'accesso' => 'utente', 'titolo' => 'Pianificazione'],
@@ -145,6 +147,7 @@ $pagine = [
     'importa'         => ['file' => 'importa.php',         'accesso' => 'admin',  'titolo' => 'Importa una copia', 'menu' => 'configurazione'],
     'soci'            => ['file' => 'soci.php',            'accesso' => 'utente', 'titolo' => 'Soci'],
     'soci-csv'        => ['file' => 'soci-csv.php',        'accesso' => 'utente', 'titolo' => 'Soci', 'grezza' => true],
+    'socio-csv'       => ['file' => 'socio-csv.php',       'accesso' => 'utente', 'titolo' => 'Socio', 'grezza' => true],
     'socio'           => ['file' => 'socio.php',           'accesso' => 'utente', 'titolo' => 'Socio', 'menu' => 'soci'],
     'socio-modulo'    => ['file' => 'socio-modulo.php',    'accesso' => 'admin',  'titolo' => 'Socio', 'menu' => 'soci'],
     'configurazione'  => ['file' => 'configurazione.php',  'accesso' => 'admin',  'titolo' => 'Configurazione'],
