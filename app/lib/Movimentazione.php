@@ -25,13 +25,14 @@ declare(strict_types=1);
  *
  *                  Leggere è per tutti; scrivere richiede il permesso
  *                  «movimentazione» (policy 18–33).
- *  Versione .....: 0.25.0
+ *  Versione .....: 0.26.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.6.0  2026-12-16  D.Candela  Prima stesura.
  *  0.25.0 2026-12-23  D.Candela  destinazioni() e consegna(): consegna diretta dalla scheda dell'articolo (R-MOV-3).
+ *  0.26.0 2026-12-23  D.Candela  consegnaMolti(): più articoli in una volta allo stesso socio (R-MOV-4).
  * ============================================================================
  */
 
@@ -331,15 +332,56 @@ final class Movimentazione
      */
     public static function consegna(string $tipo, string $idDest, int $idSocio, ?int $idMagazziniere, string $codice, string $pezzi, string $data): void
     {
+        self::consegnaMolti($tipo, $idDest, null, $idSocio, $idMagazziniere, [$codice => $pezzi], $data);
+    }
+
+    /**
+     * R-MOV-4: più articoli allo stesso socio in una volta, o tutti o
+     * nessuno. Con $idTrasf vanno in quel trasferimento; senza, in quello di
+     * quel socio con quel magazziniere, creato se non c'è.
+     *
+     * @param array<int|string,string> $pezzi codice articolo => pezzi (vuoto o 0: articolo non scelto)
+     * @return int quanti articoli consegnati
+     */
+    public static function consegnaMolti(string $tipo, string $idDest, ?string $idTrasf, int $idSocio, ?int $idMagazziniere, array $pezzi, string $data): int
+    {
         Permessi::esigi('movimentazione');
+        $pezzi = self::scelti($pezzi);
+        if ($pezzi === []) {
+            throw new RegolaEccezione('Indica i pezzi di almeno un articolo.');
+        }
+        ksort($pezzi, SORT_STRING); // sempre lo stesso ordine di blocco: due consegne insieme non si incrociano
         $c = self::cfg($tipo);
-        Db::transazione(static function () use ($c, $tipo, $idDest, $idSocio, $idMagazziniere, $codice, $pezzi, $data): void {
+        Db::transazione(static function () use ($c, $tipo, $idDest, $idTrasf, $idSocio, $idMagazziniere, $pezzi, $data): void {
             self::bloccaDestinazione($tipo, $idDest);
-            $trasf = Db::valore("SELECT {$c['idTrasf']} FROM {$c['trasf']} WHERE {$c['padre']} = ? AND id_socio = ? AND id_magazziniere <=> ? ORDER BY {$c['idTrasf']} LIMIT 1",
-                [$idDest, $idSocio, $idMagazziniere]);
-            $trasf = is_string($trasf) ? $trasf : self::salvaTrasferimento($tipo, $idDest, null, $idSocio, $idMagazziniere);
-            self::salvaConsegna($tipo, $trasf, null, $codice, $pezzi, $data);
+            if ($idTrasf === null) {
+                $trovato = Db::valore("SELECT {$c['idTrasf']} FROM {$c['trasf']} WHERE {$c['padre']} = ? AND id_socio = ? AND id_magazziniere <=> ? ORDER BY {$c['idTrasf']} LIMIT 1",
+                    [$idDest, $idSocio, $idMagazziniere]);
+                $idTrasf = is_string($trovato) ? $trovato : self::salvaTrasferimento($tipo, $idDest, null, $idSocio, $idMagazziniere);
+            } elseif (self::padreDi($tipo, $idTrasf) !== $idDest) {
+                throw new RegolaEccezione('Trasferimento non trovato.');
+            }
+            foreach ($pezzi as $codice => $n) {
+                try {
+                    self::salvaConsegna($tipo, $idTrasf, null, (string) $codice, $n, $data);
+                } catch (RegolaEccezione $e) {
+                    throw count($pezzi) === 1 ? $e : new RegolaEccezione((Magazzino::articolo((string) $codice)['label_articolo'] ?? $codice) . " ($codice): " . $e->getMessage());
+                }
+            }
         });
+        return count($pezzi);
+    }
+
+    /**
+     * Gli articoli scelti in un modulo: si scartano le caselle vuote o a zero.
+     *
+     * @param array<int|string,mixed> $pezzi
+     * @return array<int|string,string>
+     */
+    public static function scelti(array $pezzi): array
+    {
+        $pezzi = array_map(static fn(mixed $n): string => is_string($n) ? trim($n) : '', $pezzi);
+        return array_filter($pezzi, static fn(string $n): bool => $n !== '' && preg_match('/^0+$/', $n) !== 1);
     }
 
     /**

@@ -1473,3 +1473,21 @@ Prove: `prova-tesoriere.php` (36 verifiche).
   le vede: mostrerebbero i nomi degli altri.
 - **CSV del socio** (`socio-csv`): lo scarica chi può aprire la scheda. I
   filtri sono in `Soci::storico()`, la stessa funzione usata dalla pagina.
+
+## 32. Consegna di più articoli (0.26.0)
+
+| Codice | Regola |
+|---|---|
+| R-MOV-4 | Una consegna può comprendere più articoli per lo stesso socio, magazziniere e data. O si registrano tutti o nessuno; ogni articolo segue R-MOV-1, e l'errore dice quale non va. Senza almeno un articolo la consegna è rifiutata: non nascono più trasferimenti vuoti. |
+
+- **Prima** si creava il trasferimento (socio e magazziniere) e poi si
+  registrava un articolo per volta. Chi ripartiva da «Nuovo trasferimento»
+  riscriveva il socio per ogni articolo e otteneva tanti trasferimenti dello
+  stesso socio.
+- **Lo schema non cambia**: il trasferimento era già la testata con le sue
+  righe. `Movimentazione::consegnaMolti()` serve anche la consegna dalla
+  scheda dell'articolo (R-MOV-3).
+- **Magazzini grandi**: PHP scarta senza avvisare i campi oltre
+  `max_input_vars`. Lo script non spedisce le caselle vuote, e l'ultimo campo
+  del modulo fa da testimone: se manca, non si registra niente.
+- La riconsegna resta un articolo per volta.

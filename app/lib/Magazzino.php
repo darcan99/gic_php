@@ -18,7 +18,7 @@ declare(strict_types=1);
  *                  stesso, con un avviso, come nell'originale: chi rottama
  *                  il materiale lo sta guardando, il conteggio può essere
  *                  quello sbagliato.
- *  Versione .....: 0.24.0
+ *  Versione .....: 0.26.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -30,6 +30,7 @@ declare(strict_types=1);
  *  0.19.0 2026-12-17  D.Candela  Un articolo con documenti in archivio non si elimina (R-ARCH-6).
  *  0.23.0 2026-12-23  D.Candela  rottama() e rimettiInUso(): «rottamato» si imposta dalla scheda dell'articolo (R-MAG-6).
  *  0.24.0 2026-12-23  D.Candela  La spesa d'acquisto anche al tesoriere, con collegaSpesa() (R-TES-4).
+ *  0.26.0 2026-12-23  D.Candela  avvisaSeScaduto(): lo stesso avviso per tutte le consegne.
  * ============================================================================
  */
 
@@ -96,6 +97,17 @@ final class Magazzino
             'in-scadenza' => ' <span class="badge text-bg-warning" data-gic="in-scadenza" title="Vita di ' . (int) $a['vita_anni'] . ' anni">Scade nel ' . (int) $a['anno_scadenza'] . '</span>',
             default => '',
         };
+    }
+
+    /** Dopo una consegna: un avviso se l'articolo è scaduto. @return bool se l'avviso c'è */
+    public static function avvisaSeScaduto(string $codice): bool
+    {
+        $a = self::articolo($codice);
+        if (($a['stato_scadenza'] ?? null) !== 'scaduto') {
+            return false;
+        }
+        Auth::messaggio('avviso', "Attenzione: «{$a['label_articolo']}» è scaduto (fine {$a['anno_scadenza']}). Va usato solo dove non serve alla sicurezza delle persone.");
+        return true;
     }
 
     /** materiale_v come sottoquery, per chi deve unire le etichette (movimentazione). */

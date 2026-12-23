@@ -14,12 +14,13 @@ declare(strict_types=1);
  *                  caselle di spunta per i soci e un campo «uno per riga»
  *                  per gli ospiti, al posto del menu con ricerca
  *                  dell'originale.
- *  Versione .....: 0.6.0
+ *  Versione .....: 0.26.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.6.0  2026-12-16  D.Candela  Prima stesura.
+ *  0.26.0 2026-12-23  D.Candela  Materiale: «Consegna materiale» con più articoli; il trasferimento unico è già aperto.
  * ============================================================================
  */
 
@@ -203,7 +204,7 @@ final class Viste
             $html .= '<a class="btn btn-sm btn-outline-secondary" href="index.php?p=materiale-csv&amp;tipo=' . $tipo . '&amp;id=' . self::esc(rawurlencode($idDest)) . '"><i class="bi bi-filetype-csv" aria-hidden="true"></i> Esporta CSV</a>';
         }
         if ($puo) {
-            $html .= '<a class="btn btn-sm btn-primary" href="' . $base . '&amp;dest=' . self::esc(rawurlencode($idDest)) . '"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> Nuovo trasferimento</a>';
+            $html .= '<a class="btn btn-sm btn-primary" href="' . $base . '&amp;dest=' . self::esc(rawurlencode($idDest)) . '"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> Consegna materiale</a>';
         }
         $html .= '</div></div>';
 
@@ -211,7 +212,7 @@ final class Viste
         $chi = $tipo === 'attivita' ? 'questa attività' : 'questo progetto';
         if ($riepilogo === []) {
             $html .= '<p class="text-secondary">Nessun materiale registrato per ' . $chi . '.'
-                . ($puo ? ' Usa «Nuovo trasferimento» per iniziare.' : '') . '</p></section>';
+                . ($puo ? ' Usa «Consegna materiale» per iniziare.' : '') . '</p></section>';
             return $html;
         }
         $html .= '<div class="table-responsive"><table class="table table-sm align-middle"><caption class="caption-top">Materiale per ' . $chi . '</caption>'
@@ -226,16 +227,17 @@ final class Viste
         }
         $html .= '</tbody></table></div>';
 
-        foreach (Movimentazione::trasferimenti($tipo, $idDest) as $t) {
+        $trasferimenti = Movimentazione::trasferimenti($tipo, $idDest);
+        foreach ($trasferimenti as $t) {
             $giro = $t['id_socio'] === null ? [] : Movimentazione::inGiroSocio($tipo, $idDest, (int) $t['id_socio']);
             $url = $base . '&amp;id=' . self::esc(rawurlencode($t['id']));
-            $html .= '<details class="card mb-2" data-trasferimento="' . self::esc($t['id']) . '"><summary class="card-header d-flex flex-wrap justify-content-between gap-2">'
+            $html .= '<details class="card mb-2" data-trasferimento="' . self::esc($t['id']) . '"' . (count($trasferimenti) === 1 ? ' open' : '') . '><summary class="card-header d-flex flex-wrap justify-content-between gap-2">'
                 . '<span><strong>' . self::esc($t['socio'] ?? '—') . '</strong> <span class="small text-secondary">· magazziniere: ' . self::esc($t['magazziniere'] ?? '—') . '</span></span>'
                 . '<span class="small text-secondary">' . count($t['righe']) . (count($t['righe']) === 1 ? ' movimento' : ' movimenti')
                 . ' · consegnati ' . $t['consegnati'] . ' · riconsegnati ' . $t['riconsegnati'] . '</span></summary><div class="card-body">';
             if ($puo) {
                 $riga = 'index.php?p=riga-materiale&amp;tipo=' . $tipo . '&amp;trasf=' . self::esc(rawurlencode($t['id']));
-                $html .= '<div class="d-flex flex-wrap gap-2 mb-2"><a class="btn btn-sm btn-outline-primary" href="' . $riga . '">+ Consegna</a>';
+                $html .= '<div class="d-flex flex-wrap gap-2 mb-2"><a class="btn btn-sm btn-outline-primary" href="' . $base . '&amp;trasf=' . self::esc(rawurlencode($t['id'])) . '">+ Altri articoli</a>';
                 foreach ($giro as $cod => $n) {
                     $html .= '<a class="btn btn-sm btn-outline-success" href="' . $riga . '&amp;riconsegna=1&amp;articolo=' . self::esc(rawurlencode((string) $cod)) . '">Riconsegna '
                         . self::esc((string) $cod) . ' (' . $n . ')</a>';

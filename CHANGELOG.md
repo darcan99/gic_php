@@ -1,5 +1,21 @@
 # Cronologia
 
+## 0.26.0 — 2026-12-23
+
+**Consegna di più articoli in una volta.** Dettagli in `docs/ANALISI.md` §32.
+
+- Nelle attività e nei progetti «Consegna materiale» (prima «Nuovo
+  trasferimento») chiede socio, magazziniere e data **una volta sola**, poi
+  mostra l'elenco degli articoli disponibili: si scrivono i pezzi accanto a
+  quelli che escono e si salva tutto insieme.
+- L'elenco ha una ricerca e conta gli articoli scelti.
+- Se finora ha prelevato un socio solo, si propone lui (e così il
+  magazziniere, se chi registra non lo è); una nuova consegna
+  allo stesso socio va nel suo trasferimento invece di aprirne un altro.
+- «+ Altri articoli» in un trasferimento non richiede né socio né
+  magazziniere. Se il trasferimento è uno solo, il riquadro è già aperto.
+- Nessuna modifica allo schema.
+
 ## 0.25.1 — 2026-12-23
 
 - **Materiale scaduto**: anche consegnando dalla scheda di un'attività o di

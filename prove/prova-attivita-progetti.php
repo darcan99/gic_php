@@ -12,7 +12,7 @@ declare(strict_types=1);
  *
  *                  Uso:
  *                    php prove/prova-attivita-progetti.php RADICE_WEB URL_RADICE DB_HOST DB_PORTA DB_UTENTE [DB_PASSWORD]
- *  Versione .....: 0.25.1
+ *  Versione .....: 0.26.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -21,6 +21,7 @@ declare(strict_types=1);
  *  0.23.0 2026-12-23  D.Candela  Chi può modificare attività, progetti e uscite (R-REL-1).
  *  0.25.0 2026-12-23  D.Candela  Consegna diretta dalla scheda articolo (R-MOV-3).
  *  0.25.1 2026-12-23  D.Candela  Avviso sugli articoli scaduti nella consegna da attività e progetti.
+ *  0.26.0 2026-12-23  D.Candela  Consegna di più articoli in una volta (R-MOV-4).
  * ============================================================================
  */
 
@@ -135,11 +136,18 @@ try {
 
     // ------------------------------------------------------------------
     echo "\n2. Movimentazione su un'attività (R-MOV-1/2, R-GIRO)\n";
-    $r = $admin->post('index.php?p=trasferimento&tipo=attivita&dest=' . $a1, ['id_socio' => '', 'id_magazziniere' => '50']);
+    // Un trasferimento ancora vuoto, come ne restano dalle versioni precedenti alla 0.26.
+    $vuoto = static function (string $tipo, string $dest, int $socio) use ($db): string {
+        $id = 'tr-' . bin2hex(random_bytes(8));
+        $db->prepare("INSERT INTO trasferimento_materiale_$tipo (id_trasferimento_materiale_$tipo, id_$tipo, id_socio, id_magazziniere) VALUES (?, ?, ?, 50)")->execute([$id, $dest, $socio]);
+        return $id;
+    };
+    $admin->get('index.php?p=trasferimento&tipo=attivita&dest=' . $a1);
+    $r = $admin->post('index.php?p=trasferimento&tipo=attivita&dest=' . $a1, ['id_socio' => '', 'id_magazziniere' => '50', 'data' => '2026-03-14', 'pezzi' => ['CASCO-01' => '1'], 'completo' => '1']);
     verifica(str_contains(testo($r), 'socio che preleva è obbligatorio'), 'trasferimento senza socio: rifiutato', $esito);
-    $r = $admin->post('index.php?p=trasferimento&tipo=attivita&dest=' . $a1, ['id_socio' => '4', 'id_magazziniere' => '50']);
-    $t1 = daLocation($r, 'trasf');
-    verifica($t1 !== '' && str_contains($r['location'], 'p=riga-materiale'), 'trasferimento creato, si apre la prima consegna', $esito, $r['location']);
+    $r = $admin->post('index.php?p=trasferimento&tipo=attivita&dest=' . $a1, ['id_socio' => '4', 'id_magazziniere' => '50', 'data' => '2026-03-14', 'pezzi' => ['CASCO-01' => ''], 'completo' => '1']);
+    verifica(str_contains(testo($r), 'almeno un articolo') && (int) $uno('SELECT COUNT(*) FROM trasferimento_materiale_attivita') === 0, 'senza articoli: rifiutato, niente trasferimenti vuoti', $esito);
+    $t1 = $vuoto('attivita', $a1, 4);
     $r = $admin->get('index.php?p=riga-materiale&tipo=attivita&trasf=' . $t1);
     verifica(str_contains(testo($r), 'CASCO-01 (disponibili: 5)'), 'il modulo mostra la disponibilità', $esito);
     $cons = ['codice_articolo' => 'CASCO-01', 'pezzi' => '6', 'data' => '2026-03-14'];
@@ -163,8 +171,7 @@ try {
     verifica(str_contains(testo($r), 'al massimo 3 pezzi'), 'R-MOV-2: riconsegna oltre l\'in giro del socio: rifiutata', $esito);
     $r = $admin->post('index.php?p=riga-materiale&tipo=attivita&trasf=' . $t1 . '&riconsegna=1', ['pezzi' => '2'] + $ric);
     verifica($r['stato'] === 302 && (int) $uno("SELECT SUM(numero_per_in_giro) FROM dettaglio_trasferimento_attivita") === 1, 'riconsegna di 2: in giro 1', $esito);
-    $r = $admin->post('index.php?p=trasferimento&tipo=attivita&dest=' . $a1, ['id_socio' => '2', 'id_magazziniere' => '50']);
-    $t2 = daLocation($r, 'trasf');
+    $t2 = $vuoto('attivita', $a1, 2);
     $r = $admin->post('index.php?p=riga-materiale&tipo=attivita&trasf=' . $t2 . '&riconsegna=1', ['pezzi' => '1'] + $ric);
     verifica(str_contains(testo($r), 'non ha pezzi di questo articolo da riconsegnare'), 'un altro socio non riconsegna il materiale di Neri', $esito);
     $ric2 = ['id_magazziniere' => ''] + $ric;
@@ -295,7 +302,7 @@ try {
     $sara->get('index.php?p=cambia-password');
     $sara->post('index.php?p=cambia-password', ['nuova' => 'Sara-Nuova-1', 'conferma' => 'Sara-Nuova-1']);
     $r = $sara->get('index.php?p=progetto&id=' . $p1 . '&scheda=materiale');
-    verifica($r['stato'] === 200 && !str_contains($r['corpo'], 'Nuovo trasferimento') && str_contains($r['corpo'], 'data-riepilogo="CASCO-01"'),
+    verifica($r['stato'] === 200 && !str_contains($r['corpo'], 'Consegna materiale') && !str_contains($r['corpo'], 'Altri articoli') && str_contains($r['corpo'], 'data-riepilogo="CASCO-01"'),
         'un utente vede il materiale ma senza pulsanti', $esito);
     $r = $sara->post('index.php?p=trasferimento&tipo=progetto&dest=' . $p1, ['id_socio' => '4', 'id_magazziniere' => '']);
     verifica($r['stato'] === 403 && (int) $uno('SELECT COUNT(*) FROM trasferimento_materiale_progetto') === 3, 'POST di un trasferimento: 403', $esito);
@@ -405,8 +412,7 @@ try {
     verifica(str_contains(testo($r), 'Disponibilità: 0') && !str_contains($r['corpo'], 'data-gic="consegna"'), 'finiti i pezzi il pulsante sparisce', $esito);
     // La stessa segnalazione passando dall'attività e dal progetto. CASCO-02: un pezzo solo, reso disponibile ogni volta.
     foreach (['attivita' => 'rel-mia', 'progetto' => $p1] as $tipo => $dest) {
-        $r = $admin->post("index.php?p=trasferimento&tipo=$tipo&dest=$dest", ['id_socio' => '4', 'id_magazziniere' => '50']);
-        $riga = "index.php?p=riga-materiale&tipo=$tipo&trasf=" . daLocation($r, 'trasf');
+        $riga = "index.php?p=riga-materiale&tipo=$tipo&trasf=" . $vuoto($tipo, $dest, 4);
         $dati = ['codice_articolo' => 'CASCO-02', 'pezzi' => '1', 'data' => '2026-05-02'];
         $t = testo($admin->get($riga));
         verifica(str_contains($t, 'CASCO-02 (disponibili: 1) · SCADUTO (fine 2022)'), "$tipo: l'elenco segna gli articoli scaduti", $esito);
@@ -426,6 +432,57 @@ try {
     verifica($r['stato'] === 200 && !str_contains($r['corpo'], 'data-gic="consegna"'), 'senza permesso «movimentazione»: niente pulsante', $esito);
     $prima = $trasf();
     verifica($sara->get($cd)['stato'] === 403 && $sara->post($cd, ['pezzi' => '1'] + $v)['stato'] === 403 && $trasf() === $prima, '...pagina e POST: 403', $esito);
+
+    // ------------------------------------------------------------------
+    echo "\n10. Più articoli in una volta (R-MOV-4)\n";
+    $db->exec("INSERT INTO materiale (codice_articolo, codice_tipologia, marca, anno_fabbricazione) VALUES
+               ('M-A', 'DPICSC', 'Uno', 2024), ('M-B', 'DPICSC', 'Due', 2024), ('77', 'DPICSC', 'Tre', 2024), ('M-ZERO', 'DPICSC', 'Zero', 2024)");
+    $db->exec("INSERT INTO carico_scarico_magazzino (id_carico_scarico_materiale, codice_articolo, carico_scarico, pezzi_nuovi, data_carico)
+               VALUES ('m1', 'M-A', 'Carico', 5, '2026-01-10'), ('m2', 'M-B', 'Carico', 2, '2026-01-10'), ('m3', '77', 'Carico', 3, '2026-01-10')");
+    $db->exec("INSERT INTO attivita (id_attivita, data_compilazione, data_attivita, tipo_attivita, topos_attivita, id_socio) VALUES ('molti', CURDATE(), '2026-06-01', 'Rilievo', 'Molti', 1)");
+    $schedaM = 'index.php?p=attivita-scheda&id=molti';
+    $r = $admin->get($schedaM);
+    verifica(str_contains($r['corpo'], '> Consegna materiale</a>') && str_contains($r['corpo'], 'p=trasferimento&amp;tipo=attivita&amp;dest=molti'), 'nella scheda c\'è «Consegna materiale»', $esito);
+    $u = 'index.php?p=trasferimento&tipo=attivita&dest=molti';
+    $r = $admin->get($u);
+    verifica(str_contains($r['corpo'], 'name="pezzi[M-A]"') && str_contains($r['corpo'], 'name="pezzi[77]"') && !str_contains($r['corpo'], 'M-ZERO'), 'il modulo elenca gli articoli disponibili, non quelli a zero', $esito);
+    $righeM = static fn(): int => (int) $uno("SELECT COUNT(*) FROM dettaglio_trasferimento_attivita d JOIN trasferimento_materiale_attivita t USING (id_trasferimento_materiale_attivita) WHERE t.id_attivita = 'molti'");
+    $trasfM = static fn(): int => $conta('trasferimento_materiale_attivita', "id_attivita = 'molti'");
+    $m = ['id_socio' => '4', 'id_magazziniere' => '50', 'data' => '2026-06-01', 'completo' => '1'];
+    $r = $admin->post($u, ['pezzi' => ['M-A' => '2', 'M-B' => '9', '77' => '1']] + $m);
+    verifica(str_contains(testo($r), '(M-B): Puoi consegnare al massimo 2 pezzi') && $righeM() === 0 && $trasfM() === 0, 'un articolo oltre la disponibilità: si dice quale e non si registra niente', $esito);
+    verifica(preg_match('/name="pezzi\[M-A\]"[^>]*value="2"/', $r['corpo']) === 1 && str_contains($r['corpo'], '<option value="4" selected>'), '...il modulo resta compilato', $esito);
+    $r = $admin->post($u, ['pezzi' => ['M-A' => 'due']] + $m);
+    verifica(str_contains(testo($r), 'intero maggiore di 0') && $righeM() === 0, 'pezzi non numerici: rifiutati', $esito);
+    $r = $admin->post($u, ['pezzi' => ['M-A' => '1'], 'completo' => ''] + $m);
+    verifica(str_contains(testo($r), 'arrivato incompleto') && $righeM() === 0, 'modulo tagliato dal server: non si registra a metà', $esito);
+    $r = $admin->post($u, ['pezzi' => ['M-A' => '2', 'M-B' => '', '77' => '1', 'CASCO-01' => '0']] + $m);
+    verifica($r['stato'] === 302 && $righeM() === 2 && $trasfM() === 1, 'due articoli, un trasferimento solo; caselle vuote e a zero ignorate', $esito, "stato {$r['stato']}, righe {$righeM()}");
+    $r = $admin->get($schedaM);
+    $tm = (string) $uno("SELECT id_trasferimento_materiale_attivita FROM trasferimento_materiale_attivita WHERE id_attivita = 'molti'");
+    verifica(str_contains(testo($r), 'Consegna registrata: 2 articoli') && str_contains($r['corpo'], 'data-trasferimento="' . $tm . '" open'), 'la scheda lo dice, e il trasferimento unico è già aperto', $esito);
+    verifica(str_contains($admin->get($u)['corpo'], '<option value="4" selected>'), 'la volta dopo il socio è già proposto', $esito);
+    $db->exec('UPDATE utenti SET id_socio = NULL WHERE id_socio = 1');
+    verifica(str_contains($admin->get($u)['corpo'], '<option value="50" selected>'), '...e, se chi registra non è magazziniere, anche il magazziniere già usato', $esito);
+    $db->exec("UPDATE utenti SET id_socio = 1 WHERE email = 'admin@prova.it'");
+    $ag = 'index.php?p=trasferimento&tipo=attivita&trasf=' . $tm;
+    $r = $admin->get($ag);
+    verifica(str_contains(testo($r), 'Socio che preleva: Neri, Sara') && !str_contains($r['corpo'], 'name="id_socio"') && !str_contains($r['corpo'], 'name="id_magazziniere"'), '«Altri articoli»: non richiede né socio né magazziniere', $esito);
+    $r = $admin->post($ag, ['pezzi' => ['M-B' => '1'], 'data' => '2026-06-02', 'completo' => '1', 'id_socio' => '2']);
+    verifica($r['stato'] === 302 && $righeM() === 3 && $trasfM() === 1 && (int) $uno("SELECT id_socio FROM trasferimento_materiale_attivita WHERE id_attivita = 'molti'") === 4, '...e aggiunge allo stesso trasferimento, senza cambiare socio', $esito);
+    $admin->get($u);
+    $admin->post($u, ['pezzi' => ['M-A' => '1']] + $m);
+    $admin->get($u);
+    $admin->post($u, ['pezzi' => ['M-A' => '1'], 'id_socio' => '2'] + $m);
+    verifica($righeM() === 5 && $trasfM() === 2, 'stesso socio: stesso trasferimento; un altro socio: uno nuovo', $esito);
+    verifica(!str_contains($admin->get($u)['corpo'], '" selected>Neri, Sara'), 'con due soci non se ne propone nessuno', $esito);
+    $r = $admin->get('index.php?p=trasferimento&tipo=progetto&dest=' . $p1);
+    $prima = $conta('dettaglio_trasferimento_progetti', "codice_articolo = 'M-A'");
+    $r = $admin->post('index.php?p=trasferimento&tipo=progetto&dest=' . $p1, ['pezzi' => ['M-A' => '1', '77' => '1']] + $m);
+    verifica($r['stato'] === 302 && $conta('dettaglio_trasferimento_progetti', "codice_articolo = 'M-A'") === $prima + 1, 'vale anche per i progetti', $esito);
+    verifica($admin->get('index.php?p=trasferimento&tipo=attivita&trasf=inesistente')['stato'] === 404, 'trasferimento inesistente: 404', $esito);
+    $sara->get('index.php?p=home');
+    verifica($sara->get($ag)['stato'] === 403 && $sara->post($ag, ['pezzi' => ['M-A' => '1'], 'data' => '2026-06-02', 'completo' => '1'])['stato'] === 403 && $righeM() === 5, 'senza permesso «movimentazione»: 403', $esito);
 } finally {
     $server->exec("DROP DATABASE IF EXISTS `$sigla`");
     elimina($cartella);

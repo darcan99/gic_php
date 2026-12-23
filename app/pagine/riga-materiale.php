@@ -63,12 +63,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 Movimentazione::salvaConsegna($tipo, $idTrasf, $idRiga, $v['codice_articolo'], $v['pezzi'], $v['data']);
             }
             Auth::messaggio('successo', ($riconsegna ? 'Riconsegna' : 'Consegna') . ($idRiga === null ? ' registrata.' : ' salvata.'));
-            if (!$riconsegna && ($riga === null || $riga['codice_articolo'] !== $v['codice_articolo'])) {
-                $art = Magazzino::articolo($v['codice_articolo']);
-                if (($art['stato_scadenza'] ?? null) === 'scaduto') {
-                    Auth::messaggio('avviso', "Attenzione: «{$art['label_articolo']}» è scaduto (fine {$art['anno_scadenza']}). Va usato solo dove non serve alla sicurezza delle persone.");
-                    $ritorno = strstr($ritorno, '#', true) ?: $ritorno; // dall'alto: scorrendo a «Materiale» l'avviso non si vedrebbe
-                }
+            if (!$riconsegna && ($riga === null || $riga['codice_articolo'] !== $v['codice_articolo']) && Magazzino::avvisaSeScaduto($v['codice_articolo'])) {
+                $ritorno = strstr($ritorno, '#', true) ?: $ritorno; // dall'alto: scorrendo a «Materiale» l'avviso non si vedrebbe
             }
         }
         header('Location: ' . $ritorno);
