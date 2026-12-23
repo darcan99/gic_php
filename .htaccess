@@ -6,13 +6,13 @@
 #                  <IfModule> perche sugli hosting economici i moduli variano,
 #                  e una direttiva non supportata fuori da IfModule da errore
 #                  500 su tutto il sito.
-#  Versione .....: 0.22.0
+#  Versione .....: 0.35.1
 #  Sviluppatore .: Dario Candela <darcan99@gmail.com>
 #  Licenza ......: GNU AGPL v3.0 - vedi LICENSE
 # ============================================================================
 
-Options -Indexes
-DirectoryIndex index.php
+# Niente Options ne DirectoryIndex: alcuni hosting (Aruba) non li ammettono qui
+# e rispondono 500 a tutto. Le cartelle riservate le chiudono i loro .htaccess.
 
 # La configurazione contiene la password del database. E un file .php, quindi
 # anche servito verrebbe eseguito e non mostrato: il divieto copre il caso di

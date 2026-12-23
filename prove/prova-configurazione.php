@@ -13,7 +13,7 @@ declare(strict_types=1);
  *
  *                  Uso:
  *                    php prove/prova-configurazione.php RADICE_WEB URL_RADICE DB_HOST DB_PORTA DB_UTENTE [DB_PASSWORD]
- *  Versione .....: 0.35.0
+ *  Versione .....: 0.35.1
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -22,6 +22,7 @@ declare(strict_types=1);
  *  0.7.0  2026-12-16  D.Candela  La versione attesa si legge da bootstrap.php.
  *  0.8.0  2026-12-16  D.Candela  L'avvio guidato si dà per concluso (ha la sua prova).
  *  0.35.0 2026-12-23  D.Candela  Controllo del server.
+ *  0.35.1 2026-12-23  D.Candela  Direttive dei .htaccess.
  * ============================================================================
  */
 
@@ -287,6 +288,9 @@ try {
     verifica(substr_count($o, 'bool(false)') === 2 && str_contains($o, 'FINE'), 'con set_time_limit, ini_set e mail disattivate non si ferma', $esito, $o);
     $o = $senza('-n', "require '$cartella/app/requisiti.php'; foreach (gicRequisitiMancanti(gicRequisiti('$cartella')) as \$x) echo \$x['nome'], ';';");
     verifica(str_contains($o, 'pdo_mysql') && !str_contains($o, 'curl') && !str_contains($o, 'PHP 8.1'), 'senza estensioni: dice quelle indispensabili, non le facoltative', $esito, $o);
+    $h = array_filter([$cartella . '/.htaccess', ...glob($cartella . '/*/.htaccess')], static fn(string $x): bool => preg_match('/^\s*(Options|DirectoryIndex|php_)/mi', (string) file_get_contents($x)) === 1);
+    verifica($h === [], 'nei .htaccess niente direttive che alcuni hosting rifiutano con un 500', $esito, implode(', ', $h));
+
     // Su Windows «config.php» in .gitignore nascondeva anche app/lib/Config.php: su GitHub mancava.
     $radice = dirname(__DIR__);
     if (is_dir($radice . '/.git')) {

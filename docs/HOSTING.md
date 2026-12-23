@@ -26,6 +26,27 @@ programma FTP (o il gestore di file del pannello).
 Installa subito dopo aver caricato i file: finché l'installazione non è
 fatta, la pagina la può usare chiunque la trovi.
 
+## Aruba Hosting Linux, con il sito del gruppo già presente
+
+I piani offrono PHP da 8.0 a 8.5 e MySQL 8; nel piano Basic il database è a
+pagamento. I nomi delle voci nel pannello possono cambiare.
+
+1. **Copia di sicurezza del sito attuale**, file e database.
+2. **Versione di PHP**: guardala nel pannello di controllo. Se è 8.1 o più
+   recente non toccarla. Se è più vecchia, cambiarla può riguardare anche il
+   sito del gruppo: prima verifica che regga la versione nuova.
+3. **Database**: scegline uno **vuoto**, mai quello del sito. Aprilo con
+   phpMyAdmin per controllare che non abbia tabelle. Copia dal pannello
+   indirizzo del server, nome e utente: l'indirizzo di solito non è `localhost`.
+4. **File**: con l'FTP entra nella cartella dove sta il sito, crea
+   `gestionale` e carica lì dentro i file. Non toccare niente fuori da quella
+   cartella, in particolare `index.php` e `.htaccess` del sito.
+5. Apri `https://www.dominio-del-gruppo.it/gestionale/installa.php`.
+
+Se il gestionale mostra la pagina «non trovata» del sito, sono le regole del
+`.htaccess` del sito: segnalalo prima di modificarlo. Per toglierlo del tutto
+basta cancellare la cartella `gestionale` e svuotare il suo database.
+
 ## La prova, in ordine
 
 1. **Controllo del server**: tutto «a posto» e tutti i file «protetti». Se un
@@ -42,8 +63,8 @@ fatta, la pagina la può usare chiunque la trovi.
 ## Se qualcosa non va
 
 - **Pagina bianca o errore 500 appena caricati i file**: controlla la versione
-  di PHP. Se è giusta, l'hosting può rifiutare una riga di `.htaccess`: prova
-  a togliere `Options -Indexes` da quello principale.
+  di PHP. Se è giusta, guarda nel registro degli errori se l'hosting rifiuta
+  una riga di `.htaccess` («not allowed here») e segnalala.
 - **«Connessione al database non riuscita»**: quasi sempre è l'indirizzo del
   server, che va copiato dal pannello.
 - **Il backup si interrompe**: l'hosting limita la durata delle pagine. Chiedi

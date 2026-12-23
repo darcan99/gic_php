@@ -49,7 +49,7 @@ con ripristino (anche su un server nuovo).
 | Scuola di speleologia: corsi con direttore e istruttori, allievi soci o esterni, calendario e presenze, requisiti, quote con ricevuta, esito e attestati, qualifiche con scadenze | fatta, 81 prove via HTTP; non c'è nell'originale |
 | Magazzino: articoli, carichi e scarichi con il motivo, tipologie con la vita e scadenza degli articoli, rottamazione, magazzinieri | fatto, 119 prove via HTTP |
 | Movimentazione del materiale su attività e progetti | fatta |
-| Configurazione del gruppo (nome, colori, loghi, permessi) e copie di sicurezza | fatto, 63 prove via HTTP |
+| Configurazione del gruppo (nome, colori, loghi, permessi) e copie di sicurezza | fatto, 64 prove via HTTP |
 | Avvio guidato del primo accesso | fatto, 36 prove via HTTP |
 | Rendiconto ed esportazioni (CSV, stampa) | fatto, 55 prove via HTTP (con l'importazione) |
 | Importazione da un'installazione Supabase o da una copia di GIC-PHP | fatta |

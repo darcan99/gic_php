@@ -23,5 +23,3 @@
     Order deny,allow
     Deny from all
 </IfModule>
-
-Options -Indexes

@@ -1,5 +1,12 @@
 # Cronologia
 
+## 0.35.1 — 2026-12-23
+
+- Corretto: sugli hosting che non ammettono `Options` nei file `.htaccess`
+  (su Aruba è stato segnalato) ogni pagina avrebbe dato errore 500. La riga è
+  tolta; le cartelle riservate restano chiuse dai loro `.htaccess`.
+- Guida: sezione per Aruba Hosting Linux con un sito già presente.
+
 ## 0.35.0 — 2026-12-23
 
 - **Corretto un difetto grave**: nel repository mancava `app/lib/Config.php`,
