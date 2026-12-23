@@ -36,7 +36,7 @@ declare(strict_types=1);
  *                              ricontrolla all'approvazione e al rimborso.
  *                  Il rimborso dà all'articolo l'anno e la spesa d'acquisto,
  *                  se non li ha già.
- *  Versione .....: 0.24.0
+ *  Versione .....: 0.30.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -44,6 +44,7 @@ declare(strict_types=1);
  *  0.11.0 2026-12-17  D.Candela  Prima stesura.
  *  0.12.0 2026-12-17  D.Candela  Spese autocertificate dai volontari (R-RIMB-7).
  *  0.24.0 2026-12-23  D.Candela  Il tesoriere ha sulle note spese gli stessi poteri dell'admin, anche sulle proprie (R-TES-2).
+ *  0.30.0 2026-12-23  D.Candela  approvaERimborsa(); approvazione con la nota bloccata.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -412,15 +413,32 @@ final class Rimborsi
     public static function approva(string $id): void
     {
         Permessi::esigiContabile();
-        $n = Db::riga('SELECT stato, id_socio FROM note_spese WHERE id_nota = ?', [$id]) ?? throw new RegolaEccezione('Nota spese non trovata.');
-        if ($n['stato'] !== 'presentata') {
-            throw new RegolaEccezione('Si approva solo una nota da approvare.');
-        }
-        if ($n['id_socio'] !== null) {
-            self::controllaLimiti((int) $n['id_socio'], $id, Db::righe('SELECT data_spesa, importo, autocertificata FROM note_spese_righe WHERE id_nota = ?', [$id]));
-        }
-        Db::esegui('UPDATE note_spese SET stato = \'approvata\', approvata_da = ?, approvata_il = UTC_TIMESTAMP(), motivo_respinta = NULL,
-                        modificata_il = UTC_TIMESTAMP() WHERE id_nota = ?', [Auth::utente()['id_utente'], $id]);
+        Db::transazione(static function () use ($id): void {
+            // Bloccata: due invii insieme non devono riportare indietro una nota già rimborsata.
+            $n = Db::riga('SELECT stato, id_socio FROM note_spese WHERE id_nota = ? FOR UPDATE', [$id]) ?? throw new RegolaEccezione('Nota spese non trovata.');
+            if ($n['stato'] !== 'presentata') {
+                throw new RegolaEccezione('Si approva solo una nota da approvare.');
+            }
+            if ($n['id_socio'] !== null) {
+                self::controllaLimiti((int) $n['id_socio'], $id, Db::righe('SELECT data_spesa, importo, autocertificata FROM note_spese_righe WHERE id_nota = ?', [$id]));
+            }
+            Db::esegui('UPDATE note_spese SET stato = \'approvata\', approvata_da = ?, approvata_il = UTC_TIMESTAMP(), motivo_respinta = NULL,
+                            modificata_il = UTC_TIMESTAMP() WHERE id_nota = ?', [Auth::utente()['id_utente'], $id]);
+        });
+    }
+
+    /**
+     * R-RIMB-8: approva e rimborsa insieme. Se il rimborso non si può
+     * registrare, la nota resta da approvare.
+     *
+     * @throws RegolaEccezione
+     */
+    public static function approvaERimborsa(string $id, array $d): void
+    {
+        Db::transazione(static function () use ($id, $d): void {
+            self::approva($id);
+            self::rimborsa($id, $d);
+        });
     }
 
     /** R-RIMB-4. */

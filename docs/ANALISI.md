@@ -852,6 +852,7 @@ legame tra loro.
 | R-RIMB-4 | Si respinge solo con un motivo. |
 | R-RIMB-5 | Si rimborsa solo una nota approvata, non prima dell'ultima spesa; vale la regola della cassa (R-CONT-3). |
 | R-RIMB-6 | Una nota rimborsata non si modifica né si elimina. Le sue uscite non si eliminano e non cambiano data, importo, tipo o conto dalla prima nota (voce e descrizione sì); i suoi carichi non si toccano dal magazzino. |
+| R-RIMB-8 | Una nota da approvare si può approvare e rimborsare insieme. Se il rimborso non si può registrare (cassa, date, limiti) la nota resta da approvare. Dalla 0.30.0. |
 
 Inoltre: un socio con note spese non si elimina (si segna non attivo); un
 articolo usato in una nota spese non si elimina.

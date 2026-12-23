@@ -8,7 +8,7 @@ declare(strict_types=1);
  *  Descrizione ..: Scheda di una nota spese. Il socio la corregge o la
  *                  elimina finché non è approvata; l'admin la approva, la
  *                  respinge, la rimborsa o annulla il rimborso.
- *  Versione .....: 0.24.0
+ *  Versione .....: 0.30.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -16,6 +16,7 @@ declare(strict_types=1);
  *  0.11.0 2026-12-17  D.Candela  Prima stesura.
  *  0.12.0 2026-12-17  D.Candela  Spese autocertificate segnalate.
  *  0.24.0 2026-12-23  D.Candela  Pulsanti di gestione anche al tesoriere (R-TES-1).
+ *  0.30.0 2026-12-23  D.Candela  «Approva e rimborsa» in un solo passaggio.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -43,6 +44,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             case 'rimborsa':
                 Rimborsi::rimborsa($id, $_POST);
                 Auth::messaggio('successo', 'Rimborso registrato: uscite nella prima nota e materiale caricato in magazzino.');
+                break;
+            case 'approva-rimborsa':
+                Rimborsi::approvaERimborsa($id, $_POST);
+                Auth::messaggio('successo', 'Nota approvata e rimborsata: uscite nella prima nota e materiale caricato in magazzino.');
                 break;
             case 'annulla-rimborso':
                 Rimborsi::annullaRimborso($id);
@@ -103,7 +108,7 @@ $campoToken = Auth::campoToken();
   <?php if (Rimborsi::puoModificare($n)): ?><a class="btn btn-sm btn-outline-primary" href="index.php?p=rimborso-modulo&amp;id=<?= $c ?>"><i class="bi bi-pencil" aria-hidden="true"></i> Modifica</a><?php endif; ?>
   <a class="btn btn-sm btn-outline-secondary" href="index.php?p=rimborso-stampa&amp;id=<?= $c ?>" target="_blank"><i class="bi bi-printer" aria-hidden="true"></i> Stampa da firmare</a>
   <?php if ($contabile && $n['stato'] === 'presentata'): ?>
-  <form method="post" action="index.php?p=rimborso&amp;id=<?= $c ?>"><?= $campoToken ?><button class="btn btn-sm btn-success" type="submit" name="azione" value="approva"><i class="bi bi-check-lg" aria-hidden="true"></i> Approva</button></form>
+  <form method="post" action="index.php?p=rimborso&amp;id=<?= $c ?>"><?= $campoToken ?><button class="btn btn-sm btn-outline-success" type="submit" name="azione" value="approva"><i class="bi bi-check-lg" aria-hidden="true"></i> Approva, pago dopo</button></form>
   <?php endif; ?>
   <?php if ($contabile && in_array($n['stato'], ['presentata', 'approvata'], true)): ?>
   <details><summary class="btn btn-sm btn-outline-danger">Respingi</summary>
@@ -125,18 +130,21 @@ $campoToken = Auth::campoToken();
   <?php endif; ?>
 </div>
 
-<?php if ($contabile && $n['stato'] === 'approvata'): ?>
+<?php if ($contabile && in_array($n['stato'], ['presentata', 'approvata'], true)):
+    $daApprovare = $n['stato'] === 'presentata';
+    // Dopo un errore i campi restano come li si era scritti.
+    $scritto = static fn(string $k, string $serie): string => is_string($_POST[$k] ?? null) ? $_POST[$k] : $serie; ?>
 <form method="post" action="index.php?p=rimborso&amp;id=<?= $c ?>" class="card card-body" style="max-width: 40rem" data-gic="rimborsa">
   <?= $campoToken ?>
-  <h2 class="h6">Registra il rimborso</h2>
+  <h2 class="h6"><?= $daApprovare ? 'Approva e rimborsa' : 'Registra il rimborso' ?></h2>
   <div class="row g-2">
-    <div class="col-sm-4"><label class="form-label small" for="data_r">Data</label><input class="form-control" type="date" id="data_r" name="data" required max="<?= date('Y-m-d') ?>" value="<?= date('Y-m-d') ?>"></div>
+    <div class="col-sm-4"><label class="form-label small" for="data_r">Data</label><input class="form-control" type="date" id="data_r" name="data" required max="<?= date('Y-m-d') ?>" value="<?= $e($scritto('data', date('Y-m-d'))) ?>"></div>
     <div class="col-sm-4"><label class="form-label small" for="conto_r">Pagato da</label>
-      <select class="form-select" id="conto_r" name="id_conto"><?php foreach (Contabilita::conti(true) as $k): ?><option value="<?= (int) $k['id_conto'] ?>"><?= $e($k['nome']) ?> (€ <?= Contabilita::euro($k['saldo']) ?>)</option><?php endforeach; ?></select></div>
+      <select class="form-select" id="conto_r" name="id_conto"><?php foreach (Contabilita::conti(true) as $k): ?><option value="<?= (int) $k['id_conto'] ?>"<?= $scritto('id_conto', '') === (string) $k['id_conto'] ? ' selected' : '' ?>><?= $e($k['nome']) ?> (€ <?= Contabilita::euro($k['saldo']) ?>)</option><?php endforeach; ?></select></div>
     <div class="col-sm-4"><label class="form-label small" for="metodo_r">Con</label>
-      <select class="form-select" id="metodo_r" name="metodo" required><option value="">Scegli…</option><?php foreach (Contabilita::METODI as $k => $t): ?><option value="<?= $k ?>"><?= $t ?></option><?php endforeach; ?></select></div>
+      <select class="form-select" id="metodo_r" name="metodo" required><option value="">Scegli…</option><?php foreach (Contabilita::METODI as $k => $t): ?><option value="<?= $k ?>"<?= $scritto('metodo', '') === $k ? ' selected' : '' ?>><?= $t ?></option><?php endforeach; ?></select></div>
   </div>
   <p class="small text-body-secondary mt-2 mb-2">Si registra un'uscita nella prima nota per ogni voce del rendiconto, e un carico in magazzino per ogni spesa con un articolo.</p>
-  <button class="btn btn-primary align-self-start" type="submit" name="azione" value="rimborsa"><i class="bi bi-cash-coin" aria-hidden="true"></i> Rimborsa € <?= Contabilita::euro($n['totale']) ?></button>
+  <button class="btn btn-primary align-self-start" type="submit" name="azione" value="<?= $daApprovare ? 'approva-rimborsa' : 'rimborsa' ?>"><i class="bi bi-cash-coin" aria-hidden="true"></i> <?= $daApprovare ? 'Approva e rimborsa' : 'Rimborsa' ?> € <?= Contabilita::euro($n['totale']) ?></button>
 </form>
 <?php endif; ?>

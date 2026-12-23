@@ -1,5 +1,15 @@
 # Cronologia
 
+## 0.30.0 — 2026-12-23
+
+- **Approva e rimborsa** in un solo passaggio dalla nota spese: si sceglie da
+  quale conto e come, e la nota è approvata, pagata e in prima nota. Chi vuole
+  pagare più avanti usa «Approva, pago dopo».
+- Se il rimborso non si può registrare, la nota resta da approvare e i campi
+  restano compilati.
+- Corretto: due approvazioni inviate nello stesso istante non possono più
+  riportare indietro una nota già rimborsata.
+
 ## 0.29.0 — 2026-12-23
 
 **Pagina iniziale.** Al posto del solo elenco dei permessi, quello che serve

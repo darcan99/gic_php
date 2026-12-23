@@ -13,7 +13,7 @@ declare(strict_types=1);
  *
  *                  Uso:
  *                    php prove/prova-rimborsi.php RADICE_WEB URL_RADICE DB_HOST DB_PORTA DB_UTENTE [DB_PASSWORD]
- *  Versione .....: 0.28.0
+ *  Versione .....: 0.30.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -28,6 +28,7 @@ declare(strict_types=1);
  *  0.20.0 2026-12-17  D.Candela  52 tabelle.
  *  0.21.0 2026-12-17  D.Candela  56 tabelle.
  *  0.28.0 2026-12-23  D.Candela  60 tabelle.
+ *  0.30.0 2026-12-23  D.Candela  Approva e rimborsa (R-RIMB-8).
  * ============================================================================
  */
 
@@ -321,6 +322,25 @@ try {
         'ripristino: note spese e collegamento al carico tornano com\'erano', $esito, mb_substr(testo($r), 0, 300));
     verifica($uno("SELECT GROUP_CONCAT(CONCAT(codice_articolo, ':', anno_acquisto, ':', id_movimento_acquisto) ORDER BY codice_articolo) FROM materiale") === 'CASCO-1:2024:mov-casco,CRD-50:' . date('Y', strtotime($ieri)) . ':' . $uno("SELECT id_movimento FROM contabilita_movimenti WHERE voce = 'U-I1'"),
         '...e così anno e spesa d\'acquisto degli articoli', $esito);
+    echo "\n8. Approva e rimborsa insieme\n";
+    $r = $anna->post('index.php?p=rimborso-modulo', ['data' => $oggi, 'righe' => [$riga($oggi, '12,50', ['descrizione' => 'Batterie', 'documento' => 'Scontrino 20'])]]);
+    $n5 = idDa($r);
+    $url = "index.php?p=rimborso&id=$n5";
+    $stato5 = static fn(): string => (string) $uno("SELECT stato FROM note_spese WHERE id_nota = '$n5'");
+    $uscite = static fn(): int => (int) $uno("SELECT COUNT(*) FROM contabilita_movimenti WHERE descrizione = 'Rimborso spese: Batterie'");
+    $r = $admin->get($url);
+    verifica(str_contains($r['corpo'], 'value="approva-rimborsa"') && str_contains($r['corpo'], 'value="approva"') && !str_contains($r['corpo'], 'value="rimborsa"'), 'nota da approvare: un passaggio solo, oppure «Approva, pago dopo»', $esito);
+    verifica(!str_contains($anna->get($url)['corpo'], 'approva-rimborsa'), 'il socio non lo vede', $esito);
+    $paga = ['azione' => 'approva-rimborsa', 'data' => $oggi, 'id_conto' => '2', 'metodo' => 'bonifico'];
+    verifica($anna->post($url, $paga)['stato'] === 403 && $stato5() === 'presentata', '...né lo può fare', $esito);
+    $r = $admin->post($url, ['data' => date('Y-m-d', strtotime('-1 day'))] + $paga);
+    verifica(str_contains(testo($r), 'non può essere precedente') && $stato5() === 'presentata' && $uscite() === 0 && $uno("SELECT approvata_da FROM note_spese WHERE id_nota = '$n5'") === null,
+        'rimborso rifiutato: la nota resta da approvare, niente in prima nota', $esito);
+    verifica(str_contains($r['corpo'], 'value="bonifico" selected') && str_contains($r['corpo'], 'value="2" selected'), '...e i campi restano compilati', $esito);
+    $r = $admin->post($url, $paga);
+    verifica($r['stato'] === 302 && $stato5() === 'rimborsata' && $uscite() === 1 && $uno("SELECT approvata_da FROM note_spese WHERE id_nota = '$n5'") !== null, 'approvata, pagata e in prima nota', $esito, mb_substr(testo($r), 0, 300));
+    $r = $admin->post($url, $paga);
+    verifica($stato5() === 'rimborsata' && $uscite() === 1, 'inviato due volte: si paga una volta sola', $esito);
 } finally {
     $server->exec("DROP DATABASE IF EXISTS `$sigla`");
     elimina($cartella);
