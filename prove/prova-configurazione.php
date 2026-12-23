@@ -13,7 +13,7 @@ declare(strict_types=1);
  *
  *                  Uso:
  *                    php prove/prova-configurazione.php RADICE_WEB URL_RADICE DB_HOST DB_PORTA DB_UTENTE [DB_PASSWORD]
- *  Versione .....: 0.8.0
+ *  Versione .....: 0.35.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -21,6 +21,7 @@ declare(strict_types=1);
  *  0.5.0  2026-12-16  D.Candela  Prima stesura.
  *  0.7.0  2026-12-16  D.Candela  La versione attesa si legge da bootstrap.php.
  *  0.8.0  2026-12-16  D.Candela  L'avvio guidato si dà per concluso (ha la sua prova).
+ *  0.35.0 2026-12-23  D.Candela  Controllo del server.
  * ============================================================================
  */
 
@@ -270,6 +271,29 @@ try {
     verifica((int) $uno('SELECT COUNT(*) FROM backup_dati') === 9, 'l\'admin la elimina', $esito);
     $r = $admin->get('index.php?p=backup-scarica&id=999999');
     verifica($r['stato'] === 404, 'copia inesistente: 404', $esito);
+    // ------------------------------------------------------------------
+    echo "\nControllo del server (0.35.0)\n";
+    $r = $admin->get('index.php?p=controllo');
+    verifica($r['stato'] === 200 && str_contains($r['corpo'], 'PHP 8.1') && !str_contains($r['corpo'], '>manca<'), 'l\'admin apre il controllo: niente di indispensabile manca', $esito, "stato {$r['stato']}");
+    verifica($anna->get('index.php?p=controllo')['stato'] === 403, 'un utente no: 403', $esito);
+    preg_match_all('/data-protetto="([^"]+)"/', $r['corpo'], $m);
+    $aperti = array_filter($m[1], static fn(string $u): bool => $admin->get($u)['stato'] !== 403);
+    verifica(count($m[1]) === 4 && $aperti === [] && is_file($cartella . '/dati/controllo/prova.txt'), 'i quattro file di prova esistono e da fuori danno 403', $esito, implode(', ', $aperti));
+    require_once $cartella . '/app/lib/Schema.php';
+    $v = array_map([Schema::class, 'versioneIdonea'], ['8.0.36', '8.4.3-commercial', '10.4.32-MariaDB', '5.5.5-10.11.6-MariaDB-log', '5.7.44-log', '8.0.15', '10.3.39-MariaDB', '5.5.5-10.1.48-MariaDB']);
+    verifica($v === [true, true, true, true, false, false, false, false], 'versioni del database riconosciute, anche con «5.5.5-» davanti', $esito, json_encode($v));
+    $senza = static fn(string $spento, string $codice): string => (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . $spento . ' -r ' . escapeshellarg($codice) . ' 2>&1');
+    $o = $senza('-d disable_functions=set_time_limit,ini_set,mail', "require '$cartella/app/bootstrap.php'; var_dump(@set_time_limit(9), @mail('a','b','c')); echo 'FINE';");
+    verifica(substr_count($o, 'bool(false)') === 2 && str_contains($o, 'FINE'), 'con set_time_limit, ini_set e mail disattivate non si ferma', $esito, $o);
+    $o = $senza('-n', "require '$cartella/app/requisiti.php'; foreach (gicRequisitiMancanti(gicRequisiti('$cartella')) as \$x) echo \$x['nome'], ';';");
+    verifica(str_contains($o, 'pdo_mysql') && !str_contains($o, 'curl') && !str_contains($o, 'PHP 8.1'), 'senza estensioni: dice quelle indispensabili, non le facoltative', $esito, $o);
+    // Su Windows «config.php» in .gitignore nascondeva anche app/lib/Config.php: su GitHub mancava.
+    $radice = dirname(__DIR__);
+    if (is_dir($radice . '/.git')) {
+        $fuori = trim((string) shell_exec('git -C ' . escapeshellarg($radice) . ' ls-files --others --ignored --exclude-standard'));
+        $fuori = array_filter(explode("\n", $fuori), static fn(string $x): bool => $x !== '' && $x !== 'config.php' && !str_starts_with($x, 'dati/') && !in_array(basename($x), ['.DS_Store', 'Thumbs.db'], true));
+        verifica($fuori === [] && trim((string) shell_exec('git -C ' . escapeshellarg($radice) . ' ls-files app/lib/Config.php')) !== '', 'nessun file del programma è escluso dal repository', $esito, implode(', ', $fuori));
+    }
 } finally {
     $server->exec("DROP DATABASE IF EXISTS `$sigla`");
     elimina($cartella);

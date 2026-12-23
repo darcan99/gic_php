@@ -16,14 +16,31 @@ declare(strict_types=1);
  *                  Se un tentativo si interrompe dopo aver creato lo schema ma
  *                  prima dell'amministratore, il successivo riprende da lì
  *                  invece di rifiutare un database "non vuoto".
- *  Versione .....: 0.2.0
+ *  Versione .....: 0.35.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.2.0  2026-12-16  D.Candela  Prima stesura.
+ *  0.35.0 2026-12-23  D.Candela  Prima controlla il server e dice che cosa manca.
  * ============================================================================
  */
+
+require_once __DIR__ . '/app/requisiti.php';
+
+// Prima di tutto il resto, che con un PHP vecchio non si aprirebbe nemmeno.
+$mancanti = is_file(__DIR__ . '/config.php') ? array() : gicRequisitiMancanti(gicRequisiti(__DIR__));
+if ($mancanti !== array()) {
+    http_response_code(503);
+    echo '<!doctype html><html lang="it"><head><meta charset="utf-8"><title>Installazione · GIC-PHP</title></head>'
+        . '<body style="font-family:sans-serif;max-width:36rem;margin:2rem auto;padding:0 1rem"><h1>Il server non è ancora pronto</h1>'
+        . '<p>GIC-PHP non si può installare finché manca:</p><ul data-gic="mancanti">';
+    foreach ($mancanti as $m) {
+        echo '<li><strong>' . htmlspecialchars($m['nome'], ENT_QUOTES, 'UTF-8') . '</strong>. ' . htmlspecialchars($m['nota'], ENT_QUOTES, 'UTF-8') . '</li>';
+    }
+    echo '</ul><p>Sistemalo dal pannello dell\'hosting e ricarica questa pagina.</p></body></html>';
+    exit;
+}
 
 require_once __DIR__ . '/app/bootstrap.php';
 
@@ -100,7 +117,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$e = static fn(string $c): string => Testo::esc($campi[$c]);
+$e = static function (string $c) use (&$campi): string {
+    return Testo::esc($campi[$c]);
+};
 ob_start();
 ?>
 <p>Serve un database MySQL o MariaDB <strong>vuoto</strong>, creato dal pannello dell'hosting.</p>

@@ -19,14 +19,32 @@ declare(strict_types=1);
  *
  *                  Fino all'estrazione non può usare le classi di GIC (non
  *                  ci sono ancora): la prima parte è autonoma.
- *  Versione .....: 0.22.0
+ *  Versione .....: 0.35.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.22.0 2026-12-17  D.Candela  Prima stesura.
+ *  0.35.0 2026-12-23  D.Candela  Funziona anche con set_time_limit o ini_set disattivate.
  * ============================================================================
  */
+
+/*
+ * Alcuni hosting disattivano queste funzioni. In PHP 8 chiamarne una
+ * disattivata ferma la pagina, e la @ non basta: qui diventano un «no».
+ */
+if (!function_exists('set_time_limit')) {
+    function set_time_limit(int $seconds): bool
+    {
+        return false;
+    }
+}
+if (!function_exists('ini_set')) {
+    function ini_set(string $option, $value): string|false
+    {
+        return false;
+    }
+}
 
 error_reporting(E_ALL);
 ini_set('display_errors', '0');

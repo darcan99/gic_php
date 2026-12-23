@@ -8,7 +8,7 @@ declare(strict_types=1);
  *  Descrizione ..: Avvio comune a index.php e installa.php: costanti,
  *                  caricamento delle classi, errori, configurazione, fuso
  *                  orario, intestazioni di sicurezza e sessione.
- *  Versione .....: 0.34.0
+ *  Versione .....: 0.35.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -47,6 +47,7 @@ declare(strict_types=1);
  *  0.32.0 2026-12-23  D.Candela  Versione 0.32.0.
  *  0.33.0 2026-12-23  D.Candela  Versione 0.33.0.
  *  0.34.0 2026-12-23  D.Candela  Versione 0.34.0.
+ *  0.35.0 2026-12-23  D.Candela  Versione 0.35.0; hosting con set_time_limit, ini_set o mail disattivate.
  * ============================================================================
  */
 
@@ -54,7 +55,7 @@ declare(strict_types=1);
 define('GIC_ROOT', str_replace('\\', '/', dirname(__DIR__)));
 
 /** Versione dell'applicativo: unica fonte per l'interfaccia. */
-define('GIC_VERSIONE', '0.34.0');
+define('GIC_VERSIONE', '0.35.0');
 
 /** Indirizzo del codice sorgente: la AGPL chiede di offrirlo a chi usa il sito. */
 define('GIC_SORGENTE', 'https://github.com/darcan99/gic_php');
@@ -81,6 +82,29 @@ spl_autoload_register(static function (string $classe): void {
 });
 
 // -------------------------------------------------------------------- errori
+
+/*
+ * Alcuni hosting disattivano queste funzioni. In PHP 8 chiamarne una
+ * disattivata ferma la pagina, e la @ non basta: qui diventano un «no».
+ */
+if (!function_exists('set_time_limit')) {
+    function set_time_limit(int $seconds): bool
+    {
+        return false;
+    }
+}
+if (!function_exists('ini_set')) {
+    function ini_set(string $option, $value): string|false
+    {
+        return false;
+    }
+}
+if (!function_exists('mail')) {
+    function mail(string $to, string $subject, string $message, $additional_headers = [], string $additional_params = ''): bool
+    {
+        return false;
+    }
+}
 
 error_reporting(E_ALL);
 ini_set('display_errors', '0');

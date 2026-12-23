@@ -1,8 +1,8 @@
 # Configurazione locale con le credenziali del database
-config.php
+/config.php
 
 # Dati caricati dagli utenti (loghi)
-dati/
+/dati/
 
 # Sistema
 .DS_Store

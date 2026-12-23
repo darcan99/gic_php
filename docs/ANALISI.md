@@ -1590,3 +1590,12 @@ Prove: `prova-tesoriere.php` (36 verifiche).
   (R-SCU-2), le attività invece le leggono tutti i soci. Il modulo lo dice
   prima di salvare, e i nomi si possono togliere.
 - L'attività non segue le presenze corrette dopo: è una scheda a sé.
+
+## 40. Verso un hosting vero (0.35.0)
+
+- `app/requisiti.php` usa la sintassi di PHP 5.4 e `installa.php` quella di
+  PHP 7.1: devono poter dire «PHP è troppo vecchio».
+- Le funzioni disattivate dall'hosting in PHP 8 non esistono: chiamarle è un
+  errore che la `@` non nasconde. `bootstrap.php` le ridefinisce come «no».
+- La protezione delle cartelle la verifica il browser dell'admin: il server
+  che chiama sé stesso spesso non può, e non vede il sito da fuori.

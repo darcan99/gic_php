@@ -20,15 +20,33 @@ declare(strict_types=1);
  *                  (allow_url_fopen attivo).
  *
  *                  Solo per provare GIC: le password sono pubbliche.
- *  Versione .....: 0.24.0
+ *  Versione .....: 0.35.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.22.1 2026-12-17  D.Candela  Prima stesura.
  *  0.24.0 2026-12-23  D.Candela  Utenza di Giulia, la tesoriera.
+ *  0.35.0 2026-12-23  D.Candela  Funziona anche con set_time_limit o ini_set disattivate.
  * ============================================================================
  */
+
+/*
+ * Alcuni hosting disattivano queste funzioni. In PHP 8 chiamarne una
+ * disattivata ferma la pagina, e la @ non basta: qui diventano un «no».
+ */
+if (!function_exists('set_time_limit')) {
+    function set_time_limit(int $seconds): bool
+    {
+        return false;
+    }
+}
+if (!function_exists('ini_set')) {
+    function ini_set(string $option, $value): string|false
+    {
+        return false;
+    }
+}
 
 error_reporting(E_ALL);
 ini_set('display_errors', '0');
@@ -65,7 +83,8 @@ if (!filter_var(ini_get('allow_url_fopen'), FILTER_VALIDATE_BOOLEAN)) {
 }
 
 // Indirizzo del sito, visto da fuori: lo stesso con cui è stata aperta questa pagina, senza «/demo/».
-$https = (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off') || (int) ($_SERVER['SERVER_PORT'] ?? 0) === 443;
+$https = (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off') || (int) ($_SERVER['SERVER_PORT'] ?? 0) === 443
+    || strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';
 $cartellaWeb = rtrim(str_replace('\\', '/', dirname(dirname((string) $_SERVER['SCRIPT_NAME']))), '/');
 $base = ($https ? 'https' : 'http') . '://' . $_SERVER['HTTP_HOST'] . $cartellaWeb . '/';
 

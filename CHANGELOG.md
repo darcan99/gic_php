@@ -1,5 +1,20 @@
 # Cronologia
 
+## 0.35.0 — 2026-12-23
+
+- **Corretto un difetto grave**: nel repository mancava `app/lib/Config.php`,
+  escluso per errore da `.gitignore`. Le copie scaricate da GitHub prima di
+  questa versione non si installavano.
+- **Pronto per un hosting vero**: guida passo passo in `docs/HOSTING.md`.
+- L'installazione controlla prima il server (versione di PHP, estensioni,
+  cartelle, versione del database) e dice che cosa manca.
+- **Controllo del server** in Configurazione: requisiti, https, limite dei
+  file, e se da fuori si riescono ad aprire documenti e file riservati.
+- Corretto: sugli hosting che disattivano `set_time_limit`, `ini_set` o
+  `mail`, le pagine che le usano (backup, email, archivio) si fermavano.
+- https riconosciuto anche dietro il proxy dell'hosting.
+- Lo zip scaricato da GitHub non contiene più le prove automatiche.
+
 ## 0.34.0 — 2026-12-23
 
 - **Attività creata dalla lezione**: dal calendario del corso o dalla lezione,

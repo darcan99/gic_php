@@ -15,13 +15,14 @@ declare(strict_types=1);
  *                  e compra due cose: un'utenza revocata esce subito, e un
  *                  cambio di ruolo vale dalla richiesta successiva invece che
  *                  dal prossimo accesso.
- *  Versione .....: 0.27.0
+ *  Versione .....: 0.35.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.2.0  2026-12-16  D.Candela  Prima stesura.
  *  0.27.0 2026-12-23  D.Candela  I messaggi possono indicare la sezione della pagina in cui mostrarli.
+ *  0.35.0 2026-12-23  D.Candela  https riconosciuto anche dietro un proxy.
  * ============================================================================
  */
 
@@ -298,12 +299,14 @@ final class Auth
         self::$utente = null;
     }
 
-    private static function inHttps(): bool
+    /** Anche dietro il proxy dell'hosting, che parla in http con PHP. Un'intestazione falsa danneggia solo chi la manda. */
+    public static function inHttps(): bool
     {
         if (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off') {
             return true;
         }
-        return (int) ($_SERVER['SERVER_PORT'] ?? 0) === 443;
+        return (int) ($_SERVER['SERVER_PORT'] ?? 0) === 443
+            || strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';
     }
 
     /**

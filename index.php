@@ -11,7 +11,7 @@ declare(strict_types=1);
  *
  *                  Pagine via querystring e non URL riscritti: niente
  *                  mod_rewrite, quindi funziona su qualunque hosting.
- *  Versione .....: 0.28.0
+ *  Versione .....: 0.35.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -38,6 +38,7 @@ declare(strict_types=1);
  *  0.25.0 2026-12-23  D.Candela  Rotte consegna-articolo e socio-csv.
  *  0.27.0 2026-12-23  D.Candela  Rotta riconsegna.
  *  0.28.0 2026-12-23  D.Candela  Rotte quote, associazione, associazione-modulo e affiliazione.
+ *  0.35.0 2026-12-23  D.Candela  Rotta del controllo del server.
  * ============================================================================
  */
 
@@ -158,6 +159,7 @@ $pagine = [
     'socio-csv'       => ['file' => 'socio-csv.php',       'accesso' => 'utente', 'titolo' => 'Socio', 'grezza' => true],
     'socio'           => ['file' => 'socio.php',           'accesso' => 'utente', 'titolo' => 'Socio', 'menu' => 'soci'],
     'socio-modulo'    => ['file' => 'socio-modulo.php',    'accesso' => 'admin',  'titolo' => 'Socio', 'menu' => 'soci'],
+    'controllo'       => ['file' => 'controllo.php',       'accesso' => 'admin',  'titolo' => 'Controllo del server', 'menu' => 'configurazione'],
     'configurazione'  => ['file' => 'configurazione.php',  'accesso' => 'admin',  'titolo' => 'Configurazione'],
     'drive-ritorno'   => ['file' => 'drive-ritorno.php',   'accesso' => 'admin',  'titolo' => 'Google Drive', 'menu' => 'configurazione'],
     'pacchetto'       => ['file' => 'pacchetto.php',       'accesso' => 'admin',  'titolo' => 'Backup completo', 'grezza' => true],

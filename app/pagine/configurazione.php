@@ -10,7 +10,7 @@ declare(strict_types=1);
  *
  *                  Ogni sezione ha il suo modulo e la sua «azione»; dopo il
  *                  salvataggio si torna alla stessa sezione (ancora #…).
- *  Versione .....: 0.28.0
+ *  Versione .....: 0.35.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -27,6 +27,7 @@ declare(strict_types=1);
  *  0.23.0 2026-12-23  D.Candela  Interruttore «Ognuno modifica solo le proprie relazioni».
  *  0.24.0 2026-12-23  D.Candela  Il modulo delle ricevute sta in app/view/impostazioni-ricevute.php, in comune con la contabilità.
  *  0.28.0 2026-12-23  D.Candela  I dati dell'associazione hanno la loro pagina.
+ *  0.35.0 2026-12-23  D.Candela  Collegamento al controllo del server.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -169,7 +170,8 @@ $intestazione = static fn(string $icona, string $titolo, string $testo): string 
 ?>
 <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
   <h1 class="h3 mb-0">Configurazione</h1>
-  <a class="btn btn-sm btn-outline-secondary ms-auto" href="index.php?p=avvio" data-gic="apri-avvio"><i class="bi bi-compass" aria-hidden="true"></i> Avvio guidato</a>
+  <a class="btn btn-sm btn-outline-secondary ms-auto" href="index.php?p=controllo"><i class="bi bi-hdd-network" aria-hidden="true"></i> Controllo del server</a>
+  <a class="btn btn-sm btn-outline-secondary" href="index.php?p=avvio" data-gic="apri-avvio"><i class="bi bi-compass" aria-hidden="true"></i> Avvio guidato</a>
 </div>
 <?php if ($errore !== '' && $sezioneErrore === 'configurazione'): ?><div class="alert alert-danger" role="alert" data-gic="errore"><?= $e($errore) ?></div><?php endif; ?>
 

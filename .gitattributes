@@ -1,3 +1,6 @@
 * text=auto eol=lf
 *.png binary
 *.jpg binary
+# Le prove creano e cancellano database: fuori dallo zip che si scarica per il sito.
+/prove export-ignore
+/strumenti/prova_schema.php export-ignore

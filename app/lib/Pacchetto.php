@@ -25,12 +25,13 @@ declare(strict_types=1);
  *                  qui le password ci sono: il ripristino deve essere
  *                  identico. Il pacchetto va custodito come un dato
  *                  sensibile.
- *  Versione .....: 0.22.0
+ *  Versione .....: 0.35.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.22.0 2026-12-17  D.Candela  Prima stesura.
+ *  0.35.0 2026-12-23  D.Candela  Fuori dal pacchetto il file del controllo del server.
  * ============================================================================
  */
 
@@ -42,7 +43,7 @@ final class Pacchetto
     /** Non entrano: le copie JSON (ingombranti, e restano quelle del sito) e il registro dei tentativi di accesso. */
     private const ESCLUSE = ['backup_dati', 'tentativi_accesso'];
     /** Sottocartelle di dati/ che non entrano: file di passaggio. */
-    private const DATI_ESCLUSI = ['importazioni', 'pacchetti'];
+    private const DATI_ESCLUSI = ['importazioni', 'pacchetti', 'controllo'];
     private const RIGHE_PER_INSERT = 200;
 
     // ------------------------------------------------------------ creazione

@@ -19,12 +19,13 @@ declare(strict_types=1);
  *                  Permesso OAuth «drive.file»: GIC vede solo i file che ha
  *                  creato lui, e Google non chiede la verifica dell'app.
  *                  Solo HTTP con curl, nessuna libreria.
- *  Versione .....: 0.21.0
+ *  Versione .....: 0.35.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.21.0 2026-12-17  D.Candela  Prima stesura.
+ *  0.35.0 2026-12-23  D.Candela  Riconoscimento di https in un punto solo.
  * ============================================================================
  */
 
@@ -96,9 +97,8 @@ final class Drive
         if ($fisso !== '') {
             return $fisso;
         }
-        $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';
         $dir = rtrim(str_replace('\\', '/', dirname((string) ($_SERVER['SCRIPT_NAME'] ?? '/index.php'))), '/');
-        return ($https ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . $dir . '/drive-ritorno.php';
+        return (Auth::inHttps() ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . $dir . '/drive-ritorno.php';
     }
 
     /** R-DRV-1: le credenziali del progetto Google; il segreto si cifra e, lasciato vuoto, resta quello di prima. */
