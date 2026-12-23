@@ -46,7 +46,7 @@ con ripristino (anche su un server nuovo).
 | Archivio documenti in locale: cartelle per argomento e anno, documenti collegati a soci, articoli e riunioni, collegamenti esterni, ZIP | fatto, 45 prove via HTTP |
 | Backup completo in un file unico (database con password, file, applicativo), cifratura facoltativa, ripristino da Configurazione o con `ripristina.php` su un server nuovo | fatto, 45 prove via HTTP; non c'è nell'originale |
 | Specchio dell'archivio su Google Drive (a senso unico, cartella dei riservati a parte, coda senza cron) | fatto, 36 prove via HTTP con un Drive finto; non c'è nell'originale |
-| Scuola di speleologia: corsi con direttore e istruttori, allievi soci o esterni, calendario e presenze, requisiti, quote con ricevuta, esito e attestati, qualifiche con scadenze | fatta, 61 prove via HTTP; non c'è nell'originale |
+| Scuola di speleologia: corsi con direttore e istruttori, allievi soci o esterni, calendario e presenze, requisiti, quote con ricevuta, esito e attestati, qualifiche con scadenze | fatta, 71 prove via HTTP; non c'è nell'originale |
 | Magazzino: articoli, carichi e scarichi con il motivo, tipologie con la vita e scadenza degli articoli, rottamazione, magazzinieri | fatto, 119 prove via HTTP |
 | Movimentazione del materiale su attività e progetti | fatta |
 | Configurazione del gruppo (nome, colori, loghi, permessi) e copie di sicurezza | fatto, 56 prove via HTTP |

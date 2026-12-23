@@ -11,12 +11,13 @@ declare(strict_types=1);
  *                  gli istruttori segnano le presenze, l'admin registra le
  *                  quote con ricevuta; requisiti, esito, attestato,
  *                  qualifiche, allievo che diventa socio, copia e ripristino.
- *  Versione .....: 0.20.0
+ *  Versione .....: 0.32.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.20.0 2026-12-17  D.Candela  Prima stesura.
+ *  0.32.0 2026-12-23  D.Candela  Esiti di fine corso in blocco (R-SCU-12).
  * ============================================================================
  *
  *  Uso: php prove/prova-scuola.php RADICE_WEB URL_RADICE DB_HOST DB_PORTA DB_UTENTE [DB_PASSWORD]
@@ -305,6 +306,40 @@ try {
     [$anteprima, $r] = $importa(json_encode($senza, JSON_UNESCAPED_UNICODE));
     verifica(str_contains(testo($anteprima), 'non contiene la scuola di speleologia'), 'un file senza la scuola: l\'anteprima avvisa', $esito);
     verifica(str_contains(testo($r), 'Importazione completata') && $conta() === $prima, '...e la scuola resta, legata agli stessi soci', $esito, $prima . ' / ' . $conta());
+    // ------------------------------------------------------------------
+    echo "\n11. Esiti di fine corso in un solo elenco (R-SCU-12)\n";
+    $ieri = date('Y-m-d', strtotime('-1 day'));
+    $db->exec("INSERT INTO corsi (id_corso, titolo, anno, data_inizio, data_fine, stato, id_direttore, presenze_minime) VALUES ('k9', 'Corso esiti', 2026, '2026-01-10', '$ieri', 'in-corso', 2, 75)");
+    $db->exec("INSERT INTO allievi (id_allievo, nome, cognome, data_nascita) VALUES ('q1', 'Uno', 'Alfa', '1990-01-01'), ('q2', 'Due', 'Beta', '1990-01-01'), ('q3', 'Tre', 'Gamma', '1990-01-01'), ('q4', 'Quattro', 'Delta', '1990-01-01')");
+    $ok = "'2027-12-31', '2026-01-01', '2026-01-01', '2026-01-01'";
+    $db->exec("INSERT INTO corsi_iscritti (id_iscritto, id_corso, id_allievo, data_iscrizione, certificato_scadenza, assicurazione_il, privacy_il, liberatoria_il, ritirato_il, esito) VALUES
+               ('e1', 'k9', 'q1', '2026-01-01', $ok, NULL, NULL), ('e2', 'k9', 'q2', '2026-01-01', $ok, NULL, NULL),
+               ('e3', 'k9', 'q3', '2026-01-01', NULL, '2026-01-01', '2026-01-01', '2026-01-01', NULL, NULL), ('e4', 'k9', 'q4', '2026-01-01', $ok, '2026-02-01', 'ritirato')");
+    $db->exec("INSERT INTO corsi_lezioni (id_lezione, id_corso, tipo, data, titolo, presenze_segnate) VALUES ('z1', 'k9', 'teoria', '2026-01-10', 'A', 1), ('z2', 'k9', 'teoria', '2026-01-11', 'B', 1)");
+    $db->exec("INSERT INTO corsi_presenze (id_lezione, id_iscritto) VALUES ('z1', 'e1'), ('z2', 'e1'), ('z1', 'e2'), ('z1', 'e3'), ('z2', 'e3')");
+    $u = 'index.php?p=corso-esiti&id=k9';
+    $es = static fn(): string => (string) $uno("SELECT GROUP_CONCAT(COALESCE(esito, '-') ORDER BY id_iscritto) FROM corsi_iscritti WHERE id_corso = 'k9'");
+    verifica(str_contains($anna->get('index.php?p=home')['corpo'], 'p=corso-esiti&amp;id=k9') && !str_contains($luca->get('index.php?p=home')['corpo'], 'p=corso-esiti'), 'corso finito senza esiti: la direttrice lo trova tra le cose da fare, gli altri no', $esito);
+    verifica(str_contains($anna->get('index.php?p=corso&id=k9')['corpo'], 'data-gic="esiti"') && $luca->get($u)['stato'] === 403, 'il pulsante nel corso; a chi non lo gestisce 403', $esito);
+    $luca->get('index.php?p=corsi');
+    verifica($luca->post($u, ['esito' => ['e1' => 'idoneo'], 'completo' => '1'])['stato'] === 403 && $es() === '-,-,-,ritirato', '...anche inviando il modulo', $esito, $es());
+    $r = $anna->get($u);
+    $sel = static function (array $r, string $c): string {
+        preg_match('/name="esito\[' . $c . '\]".*?<\/select>/s', $r['corpo'], $m);
+        return preg_match('/value="([^"]*)" selected/', $m[0] ?? '', $x) ? $x[1] : '';
+    };
+    verifica($sel($r, 'e1') === 'idoneo' && $sel($r, 'e2') === 'frequenza' && $sel($r, 'e3') === '' && str_contains(testo($r), 'Mancano: Certificato medico'), 'esiti proposti da frequenza e requisiti; dove manca un documento no', $esito);
+    verifica(!str_contains($r['corpo'], 'esito[e4]') && str_contains(testo($r), 'Ritirati: ') && $es() === '-,-,-,ritirato' && str_contains($r['corpo'], 'name="concludi" value="1" checked'), 'il ritirato non si valuta; niente è ancora salvato; il corso si può concludere', $esito);
+    $tutti = ['esito' => ['e1' => 'idoneo', 'e2' => 'non-idoneo', 'e3' => 'idoneo', 'e4' => 'idoneo', $i1 => 'non-idoneo'], 'concludi' => '1', 'completo' => '1'];
+    $r = $anna->post($u, $tutti);
+    verifica(str_contains(errore($r), 'Gamma') && $es() === '-,-,-,ritirato' && $uno("SELECT stato FROM corsi WHERE id_corso = 'k9'") === 'in-corso' && $sel($r, 'e2') === 'non-idoneo', 'idoneo senza certificato: dice chi, non salva niente, le scelte restano', $esito, errore($r) . $es());
+    verifica(str_contains(errore($anna->post($u, ['completo' => ''] + $tutti)), 'incompleto'), 'modulo arrivato a metà: niente', $esito);
+    $prima1 = $uno("SELECT esito FROM corsi_iscritti WHERE id_iscritto = '$i1'");
+    $r = $anna->post($u, $tutti + ['forza' => ['e3' => '1']]);
+    verifica($r['stato'] === 302 && $es() === 'idoneo,non-idoneo,idoneo,ritirato' && $uno("SELECT stato FROM corsi WHERE id_corso = 'k9'") === 'concluso', 'con la conferma: tutti salvati, corso concluso', $esito, errore($r) . $es());
+    verifica($uno("SELECT esito FROM corsi_iscritti WHERE id_iscritto = '$i1'") === $prima1, '...e l\'iscritto di un altro corso non si tocca', $esito);
+    $r = $anna->post($u, ['esito' => ['e1' => 'idoneo', 'e2' => '', 'e3' => 'idoneo'], 'completo' => '1']);
+    verifica($r['stato'] === 302 && $es() === 'idoneo,-,idoneo,ritirato', 'si corregge un solo esito, senza riconfermare gli altri', $esito, errore($r) . $es());
 } finally {
     $server->exec("DROP DATABASE IF EXISTS `$sigla`");
     elimina($cartella);

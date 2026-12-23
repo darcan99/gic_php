@@ -10,13 +10,14 @@ declare(strict_types=1);
  *                  quota ed esito, documenti. Gli iscritti li vedono solo
  *                  admin, direttore e istruttori (R-SCU-1); il socio
  *                  iscritto vede la propria iscrizione.
- *  Versione .....: 0.24.0
+ *  Versione .....: 0.32.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.20.0 2026-12-17  D.Candela  Prima stesura.
  *  0.24.0 2026-12-23  D.Candela  Il tesoriere vede gli iscritti con le quote (R-TES-5).
+ *  0.32.0 2026-12-23  D.Candela  Pulsante «Esiti di fine corso».
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -82,6 +83,7 @@ $colore = ['preparazione' => 'text-bg-light border', 'iscrizioni' => 'text-bg-su
   </div>
   <div class="d-flex flex-wrap gap-2">
     <?php if ($segue): ?><a class="btn btn-outline-secondary btn-sm" href="index.php?p=corso-registro&amp;id=<?= $e($id) ?>" target="_blank"><i class="bi bi-printer" aria-hidden="true"></i> Registro presenze</a><?php endif; ?>
+    <?php if ($gestisce && $attivi !== []): ?><a class="btn btn-<?= $corso['data_fine'] !== null && $corso['data_fine'] < date('Y-m-d') && array_filter($attivi, static fn($i) => $i['esito'] === null) !== [] ? '' : 'outline-' ?>primary btn-sm" href="index.php?p=corso-esiti&amp;id=<?= $e(rawurlencode($id)) ?>" data-gic="esiti"><i class="bi bi-list-check" aria-hidden="true"></i> Esiti di fine corso</a><?php endif; ?>
     <?php if ($gestisce && $idonei !== []): ?><a class="btn btn-outline-secondary btn-sm" href="index.php?p=attestato&amp;corso=<?= $e($id) ?>" target="_blank" data-gic="attestati"><i class="bi bi-award" aria-hidden="true"></i> Attestati (<?= count($idonei) ?>)</a><?php endif; ?>
     <?php if ($gestisce): ?><a class="btn btn-outline-primary btn-sm" href="index.php?p=corso-modulo&amp;id=<?= $e($id) ?>"><i class="bi bi-pencil" aria-hidden="true"></i> Modifica</a><?php endif; ?>
   </div>

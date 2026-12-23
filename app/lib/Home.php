@@ -8,12 +8,13 @@ declare(strict_types=1);
  *  Descrizione ..: Quello che si vede nella pagina iniziale: cose da fare,
  *                  prossimi appuntamenti, situazione in breve, situazione e
  *                  materiale di chi è collegato, ultime attività (R-HOME-1…3).
- *  Versione .....: 0.29.0
+ *  Versione .....: 0.32.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.29.0 2026-12-23  D.Candela  Prima stesura.
+ *  0.32.0 2026-12-23  D.Candela  Tra le cose da fare, gli esiti dei corsi finiti.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -69,6 +70,9 @@ final class Home
                 $cose[] = ['chiave' => 'consegna', 'testo' => 'Materiale da consegnare per «' . self::breve($m['nome']) . '»',
                            'url' => "index.php?p=trasferimento&tipo=$tipo&dest=" . rawurlencode((string) ($m['id_attivita'] ?? $m['id_progetto'])), 'icona' => 'bi-box-arrow-right'];
             }
+        }
+        foreach (Scuola::esitiDaSegnare() as $c) {
+            $cose[] = ['chiave' => 'esiti', 'testo' => 'Esiti da segnare per «' . self::breve($c['titolo']) . '»', 'url' => 'index.php?p=corso-esiti&id=' . rawurlencode($c['id_corso']), 'icona' => 'bi-mortarboard'];
         }
         if ($admin) {
             $metti('verbali', (int) Db::valore("SELECT COUNT(*) FROM riunioni WHERE stato <> 'annullata' AND verbale_chiuso_il IS NULL AND COALESCE(seconda_convocazione, prima_convocazione) < CURDATE()"),

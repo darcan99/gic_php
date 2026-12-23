@@ -1560,3 +1560,13 @@ Prove: `prova-tesoriere.php` (36 verifiche).
   registrano insieme, tutto o niente. Pezzi vuoti o zero creano solo
   l'articolo. Servono tutti e due i permessi, `articoli` e `carico_scarico`:
   a chi ha solo il primo il modulo non mostra i pezzi.
+
+## 37. Esiti di fine corso (0.32.0)
+
+- **R-SCU-12** (`Scuola::salvaEsiti()`): gli esiti si salvano tutti o nessuno.
+  La regola sui requisiti (R-SCU-11) vale per quelli che cambiano, con la
+  conferma allievo per allievo. Chi si è ritirato non compare nell'elenco: la
+  data del ritiro si segna nella sua scheda.
+- **La proposta non è un esito** finché non si salva. Frequenza sotto il
+  minimo: «frequenza insufficiente». Frequenza e requisiti a posto: «idoneo».
+  Requisiti mancanti o presenze mai segnate: nessuna proposta.

@@ -1,5 +1,14 @@
 # Cronologia
 
+## 0.32.0 — 2026-12-23
+
+- **Esiti di fine corso in un solo elenco**: frequenza, requisiti ed esito di
+  tutti gli allievi in una pagina, con un solo salvataggio. L'esito è già
+  proposto quando frequenza e requisiti lo permettono, e si può segnare il
+  corso come concluso nello stesso momento.
+- Nella pagina iniziale, admin e direttore trovano tra le cose da fare i corsi
+  finiti con esiti ancora da segnare.
+
 ## 0.31.0 — 2026-12-23
 
 - **Nuovo articolo già con i pezzi**: il modulo chiede anche quanti pezzi

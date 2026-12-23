@@ -127,6 +127,7 @@ $pagine = [
     'corso-modulo'    => ['file' => 'corso-modulo.php', 'accesso' => 'utente', 'titolo' => 'Corso', 'menu' => 'corsi'],
     'iscritto'        => ['file' => 'iscritto.php', 'accesso' => 'utente', 'titolo' => 'Iscrizione al corso', 'menu' => 'corsi'],
     'lezione'         => ['file' => 'lezione.php', 'accesso' => 'utente', 'titolo' => 'Lezione', 'menu' => 'corsi'],
+    'corso-esiti'     => ['file' => 'corso-esiti.php', 'accesso' => 'utente', 'titolo' => 'Esiti di fine corso', 'menu' => 'corsi'],
     'corso-registro'  => ['file' => 'corso-registro.php', 'accesso' => 'utente', 'titolo' => 'Registro del corso', 'grezza' => true],
     'attestato'       => ['file' => 'attestato.php', 'accesso' => 'utente', 'titolo' => 'Attestato', 'grezza' => true],
     'allievi'         => ['file' => 'allievi.php', 'accesso' => 'utente', 'titolo' => 'Allievi'],

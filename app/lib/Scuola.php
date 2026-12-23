@@ -14,13 +14,14 @@ declare(strict_types=1);
  *                  corso gestisce il suo corso; gli istruttori del corso lo
  *                  vedono per intero e segnano le presenze; gli altri soci
  *                  vedono i corsi e il calendario, non gli allievi.
- *  Versione .....: 0.24.0
+ *  Versione .....: 0.32.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.20.0 2026-12-17  D.Candela  Prima stesura.
  *  0.24.0 2026-12-23  D.Candela  Il tesoriere registra le quote; degli iscritti vede solo nome e pagamenti (R-TES-5).
+ *  0.32.0 2026-12-23  D.Candela  Esiti di fine corso in blocco (R-SCU-12).
  * ============================================================================
  */
 
@@ -621,6 +622,72 @@ final class Scuola
         $v['esito'] = $esito !== '' ? $esito : ($v['ritirato_il'] !== null ? 'ritirato' : null);
         $v['note'] = Campi::testo($d['note'] ?? '', 5000, 'Note');
         Db::esegui('UPDATE corsi_iscritti SET ' . implode(', ', array_map(static fn($c) => "$c = ?", array_keys($v))) . ' WHERE id_iscritto = ?', [...array_values($v), $i['id_iscritto']]);
+    }
+
+    /**
+     * L'esito suggerito a fine corso: frequenza sotto il minimo →
+     * «frequenza insufficiente»; frequenza e requisiti a posto → «idoneo».
+     * Se manca qualche dato niente proposta: decide il direttore.
+     */
+    public static function esitoProposto(array $i, array $corso): string
+    {
+        if ($i['frequenza'] === null) {
+            return '';
+        }
+        if ($i['frequenza'] < (int) $corso['presenze_minime']) {
+            return 'frequenza';
+        }
+        return $i['mancanti'] === [] ? 'idoneo' : '';
+    }
+
+    /**
+     * R-SCU-12: gli esiti di tutto il corso insieme, tutti o nessuno. Vale
+     * R-SCU-11 per quelli che cambiano; chi si è ritirato non si tocca.
+     *
+     * @param array<string,string> $scelti iscritto → esito ('' = da decidere)
+     * @param list<string> $forzati iscritti idonei anche senza tutti i requisiti
+     * @return int quanti esiti sono cambiati
+     * @throws RegolaEccezione
+     */
+    public static function salvaEsiti(array $corso, array $scelti, array $forzati, bool $concludi): int
+    {
+        self::esigiGestione($corso);
+        return Db::transazione(static function () use ($corso, $scelti, $forzati, $concludi): int {
+            $errori = [];
+            $cambiati = 0;
+            foreach (self::iscritti($corso) as $i) {
+                $c = (string) $i['id_iscritto'];
+                $esito = $scelti[$c] ?? null;
+                if ($i['ritirato_il'] !== null || $esito === null || $esito === (string) $i['esito']) {
+                    continue;
+                }
+                if ($esito !== '' && (!isset(self::ESITI[$esito]) || $esito === 'ritirato')) {
+                    throw new RegolaEccezione("Esito di {$i['nome']} non valido.");
+                }
+                if ($esito === 'idoneo' && $i['mancanti'] !== [] && !in_array($c, $forzati, true)) {
+                    $errori[] = "{$i['nome']} (" . implode(', ', $i['mancanti']) . ')';
+                    continue;
+                }
+                Db::esegui('UPDATE corsi_iscritti SET esito = ? WHERE id_iscritto = ?', [$esito !== '' ? $esito : null, $c]);
+                $cambiati++;
+            }
+            if ($errori !== []) {
+                throw new RegolaEccezione('Per l\'idoneità mancano requisiti a: ' . implode('; ', $errori) . '. Registrali, o spunta «idoneo anche se manca qualcosa». Non è stato salvato niente.');
+            }
+            if ($concludi) {
+                Db::esegui("UPDATE corsi SET stato = 'concluso' WHERE id_corso = ? AND stato <> 'annullato'", [$corso['id_corso']]);
+            }
+            return $cambiati;
+        });
+    }
+
+    /** I corsi finiti che chi guarda gestisce, con allievi ancora senza esito. @return list<array<string,mixed>> */
+    public static function esitiDaSegnare(): array
+    {
+        $admin = Permessi::isAdmin();
+        return Db::righe("SELECT c.id_corso, c.titolo, COUNT(*) AS quanti FROM corsi c JOIN corsi_iscritti i ON i.id_corso = c.id_corso
+                           WHERE c.stato <> 'annullato' AND c.data_fine < CURDATE() AND i.esito IS NULL AND i.ritirato_il IS NULL"
+            . ($admin ? '' : ' AND c.id_direttore = ?') . ' GROUP BY c.id_corso, c.titolo, c.data_fine ORDER BY c.data_fine', $admin ? [] : [self::io() ?? 0]);
     }
 
     public static function eliminaIscritto(array $i): void
