@@ -1570,3 +1570,11 @@ Prove: `prova-tesoriere.php` (36 verifiche).
 - **La proposta non è un esito** finché non si salva. Frequenza sotto il
   minimo: «frequenza insufficiente». Frequenza e requisiti a posto: «idoneo».
   Requisiti mancanti o presenze mai segnate: nessuna proposta.
+
+## 38. Nuovo socio con l'accesso (0.33.0)
+
+- `Utenti::creaConSocio()` salva socio e utenza insieme, tutto o niente: con
+  un'email mancante o già usata da un'altra utenza non resta nemmeno il socio.
+- La password temporanea si mostra nella risposta al salvataggio, senza
+  rinvio, come in Utenze: così non passa dalla sessione né dal registro.
+  Ricaricare la pagina non crea un doppione, perché il socio c'è già.

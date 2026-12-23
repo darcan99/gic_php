@@ -1,5 +1,12 @@
 # Cronologia
 
+## 0.33.0 — 2026-12-23
+
+- **Nuovo socio con il suo accesso**: nella scheda del nuovo socio la casella
+  «Crea anche l'accesso al gestionale» crea l'utenza con l'email già scritta e
+  mostra subito la password temporanea. Prima serviva passare da Utenze.
+- L'anno di associazione di un socio nuovo è già compilato con l'anno in corso.
+
 ## 0.32.0 — 2026-12-23
 
 - **Esiti di fine corso in un solo elenco**: frequenza, requisiti ed esito di

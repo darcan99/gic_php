@@ -36,7 +36,7 @@ con ripristino (anche su un server nuovo).
 | Mappa delle regole dell'originale (`docs/ANALISI.md`) | fatta |
 | Installazione dal browser | fatta |
 | Accesso, utenze e permessi | fatto, 70 prove via HTTP |
-| Soci e periodi di attività | fatto, 92 prove via HTTP |
+| Soci e periodi di attività | fatto, 100 prove via HTTP |
 | Dati associativi, tipologie di socio con la quota, incasso delle quote in blocco, affiliazioni del gruppo ad altri enti | fatti, 51 prove via HTTP; non c'è nell'originale |
 | Pagina iniziale: azioni rapide, cose da fare, appuntamenti, la mia situazione | fatta, 22 prove via HTTP |
 | Tesoriere: la contabilità a chi ne ha la carica | fatto, 36 prove via HTTP |

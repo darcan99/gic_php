@@ -16,12 +16,13 @@ declare(strict_types=1);
  *                  Ogni metodo controlla da sé di essere chiamato da un
  *                  admin: è il punto di scrittura, e la pagina che mostra i
  *                  pulsanti non è l'unica strada possibile.
- *  Versione .....: 0.2.0
+ *  Versione .....: 0.33.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.2.0  2026-12-16  D.Candela  Prima stesura.
+ *  0.33.0 2026-12-23  D.Candela  creaConSocio(): scheda e accesso insieme.
  * ============================================================================
  */
 
@@ -99,6 +100,26 @@ final class Utenti
             [Testo::uuid(), $email, Password::hash($temporanea), $ruolo, $idSocio]
         );
         return $temporanea;
+    }
+
+    /**
+     * Il socio nuovo con il suo accesso, tutto o niente. L'accesso usa
+     * l'email scritta nella scheda.
+     *
+     * @param array<string,mixed> $dati come per Soci::salva()
+     * @return array{id_socio:int,password:string} la password temporanea, da mostrare una volta
+     * @throws RegolaEccezione
+     */
+    public static function creaConSocio(array $dati, string $ruolo): array
+    {
+        Permessi::esigiAdmin();
+        if (trim((string) ($dati['email'] ?? '')) === '') {
+            throw new RegolaEccezione('Per creare l\'accesso serve l\'email del socio: è quella con cui entrerà.');
+        }
+        return Db::transazione(static function () use ($dati, $ruolo): array {
+            $id = Soci::salva(null, $dati);
+            return ['id_socio' => $id, 'password' => self::crea($id, (string) $dati['email'], $ruolo)];
+        });
     }
 
     /**

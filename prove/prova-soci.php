@@ -15,7 +15,7 @@ declare(strict_types=1);
  *
  *                  Uso:
  *                    php prove/prova-soci.php RADICE_WEB URL_RADICE DB_HOST DB_PORTA DB_UTENTE [DB_PASSWORD]
- *  Versione .....: 0.25.0
+ *  Versione .....: 0.33.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -23,6 +23,7 @@ declare(strict_types=1);
  *  0.3.0  2026-12-16  D.Candela  Prima stesura.
  *  0.15.0 2026-12-17  D.Candela  Il CSV dei soci ha il codice socio e, per gli admin, codice fiscale e residenza.
  *  0.25.0 2026-12-23  D.Candela  Frecce della scheda e CSV delle attività del socio.
+ *  0.33.0 2026-12-23  D.Candela  Socio nuovo con il suo accesso.
  * ============================================================================
  */
 
@@ -335,6 +336,29 @@ try {
     verifica(str_contains(testo($r), 'Non puoi eliminare il socio collegato alla tua utenza'), '...e la POST diretta è rifiutata', $esito);
     $r = $admin->get('index.php?p=socio&id=999999');
     verifica($r['stato'] === 404, 'socio inesistente: 404', $esito, "stato {$r['stato']}");
+    // ------------------------------------------------------------------
+    echo "\nSocio nuovo con il suo accesso\n";
+    $r = $admin->get('index.php?p=socio-modulo');
+    verifica(str_contains($r['corpo'], 'name="accesso"') && preg_match('/name="anno_di_associazione"[^>]*value="' . date('Y') . '"/s', $r['corpo']) === 1, 'il modulo propone l\'accesso e l\'anno in corso', $esito);
+    $zeta = ['nome' => 'Zeno', 'cognome' => 'Zeta', 'anno_di_associazione' => date('Y'), 'attivo' => '1', 'email' => 'zeno@prova.it', 'numero_telefono' => '', 'data_di_nascita' => '', 'accesso' => '1', 'ruolo' => 'utente'];
+    $quanti = static fn(): string => $uno("SELECT COUNT(*) FROM soci WHERE cognome = 'Zeta'") . ':' . $uno("SELECT COUNT(*) FROM utenti WHERE email = 'zeno@prova.it'");
+    $r = $admin->post('index.php?p=socio-modulo', ['email' => ''] + $zeta);
+    verifica(str_contains(testo($r), 'serve l\'email del socio') && $quanti() === '0:0' && preg_match('/name="accesso" value="1" checked/', $r['corpo']) === 1, 'accesso senza email: non si crea nemmeno il socio, la casella resta', $esito, $quanti());
+    $r = $admin->post('index.php?p=socio-modulo', ['email' => 'admin@prova.it'] + $zeta);
+    verifica(str_contains(testo($r), 'già usata da un\'altra utenza') && $quanti() === '0:0', 'email di un\'altra utenza: idem', $esito, $quanti());
+    $r = $admin->post('index.php?p=socio-modulo', ['ruolo' => 'capo'] + $zeta);
+    verifica(str_contains(testo($r), 'Ruolo non valido') && $quanti() === '0:0', 'ruolo inventato: idem', $esito, $quanti());
+    $r = $admin->post('index.php?p=socio-modulo', $zeta);
+    $password = Browser::passwordTemporanea($r['corpo']);
+    verifica($r['stato'] === 200 && $password !== '' && $quanti() === '1:1' && $uno("SELECT u.ruolo FROM utenti u JOIN soci s ON s.id_socio = u.id_socio WHERE s.cognome = 'Zeta'") === 'utente', 'socio e accesso creati, con la password temporanea', $esito, $quanti());
+    $zeno = new Browser($base);
+    $zeno->get('index.php?p=login');
+    $r = $zeno->post('index.php?p=login', ['email' => 'zeno@prova.it', 'password' => $password]);
+    verifica($r['stato'] === 302 && str_contains($zeno->get('index.php?p=home')['location'], 'cambia-password'), 'Zeno entra e deve scegliere la sua password', $esito, $r['location']);
+    $r = $admin->post('index.php?p=socio-modulo', $zeta);
+    verifica($quanti() === '1:1' && Browser::passwordTemporanea($r['corpo']) === '', 'pagina ricaricata: nessun doppione', $esito, $quanti());
+    $id = (int) $uno("SELECT id_socio FROM soci WHERE cognome = 'Zeta'");
+    verifica(!str_contains($admin->get('index.php?p=socio-modulo&id=' . $id)['corpo'], 'name="accesso"'), 'in modifica la casella non c\'è', $esito);
 } finally {
     $server->exec("DROP DATABASE IF EXISTS `$sigla`");
     elimina($cartella);

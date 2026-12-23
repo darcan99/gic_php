@@ -11,7 +11,7 @@ declare(strict_types=1);
  *
  *                  Dopo un nuovo socio si propone di creargli l'utenza,
  *                  come faceva l'originale; la si crea dalla pagina Utenze.
- *  Versione .....: 0.28.0
+ *  Versione .....: 0.33.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -19,6 +19,7 @@ declare(strict_types=1);
  *  0.3.0  2026-12-16  D.Candela  Prima stesura.
  *  0.15.0 2026-12-17  D.Candela  Codice socio, nascita, codice fiscale, residenza.
  *  0.28.0 2026-12-23  D.Candela  Tipologia di socio.
+ *  0.33.0 2026-12-23  D.Candela  Accesso creato insieme al socio; anno di associazione già compilato.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -43,7 +44,10 @@ if ($id !== null) {
 } else {
     $campi['codice_socio'] = Soci::prossimoCodice();
     $campi['id_tipologia'] = (string) Associazione::tipologiaDiSerie();
+    $campi['anno_di_associazione'] = date('Y');
+    $campi += ['accesso' => '', 'ruolo' => 'utente'];
 }
+$creato = null;   // socio con accesso appena creati: la password si mostra qui, una volta sola
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     foreach (array_keys($campi) as $c) {
@@ -51,8 +55,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     try {
         $era = $id === null ? null : (bool) $socio['attivo'];
-        $nuovo = Soci::salva($id, $campi);
-        if ($id === null) {
+        if ($id === null && $campi['accesso'] === '1') {
+            $creato = Utenti::creaConSocio($campi, $campi['ruolo']);
+        } else {
+            $nuovo = Soci::salva($id, $campi);
+        }
+        if ($creato !== null) {
+            // Niente rinvio: la password temporanea non si scrive da nessuna parte.
+        } elseif ($id === null) {
             Auth::messaggio('successo', 'Socio creato. Se deve entrare nel gestionale, creagli l\'utenza dalla pagina Utenze.');
         } else {
             Auth::messaggio('successo', 'Socio salvato.');
@@ -60,15 +70,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 Auth::messaggio('avviso', 'Il socio era anche magazziniere: il suo profilo da magazziniere è stato disattivato.');
             }
         }
-        header('Location: index.php?p=socio&id=' . $nuovo);
-        exit;
+        if ($creato === null) {
+            header('Location: index.php?p=socio&id=' . $nuovo);
+            exit;
+        }
     } catch (RegolaEccezione $e) {
         $errore = $e->getMessage();
     }
 }
 
 $v = static fn(string $c): string => Testo::esc($campi[$c]);
-?>
+if ($creato !== null): ?>
+<nav aria-label="Percorso" class="small mb-2"><a href="index.php?p=soci">Soci</a></nav>
+<h1 class="h3 mb-3">Socio e accesso creati</h1>
+<div class="alert alert-success" style="max-width: 44rem" data-gic="password-temporanea">
+  <p class="mb-1"><strong><?= Testo::esc(trim($campi['cognome']) . ', ' . trim($campi['nome'])) ?></strong> entra con <strong><?= Testo::esc(trim($campi['email'])) ?></strong> e questa password temporanea:</p>
+  <p class="gic-password-temporanea mb-1"><?= Testo::esc($creato['password']) ?></p>
+  <p class="mb-0 small">Comunicala al socio adesso: non verrà più mostrata. Al primo accesso dovrà sceglierne una sua.</p>
+</div>
+<a class="btn btn-primary" href="index.php?p=socio&amp;id=<?= (int) $creato['id_socio'] ?>">Apri la scheda</a>
+<a class="btn btn-link" href="index.php?p=socio-modulo">Un altro socio</a>
+<?php return; endif; ?>
 <nav aria-label="Percorso" class="small mb-2"><a href="index.php?p=soci">Soci</a>
   <?php if ($id !== null): ?> › <a href="index.php?p=socio&amp;id=<?= $id ?>"><?= Testo::esc($socio['label_socio']) ?></a><?php endif; ?></nav>
 <h1 class="h3 mb-3"><?= $id === null ? 'Nuovo socio' : 'Modifica socio' ?></h1>
@@ -112,6 +134,16 @@ $v = static fn(string $c): string => Testo::esc($campi[$c]);
   <hr>
   <p class="small text-body-secondary mb-2"><i class="bi bi-lock" aria-hidden="true"></i> Dati riservati: li vedono solo il socio e gli amministratori.</p>
   <?php $valori = $campi; $prefisso = 'm'; require GIC_ROOT . '/app/view/campi-riservati.php'; ?>
+  <?php if ($id === null): ?>
+  <hr>
+  <div class="row g-2 align-items-center" data-gic="accesso">
+    <div class="col-sm-8"><div class="form-check"><input class="form-check-input" type="checkbox" id="accesso" name="accesso" value="1"<?= $campi['accesso'] === '1' ? ' checked' : '' ?>>
+      <label class="form-check-label" for="accesso">Crea anche l'accesso al gestionale</label></div>
+      <div class="form-text">Entra con l'email scritta qui sopra; dopo il salvataggio vedi la password temporanea da dargli.</div></div>
+    <div class="col-sm-4"><label class="form-label small" for="ruolo">Accesso come</label>
+      <select class="form-select form-select-sm" id="ruolo" name="ruolo"><?php foreach (Utenti::RUOLI as $k => $l): ?><option value="<?= $k ?>"<?= $k === $campi['ruolo'] ? ' selected' : '' ?>><?= $l ?></option><?php endforeach; ?></select></div>
+  </div>
+  <?php endif; ?>
   <div class="d-flex gap-2 mt-4">
     <button class="btn btn-primary" type="submit">Salva</button>
     <a class="btn btn-link" href="<?= $id === null ? 'index.php?p=soci' : 'index.php?p=socio&amp;id=' . $id ?>">Annulla</a>
