@@ -323,7 +323,7 @@ try {
     }
     deve_valere($pdo, '39 tabelle; lo script si può ripetere senza danni',
         "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()", 39, $esito);
-    deve_valere($pdo, 'invio spento all\'inizio', 'SELECT CONCAT(COUNT(*), modo) FROM email_impostazioni', '1spento', $esito);
+    deve_valere($pdo, 'invio spento all\'inizio', 'SELECT CONCAT(COUNT(*), MAX(modo)) FROM email_impostazioni', '1spento', $esito);
     deve_fallire($pdo, 'una seconda riga di impostazioni', 'INSERT INTO email_impostazioni (id) VALUES (2)', $esito);
     deve_fallire($pdo, 'porta zero', 'UPDATE email_impostazioni SET smtp_porta = 0', $esito);
     deve_fallire($pdo, 'modo inesistente', "UPDATE email_impostazioni SET modo = 'piccione'", $esito);
