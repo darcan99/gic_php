@@ -14,7 +14,7 @@ declare(strict_types=1);
  *                  corso gestisce il suo corso; gli istruttori del corso lo
  *                  vedono per intero e segnano le presenze; gli altri soci
  *                  vedono i corsi e il calendario, non gli allievi.
- *  Versione .....: 0.32.0
+ *  Versione .....: 0.34.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -22,6 +22,7 @@ declare(strict_types=1);
  *  0.20.0 2026-12-17  D.Candela  Prima stesura.
  *  0.24.0 2026-12-23  D.Candela  Il tesoriere registra le quote; degli iscritti vede solo nome e pagamenti (R-TES-5).
  *  0.32.0 2026-12-23  D.Candela  Esiti di fine corso in blocco (R-SCU-12).
+ *  0.34.0 2026-12-23  D.Candela  Attività creata dalla lezione (R-SCU-13).
  * ============================================================================
  */
 
@@ -789,6 +790,65 @@ final class Scuola
             Db::esegui('UPDATE corsi_lezioni SET ' . implode(', ', array_map(static fn($c) => "$c = ?", array_keys($v))) . ' WHERE id_lezione = ? AND id_corso = ?', [...array_values($v), $id, $corso['id_corso']]);
         }
         return $id;
+    }
+
+    /**
+     * L'attività già compilata da una lezione: data, luogo, descrizione,
+     * organizzatore e chi c'era. Senza presenze segnate si propongono tutti
+     * gli iscritti e gli istruttori del corso.
+     *
+     * @return array{campi:array<string,string>,partecipanti:array{soci:list<int>,ospiti:list<string>}}
+     */
+    public static function attivitaDaLezione(array $corso, array $l): array
+    {
+        self::esigiGestione($corso);
+        $segnate = (bool) $l['presenze_segnate'];
+        $soci = $segnate ? $l['istruttori']
+            : [...($corso['id_direttore'] !== null ? [(int) $corso['id_direttore']] : []), ...array_map('intval', array_column(self::istruttori($corso['id_corso']), 'id_socio'))];
+        $ospiti = [];
+        foreach (Db::righe("SELECT i.id_iscritto, i.ritirato_il, COALESCE(i.id_socio, a.id_socio) AS id_socio, TRIM(CONCAT(a.nome, ' ', a.cognome)) AS nome
+                              FROM corsi_iscritti i LEFT JOIN allievi a ON a.id_allievo = i.id_allievo
+                             WHERE i.id_corso = ? ORDER BY a.cognome, a.nome", [$corso['id_corso']]) as $i) {
+            if ($segnate ? !in_array($i['id_iscritto'], $l['presenti'], true) : $i['ritirato_il'] !== null) {
+                continue;
+            }
+            if ($i['id_socio'] !== null) {
+                $soci[] = (int) $i['id_socio'];
+            } else {
+                $ospiti[] = (string) $i['nome'];
+            }
+        }
+        return [
+            'campi' => [
+                'data_attivita' => (string) $l['data'], 'tipo_attivita' => $l['tipo'] === 'palestra' ? 'Palestra' : 'Corso',
+                'topos_attivita' => (string) ($l['luogo'] ?? $l['titolo']), 'descrizione_attivita' => $l['titolo'] . ' — ' . $corso['titolo'],
+                'organizzatore' => (string) ($corso['direttore'] ?? ''),
+            ],
+            'partecipanti' => ['soci' => array_values(array_unique($soci)), 'ospiti' => $ospiti],
+        ];
+    }
+
+    /**
+     * R-SCU-13: crea l'attività e la collega alla lezione, tutto o niente.
+     * Una lezione ha una sola attività.
+     *
+     * @param array<string,mixed> $d
+     * @param array{soci:list<int>,ospiti:list<string>} $partecipanti
+     * @throws RegolaEccezione
+     */
+    public static function creaAttivita(array $corso, string $lezione, array $d, array $partecipanti): string
+    {
+        self::esigiGestione($corso);
+        return Db::transazione(static function () use ($corso, $lezione, $d, $partecipanti): string {
+            $l = Db::riga('SELECT id_attivita FROM corsi_lezioni WHERE id_lezione = ? AND id_corso = ? FOR UPDATE', [$lezione, $corso['id_corso']])
+                ?? throw new RegolaEccezione('Lezione non trovata.');
+            if ($l['id_attivita'] !== null) {
+                throw new RegolaEccezione('Questa lezione ha già la sua attività.');
+            }
+            $id = Attivita::salva(null, $d, $partecipanti);
+            Db::esegui('UPDATE corsi_lezioni SET id_attivita = ? WHERE id_lezione = ?', [$id, $lezione]);
+            return $id;
+        });
     }
 
     public static function eliminaLezione(array $corso, string $id): void

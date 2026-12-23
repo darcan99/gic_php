@@ -11,13 +11,14 @@ declare(strict_types=1);
  *                  gli istruttori segnano le presenze, l'admin registra le
  *                  quote con ricevuta; requisiti, esito, attestato,
  *                  qualifiche, allievo che diventa socio, copia e ripristino.
- *  Versione .....: 0.32.0
+ *  Versione .....: 0.34.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.20.0 2026-12-17  D.Candela  Prima stesura.
  *  0.32.0 2026-12-23  D.Candela  Esiti di fine corso in blocco (R-SCU-12).
+ *  0.34.0 2026-12-23  D.Candela  Attività creata dalla lezione (R-SCU-13).
  * ============================================================================
  *
  *  Uso: php prove/prova-scuola.php RADICE_WEB URL_RADICE DB_HOST DB_PORTA DB_UTENTE [DB_PASSWORD]
@@ -340,6 +341,45 @@ try {
     verifica($uno("SELECT esito FROM corsi_iscritti WHERE id_iscritto = '$i1'") === $prima1, '...e l\'iscritto di un altro corso non si tocca', $esito);
     $r = $anna->post($u, ['esito' => ['e1' => 'idoneo', 'e2' => '', 'e3' => 'idoneo'], 'completo' => '1']);
     verifica($r['stato'] === 302 && $es() === 'idoneo,-,idoneo,ritirato', 'si corregge un solo esito, senza riconfermare gli altri', $esito, errore($r) . $es());
+    // ------------------------------------------------------------------
+    echo "\n12. L'attività creata dalla lezione (R-SCU-13)\n";
+    $db->exec("UPDATE corsi SET stato = 'in-corso' WHERE id_corso = 'k9'");
+    $db->exec("INSERT INTO corsi_istruttori (id_corso, id_socio, ruolo) VALUES ('k9', 3, 'istruttore')");
+    $db->exec("UPDATE allievi SET id_socio = 4 WHERE id_allievo = 'q2'");
+    $db->exec("INSERT INTO corsi_lezioni (id_lezione, id_corso, tipo, data, titolo, luogo, presenze_segnate) VALUES ('w1', 'k9', 'grotta', '2026-02-07', 'Prima uscita', 'Grotta <Nuova>', 1), ('w2', 'k9', 'palestra', '2026-02-08', 'Rocca', NULL, 0)");
+    $db->exec("INSERT INTO corsi_presenze (id_lezione, id_iscritto) VALUES ('w1', 'e1'), ('w1', 'e2')");
+    $db->exec("INSERT INTO corsi_lezioni_istruttori (id_lezione, id_socio) VALUES ('w1', 3)");
+    $am = 'index.php?p=attivita-modulo&lezione=';
+    $spuntati = static function (array $r): string {
+        preg_match_all('/name="partecipanti\[\]" value="(\d+)"[^>]* checked/', $r['corpo'], $m);
+        sort($m[1]);
+        return implode(',', $m[1]);
+    };
+    $ospiti = static fn(array $r): string => preg_match('/<textarea[^>]*name="ospiti"[^>]*>(.*?)<\/textarea>/s', $r['corpo'], $m) ? str_replace("\n", ',', trim($m[1])) : '?';
+    $att = static fn(string $l): ?string => $uno("SELECT id_attivita FROM corsi_lezioni WHERE id_lezione = '$l'") ?: null;
+    verifica(str_contains($anna->get('index.php?p=lezione&id=w1')['corpo'], 'data-gic="crea-attivita"') && str_contains($anna->get('index.php?p=corso&id=k9')['corpo'], 'lezione=w1') && !str_contains($anna->get('index.php?p=corso&id=k9')['corpo'], 'lezione=z1'),
+        'il pulsante nella lezione e nel calendario (non per le lezioni teoriche)', $esito);
+    verifica($luca->get($am . 'w1')['stato'] === 403 && !str_contains($luca->get('index.php?p=lezione&id=w1')['corpo'], 'crea-attivita'), 'l\'istruttore che non gestisce il corso: no', $esito);
+    $r = $anna->get($am . 'w1');
+    verifica(str_contains($r['corpo'], 'value="2026-02-07"') && str_contains($r['corpo'], 'Grotta &lt;Nuova&gt;') && str_contains($r['corpo'], 'Prima uscita — Corso esiti') && str_contains($r['corpo'], 'Corso"') && str_contains(testo($r), 'compresi i nomi degli allievi'),
+        'data, luogo e descrizione già compilati; avviso sui nomi', $esito);
+    verifica($spuntati($r) === '3,4' && $ospiti($r) === 'Uno Alfa', 'presenti: istruttore, l\'allievo diventato socio, l\'allievo esterno come ospite', $esito, $spuntati($r) . ' / ' . $ospiti($r));
+    $r = $anna->get($am . 'w2');
+    verifica($spuntati($r) === '2,3,4' && $ospiti($r) === 'Uno Alfa,Tre Gamma' && str_contains($r['corpo'], 'value="Rocca"'), 'senza presenze: iscritti non ritirati, direttrice e istruttore', $esito, $spuntati($r) . ' / ' . $ospiti($r));
+    $dati = ['data_attivita' => '2026-02-07', 'tipo_attivita' => 'Corso', 'topos_attivita' => 'Grotta Nuova', 'descrizione_attivita' => '', 'organizzatore' => '', 'note' => '', 'link_allegati' => '', 'partecipanti' => ['3', '4'], 'ospiti' => 'Uno Alfa'];
+    $quante = (int) $uno('SELECT COUNT(*) FROM attivita');
+    $r = $anna->post($am . 'w1', ['data_attivita' => ''] + $dati);
+    verifica(str_contains(errore($r), 'data') && $att('w1') === null && (int) $uno('SELECT COUNT(*) FROM attivita') === $quante, 'senza data: niente attività, niente collegamento', $esito, errore($r));
+    $r = $luca->post($am . 'w1', $dati);
+    verifica($r['stato'] === 403 && $att('w1') === null, 'un altro socio non la crea nemmeno inviando il modulo', $esito, (string) $r['stato']);
+    $r = $anna->post($am . 'w1', $dati);
+    $a = $att('w1');
+    verifica($a !== null && str_contains($r['location'], $a) && (int) $uno("SELECT COUNT(*) FROM partecipanti WHERE id_attivita = '$a'") === 3, 'attività creata e collegata, si apre la sua scheda', $esito, errore($r) . $r['location']);
+    $r = $anna->post($am . 'w1', $dati);
+    verifica($r['stato'] === 302 && str_contains($r['location'], (string) $a) && (int) $uno('SELECT COUNT(*) FROM attivita') === $quante + 1, 'inviata due volte: resta una sola', $esito);
+    $db->exec("UPDATE attivita SET data_attivita = '2026-02-09' WHERE id_attivita = '$a'");
+    $r = $anna->get('index.php?p=lezione&id=w1');
+    verifica(preg_match('/<option value="' . $a . '" selected/', $r['corpo']) === 1 && !str_contains($r['corpo'], 'crea-attivita'), 'attività spostata di giorno: la lezione la tiene collegata', $esito);
 } finally {
     $server->exec("DROP DATABASE IF EXISTS `$sigla`");
     elimina($cartella);

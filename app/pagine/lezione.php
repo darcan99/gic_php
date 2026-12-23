@@ -9,12 +9,13 @@ declare(strict_types=1);
  *                  admin) e presenze di allievi e istruttori (anche gli
  *                  istruttori del corso). Un'uscita si può collegare a
  *                  un'attività, che porta con sé il materiale movimentato.
- *  Versione .....: 0.20.0
+ *  Versione .....: 0.34.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.20.0 2026-12-17  D.Candela  Prima stesura.
+ *  0.34.0 2026-12-23  D.Candela  Pulsante che crea l'attività già compilata.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -74,7 +75,7 @@ if ($corso['id_direttore'] !== null) {
 foreach (Scuola::istruttori($corso['id_corso']) as $s) {
     $staff[(int) $s['id_socio']] = $s['label_socio'];
 }
-$attivitaGiorno = $campi['data'] !== '' ? Db::righe("SELECT id_attivita, tipo_attivita, topos_attivita FROM attivita WHERE data_attivita = ? ORDER BY topos_attivita", [$campi['data']]) : [];
+$attivitaGiorno = $campi['data'] !== '' ? Db::righe("SELECT id_attivita, tipo_attivita, topos_attivita FROM attivita WHERE data_attivita = ? OR id_attivita = ? ORDER BY topos_attivita", [$campi['data'], $campi['id_attivita']]) : [];
 $e = static fn($v): string => Testo::esc($v === null ? null : (string) $v);
 ?>
 <nav aria-label="Percorso" class="small mb-2"><a href="index.php?p=corsi">Corsi</a> › <a href="<?= $e($torna) ?>"><?= $e($corso['titolo']) ?></a></nav>
@@ -118,7 +119,9 @@ $e = static fn($v): string => Testo::esc($v === null ? null : (string) $v);
     <div class="col-md-7"><label class="form-label" for="attivita">Attività collegata <span class="text-body-secondary">(per il materiale)</span></label>
       <select class="form-select" id="attivita" name="id_attivita"><option value="">—</option>
         <?php foreach ($attivitaGiorno as $a): ?><option value="<?= $e($a['id_attivita']) ?>"<?= $a['id_attivita'] === $campi['id_attivita'] ? ' selected' : '' ?>><?= $e(trim($a['tipo_attivita'] . ' ' . $a['topos_attivita'])) ?></option><?php endforeach; ?></select>
-      <div class="form-text">Le attività dello stesso giorno. Crea l'uscita in Attività, poi collegala qui.</div></div>
+      <?php if ($lezione !== null && $lezione['id_attivita'] !== null): ?><div class="form-text"><a href="index.php?p=attivita-scheda&amp;id=<?= $e(rawurlencode($lezione['id_attivita'])) ?>">Apri l'attività</a></div>
+      <?php elseif ($lezione !== null): ?><a class="btn btn-outline-primary btn-sm mt-2" href="index.php?p=attivita-modulo&amp;lezione=<?= $e(rawurlencode($id)) ?>" data-gic="crea-attivita"><i class="bi bi-plus-lg" aria-hidden="true"></i> Crea l'attività da questa lezione</a>
+      <?php else: ?><div class="form-text">Per crearne una nuova aggiungi prima la lezione: si compila da sé.</div><?php endif; ?></div>
     <div class="col-12"><label class="form-label" for="note">Note</label><textarea class="form-control" id="note" name="note" rows="2"><?= $e($campi['note']) ?></textarea></div>
   </div>
   <div class="d-flex gap-2 mt-3"><button class="btn btn-primary" type="submit"><?= $lezione === null ? 'Aggiungi' : 'Salva' ?></button><a class="btn btn-link" href="<?= $e($torna) ?>">Torna al corso</a></div>

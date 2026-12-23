@@ -1,5 +1,14 @@
 # Cronologia
 
+## 0.34.0 — 2026-12-23
+
+- **Attività creata dalla lezione**: dal calendario del corso o dalla lezione,
+  un pulsante apre la nuova attività già compilata con data, luogo,
+  descrizione, organizzatore e presenti. Salvandola resta collegata alla
+  lezione. Prima si riscriveva tutto in Attività e poi si tornava a collegarla.
+- Corretto: salvando una lezione, un'attività collegata ma di un altro giorno
+  veniva scollegata senza avviso.
+
 ## 0.33.0 — 2026-12-23
 
 - **Nuovo socio con il suo accesso**: nella scheda del nuovo socio la casella

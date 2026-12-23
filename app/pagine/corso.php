@@ -10,7 +10,7 @@ declare(strict_types=1);
  *                  quota ed esito, documenti. Gli iscritti li vedono solo
  *                  admin, direttore e istruttori (R-SCU-1); il socio
  *                  iscritto vede la propria iscrizione.
- *  Versione .....: 0.32.0
+ *  Versione .....: 0.34.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -18,6 +18,7 @@ declare(strict_types=1);
  *  0.20.0 2026-12-17  D.Candela  Prima stesura.
  *  0.24.0 2026-12-23  D.Candela  Il tesoriere vede gli iscritti con le quote (R-TES-5).
  *  0.32.0 2026-12-23  D.Candela  Pulsante «Esiti di fine corso».
+ *  0.34.0 2026-12-23  D.Candela  Per palestre e uscite, collegamento «Crea l'attività».
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -111,7 +112,7 @@ $colore = ['preparazione' => 'text-bg-light border', 'iscrizioni' => 'text-bg-su
             <td class="small"><?= $e(Scuola::TIPI_LEZIONE[$l['tipo']]) ?></td>
             <td><?= $segue ? '<a href="index.php?p=lezione&amp;id=' . $e($l['id_lezione']) . '">' . $e($l['titolo']) . '</a>' : $e($l['titolo']) ?>
               <?php if ($l['luogo'] !== null || $l['id_attivita'] !== null): ?><div class="small text-body-secondary"><?= $e($l['luogo']) ?><?= $l['id_attivita'] !== null ? ' · <a href="index.php?p=attivita-scheda&amp;id=' . $e($l['id_attivita']) . '">attività</a>' : '' ?></div><?php endif; ?></td>
-            <td class="small"><?= $e($l['istruttori']) ?></td>
+            <td class="small"><?= $e($l['istruttori']) ?><?php if ($gestisce && $l['id_attivita'] === null && in_array($l['tipo'], ['palestra', 'grotta'], true)): ?><div><a href="index.php?p=attivita-modulo&amp;lezione=<?= $e(rawurlencode($l['id_lezione'])) ?>">Crea l'attività</a></div><?php endif; ?></td>
             <?php if ($segue): ?><td class="text-center"><?= $l['presenze_segnate'] ? (int) $l['presenti'] . '/' . count($iscritti) : '<span class="text-body-secondary">—</span>' ?></td><?php endif; ?>
           </tr>
         <?php endforeach; ?>

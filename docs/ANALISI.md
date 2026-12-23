@@ -1578,3 +1578,15 @@ Prove: `prova-tesoriere.php` (36 verifiche).
 - La password temporanea si mostra nella risposta al salvataggio, senza
   rinvio, come in Utenze: così non passa dalla sessione né dal registro.
   Ricaricare la pagina non crea un doppione, perché il socio c'è già.
+
+## 39. Attività creata dalla lezione (0.34.0)
+
+- **R-SCU-13** (`Scuola::creaAttivita()`): attività e collegamento si salvano
+  insieme, e una lezione ha una sola attività. La crea chi gestisce il corso.
+- **Partecipanti proposti**: i presenti segnati; se le presenze non ci sono
+  ancora, tutti gli iscritti non ritirati e gli istruttori. Chi è socio (anche
+  diventato tale dopo il corso) entra come socio, gli altri come ospiti.
+- **Nomi degli allievi**: la scuola li mostra solo a chi segue il corso
+  (R-SCU-2), le attività invece le leggono tutti i soci. Il modulo lo dice
+  prima di salvare, e i nomi si possono togliere.
+- L'attività non segue le presenze corrette dopo: è una scheda a sé.
