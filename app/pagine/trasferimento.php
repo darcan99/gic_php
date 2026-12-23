@@ -11,13 +11,14 @@ declare(strict_types=1);
  *
  *                  Come nell'originale, dopo la creazione si apre subito il
  *                  modulo della prima consegna.
- *  Versione .....: 0.26.0
+ *  Versione .....: 0.28.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.6.0  2026-12-16  D.Candela  Prima stesura.
  *  0.26.0 2026-12-23  D.Candela  Consegna di più articoli insieme (R-MOV-4); ?trasf=ID aggiunge a un trasferimento.
+ *  0.28.0 2026-12-23  D.Candela  La consegna parte dal materiale previsto dalla pianificazione.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -49,7 +50,19 @@ if ($t !== null) {
     $socio = $unico('id_socio');
     $magazziniere = (string) (Movimentazione::mioMagazziniere() ?? $unico('id_magazziniere'));
 }
+// R-MOV-6: si parte da quello che la pianificazione diceva di portare.
+$previsto = $id === null && $aggiungi === null ? Movimentazione::previsto($tipo, $dest) : [];
 $pezzi = [];
+$mancano = [];
+foreach ($previsto as $p) {
+    $disp = $p['rottamato'] ? 0 : max(0, (int) $p['disponibilita']);
+    if ($disp > 0) {
+        $pezzi[(string) $p['codice_articolo']] = (string) min($disp, (int) $p['quantita']);
+    }
+    if ($disp < (int) $p['quantita']) {
+        $mancano[] = ($p['label_articolo'] ?: $p['codice_articolo']) . ": ne servono {$p['quantita']}, disponibili $disp";
+    }
+}
 $data = date('Y-m-d');
 $errore = '';
 
@@ -58,6 +71,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (($_POST['azione'] ?? '') === 'elimina' && $id !== null) {
             Movimentazione::eliminaTrasferimento($tipo, $id);
             Auth::messaggio('successo', 'Trasferimento eliminato.', 'materiale');
+            header('Location: ' . $ritorno);
+            exit;
+        }
+        if (($_POST['azione'] ?? '') === 'scarta-previsto') {
+            Movimentazione::scartaPrevisto($tipo, $dest);
+            Auth::messaggio('successo', 'Elenco del materiale previsto tolto.', 'materiale');
             header('Location: ' . $ritorno);
             exit;
         }
@@ -105,6 +124,10 @@ $articoli = $id !== null ? [] : array_filter(Magazzino::articoli(['ordine' => 'l
 <div class="alert alert-danger" role="alert" data-gic="errore"><?= $e($errore) ?></div>
 <?php endif; ?>
 
+<?php if ($previsto !== []): ?>
+<div class="alert alert-info" style="max-width: 56rem" data-gic="previsto">I pezzi sono già compilati con il materiale previsto dalla pianificazione: correggili se serve.
+  <?php if ($mancano !== []): ?><div class="mt-1"><strong>Non basta:</strong> <?= $e(implode('; ', $mancano)) ?>.</div><?php endif; ?></div>
+<?php endif; ?>
 <form method="post" action="<?= $azione ?>" class="card card-body mb-3" style="max-width: <?= $id === null ? '56rem' : '36rem' ?>"<?= $id === null ? ' data-gic="consegna-molti"' : '' ?>>
   <?= Auth::campoToken() ?>
   <?php if ($aggiungi !== null): ?>

@@ -17,7 +17,7 @@ declare(strict_types=1);
  *                  nell'originale le teneva insieme il trigger, qui la
  *                  transazione, così un errore a metà non lascia un socio
  *                  attivo senza periodo aperto.
- *  Versione .....: 0.25.0
+ *  Versione .....: 0.28.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -29,6 +29,7 @@ declare(strict_types=1);
  *  0.19.0 2026-12-17  D.Candela  Un socio con documenti in archivio non si elimina (R-ARCH-6).
  *  0.20.0 2026-12-17  D.Candela  Un socio con un ruolo o un'iscrizione nella scuola non si elimina.
  *  0.25.0 2026-12-23  D.Candela  vicini() per le frecce della scheda, storico() con i filtri in comune fra scheda e CSV.
+ *  0.28.0 2026-12-23  D.Candela  Tipologia di socio.
  * ============================================================================
  */
 
@@ -144,11 +145,12 @@ final class Soci
             throw new AuthEccezione('La pagina dei soci è riservata agli amministratori.');
         }
         return Db::riga(
-            'SELECT s.id_socio, s.codice_socio, s.nome, s.cognome, s.label_socio, s.anno_di_associazione, s.attivo,
+            'SELECT s.id_socio, s.codice_socio, s.nome, s.cognome, s.label_socio, s.anno_di_associazione, s.attivo, s.id_tipologia, t.nome AS tipologia,
                     u.ruolo, m.attivo AS magazziniere_attivo
                FROM soci s
                LEFT JOIN utenti u ON u.id_socio = s.id_socio
                LEFT JOIN magazzinieri m ON m.id_socio = s.id_socio
+               LEFT JOIN tipologie_socio t ON t.id_tipologia = s.id_tipologia
               WHERE s.id_socio = ?',
             [$idSocio]
         );
@@ -321,16 +323,21 @@ final class Soci
         $attivo = !empty($dati['attivo']);
         $codice = self::validaCodice($dati['codice_socio'] ?? '');
         $riservati = self::validaRiservati($dati, $cognome, $nome, $idSocio);
+        // Non indicata: un socio nuovo prende la prima, uno esistente tiene la sua.
+        $tipologia = (int) ($dati['id_tipologia'] ?? 0) ?: ($idSocio === null ? Associazione::tipologiaDiSerie() : null);
+        if ($tipologia !== null && Db::valore('SELECT 1 FROM tipologie_socio WHERE id_tipologia = ?', [$tipologia]) === null) {
+            throw new RegolaEccezione('Tipologia di socio non trovata.');
+        }
 
         try {
-            return Db::transazione(static function () use ($idSocio, $nome, $cognome, $anno, $attivo, $riservati, $codice): int {
+            return Db::transazione(static function () use ($idSocio, $nome, $cognome, $anno, $attivo, $riservati, $codice, $tipologia): int {
                 if ($idSocio === null) {
                     // R-SOCI-1: senza anno di associazione nasce non attivo.
                     if ($anno === null) {
                         $attivo = false;
                     }
-                    Db::esegui('INSERT INTO soci (codice_socio, nome, cognome, anno_di_associazione, attivo) VALUES (?, ?, ?, ?, ?)',
-                        [$codice, $nome, $cognome, $anno, (int) $attivo]);
+                    Db::esegui('INSERT INTO soci (codice_socio, nome, cognome, anno_di_associazione, attivo, id_tipologia) VALUES (?, ?, ?, ?, ?, ?)',
+                        [$codice, $nome, $cognome, $anno, (int) $attivo, $tipologia]);
                     $id = (int) Db::pdo()->lastInsertId();
                     // R-SOCI-2, inserimento: un attivo con anno ha un periodo aperto da quell'anno.
                     if ($attivo && $anno !== null) {
@@ -349,8 +356,8 @@ final class Soci
                             throw new RegolaEccezione("L'anno di associazione ($anno) è posteriore al primo anno di attività ($primo): correggi prima i periodi di attività.");
                         }
                     }
-                    Db::esegui('UPDATE soci SET codice_socio = ?, nome = ?, cognome = ?, anno_di_associazione = ?, attivo = ? WHERE id_socio = ?',
-                        [$codice, $nome, $cognome, $anno, (int) $attivo, $idSocio]);
+                    Db::esegui('UPDATE soci SET codice_socio = ?, nome = ?, cognome = ?, anno_di_associazione = ?, attivo = ?, id_tipologia = COALESCE(?, id_tipologia) WHERE id_socio = ?',
+                        [$codice, $nome, $cognome, $anno, (int) $attivo, $tipologia, $idSocio]);
                     if ($attivo !== (bool) $prima['attivo']) {
                         self::cambiaStato($idSocio, $attivo);
                     }

@@ -17,13 +17,14 @@ declare(strict_types=1);
  *                    $db     PDO sul database del sito
  *                  I dati passano dall'applicazione (via HTTP) dove contano
  *                  le regole: ricevute, rimborsi, iscrizioni, documenti.
- *  Versione .....: 0.24.0
+ *  Versione .....: 0.28.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.22.1 2026-12-17  D.Candela  Estratti da strumenti/demo.php (storia precedente: 0.11.0–0.20.0 là).
  *  0.24.0 2026-12-23  D.Candela  Utenza di Giulia, la tesoriera.
+ *  0.28.0 2026-12-23  D.Candela  Dati dell'associazione, tipologie di socio e affiliazioni.
  * ============================================================================
  */
 defined('GIC_DEMO') or exit;
@@ -137,12 +138,24 @@ $db->exec("UPDATE contabilita_conti SET saldo_iniziale = 2400, data_saldo_inizia
 $admin->get('index.php?p=login');
 $admin->post('index.php?p=login', ['email' => 'admin@demo.it', 'password' => 'Demo-Admin-1']);
 $admin->get('index.php?p=configurazione');
-$admin->post('index.php?p=configurazione', ['azione' => 'contabilita', 'denominazione' => 'Gruppo Speleologico Demo APS', 'codice_fiscale' => '90000000000',
-    'sede' => 'Via delle Grotte 1, 00100 Roma', 'iscrizione_runts' => 'RUNTS, sezione APS, rep. n. 0000', 'firmatario' => 'Il Tesoriere',
+$admin->post('index.php?p=configurazione', ['azione' => 'contabilita', 'firmatario' => 'Il Tesoriere',
     'regime_bollo' => 'esente', 'dicitura_esenzione' => 'Esente da imposta di bollo ai sensi dell\'art. 82, comma 5, del D.Lgs. 117/2017.',
     'soglia_bollo' => '77,47', 'importo_bollo' => '2,00', 'bollo_virtuale' => '', 'testo_liberalita' => 'Erogazione liberale senza controprestazione, a sostegno delle attività istituzionali.']);
 $admin->post('index.php?p=configurazione', ['azione' => 'autocertificazioni', 'autocert_attive' => '1', 'autocert_delibera' => "delibera del Consiglio direttivo del 15/01/$Y",
     'autocert_tipologie' => "Carburante per le uscite in grotta\nPedaggi e parcheggi per le uscite\nCarburo per le esplorazioni", 'autocert_limite_giorno' => '10,00', 'autocert_limite_mese' => '150,00']);
+$admin->get('index.php?p=associazione-modulo');
+$admin->post('index.php?p=associazione-modulo', ['denominazione' => 'Gruppo Speleologico Demo APS', 'codice_fiscale' => '90000000000', 'sede' => 'Via delle Grotte 1, 00100 Roma',
+    'iscrizione_runts' => 'RUNTS, sezione APS, rep. n. 0000', 'data_costituzione' => '1985-05-04', 'email' => 'info@example.org', 'pec' => 'pec@example.org', 'telefono' => '06 0000000', 'sito' => 'example.org']);
+// Tipologie di socio e affiliazioni: Sara è giovane, Elena onoraria; la SSI è pagata, la federazione è una domanda in corso.
+foreach ([[1, 'Ordinario', '40'], [2, 'Giovane', '20'], [3, 'Onorario', '0']] as [$idT, $nomeT, $quotaT]) {
+    $admin->post('index.php?p=associazione', ['azione' => 'tipologia', 'id_tipologia' => (string) $idT, 'nome' => $nomeT, 'quota' => $quotaT]);
+}
+$db->exec('UPDATE soci SET id_tipologia = 2 WHERE id_socio = 6');
+$db->exec('UPDATE soci SET id_tipologia = 3 WHERE id_socio = 7');
+foreach ([['SSI', 'Società Speleologica Italiana', 'attiva', 'D-001', '1998', '120'], ['FSL', 'Federazione Speleologica del Lazio', 'in_corso', '', '', '50']] as [$sigla, $nome, $stato, $codice, $dal, $costo]) {
+    $admin->post('index.php?p=affiliazione', ['azione' => 'salva', 'sigla' => $sigla, 'nome' => $nome, 'stato' => $stato, 'codice' => $codice, 'dal_anno' => $dal, 'costo' => $costo, 'note' => '']);
+}
+$admin->post('index.php?p=affiliazione&id=1', ['azione' => 'paga', 'anno' => (string) $Y, 'importo' => '120', 'data' => "$Y-01-20", 'id_conto' => '2', 'metodo' => 'bonifico']);
 $mov = static function (string $tipo, array $d) use ($admin): void {
     $admin->get("index.php?p=contabilita-movimento&tipo=$tipo");
     $admin->post("index.php?p=contabilita-movimento&tipo=$tipo", $d + ['dopo' => 'scheda']);

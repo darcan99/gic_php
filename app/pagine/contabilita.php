@@ -8,7 +8,7 @@ declare(strict_types=1);
  *  Descrizione ..: Prima nota dell'anno: saldi dei conti, movimenti con
  *                  filtri e totali, accesso a ricevute, conti, Modello D.
  *                  Solo per gli amministratori.
- *  Versione .....: 0.24.0
+ *  Versione .....: 0.28.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -17,6 +17,7 @@ declare(strict_types=1);
  *  0.11.0 2026-12-17  D.Candela  Pulsante Rimborsi.
  *  0.16.0 2026-12-17  D.Candela  In lettura per i soci: niente pulsanti di modifica, la ricevuta si apre solo se è la propria.
  *  0.24.0 2026-12-23  D.Candela  Pulsanti di gestione anche al tesoriere (R-TES-1).
+ *  0.28.0 2026-12-23  D.Candela  Pulsante delle quote associative.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -66,7 +67,8 @@ foreach ($movimenti as $m) {
   <a class="btn btn-success btn-sm" href="index.php?p=contabilita-movimento&amp;tipo=entrata"><i class="bi bi-plus-lg" aria-hidden="true"></i> Entrata</a>
   <a class="btn btn-danger btn-sm" href="index.php?p=contabilita-movimento&amp;tipo=uscita"><i class="bi bi-dash-lg" aria-hidden="true"></i> Uscita</a>
   <a class="btn btn-outline-secondary btn-sm" href="index.php?p=contabilita-movimento&amp;tipo=giroconto"><i class="bi bi-arrow-left-right" aria-hidden="true"></i> Giroconto</a>
-  <a class="btn btn-primary btn-sm ms-md-auto" href="index.php?p=ricevuta-modulo"><i class="bi bi-receipt" aria-hidden="true"></i> Nuova ricevuta</a>
+  <a class="btn btn-primary btn-sm ms-md-auto" href="index.php?p=quote"><i class="bi bi-people" aria-hidden="true"></i> Quote associative</a>
+  <a class="btn btn-outline-primary btn-sm" href="index.php?p=ricevuta-modulo"><i class="bi bi-receipt" aria-hidden="true"></i> Nuova ricevuta</a>
 </div>
 <?php endif; ?>
 

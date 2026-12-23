@@ -5,34 +5,27 @@ declare(strict_types=1);
  *  GIC-PHP — Gestionale per gruppi speleologici
  * ============================================================================
  *  File .........: app/view/impostazioni-ricevute.php
- *  Descrizione ..: Il modulo con i dati dell'associazione e il regime del
+ *  Descrizione ..: Il modulo con la firma e il regime del
  *                  bollo per le ricevute. Lo usano Configurazione (admin) e
  *                  Contabilità → Impostazioni (anche il tesoriere).
  *                  Vuole $ci (valori), $e (escape), $ciAzione (pagina).
- *  Versione .....: 0.24.0
+ *  Versione .....: 0.28.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.24.0 2026-12-23  D.Candela  Prima stesura.
+ *  0.28.0 2026-12-23  D.Candela  I dati dell'associazione si cambiano nella loro pagina.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
 ?>
   <form method="post" action="index.php?p=<?= $ciAzione ?>" data-gic="contabilita">
     <?= Auth::campoToken() ?>
+    <p class="small mb-3">Denominazione, codice fiscale e sede si prendono da <a href="index.php?p=associazione-modulo">Dati dell'associazione</a>.</p>
     <div class="row g-3">
-      <div class="col-md-6"><label class="form-label" for="denominazione">Denominazione</label>
-        <input class="form-control" id="denominazione" name="denominazione" maxlength="200" value="<?= $e($ci['denominazione']) ?>" placeholder="<?= $e($gruppo['nome_gruppo'] ?? '') ?>">
-        <div class="form-text">Vuota: si usa il nome del gruppo.</div></div>
-      <div class="col-md-3"><label class="form-label" for="cf_ente">Codice fiscale</label>
-        <input class="form-control text-uppercase" id="cf_ente" name="codice_fiscale" maxlength="16" value="<?= $e($ci['codice_fiscale']) ?>"></div>
-      <div class="col-md-3"><label class="form-label" for="firmatario">Firma sulle ricevute</label>
+      <div class="col-md-6"><label class="form-label" for="firmatario">Firma sulle ricevute</label>
         <input class="form-control" id="firmatario" name="firmatario" maxlength="150" value="<?= $e($ci['firmatario']) ?>"></div>
-      <div class="col-md-6"><label class="form-label" for="sede">Sede</label>
-        <input class="form-control" id="sede" name="sede" maxlength="255" value="<?= $e($ci['sede']) ?>"></div>
-      <div class="col-md-6"><label class="form-label" for="iscrizione_runts">Iscrizione al RUNTS</label>
-        <input class="form-control" id="iscrizione_runts" name="iscrizione_runts" maxlength="100" value="<?= $e($ci['iscrizione_runts']) ?>" placeholder="Es. Iscritta al RUNTS, rep. n. …"></div>
     </div>
     <fieldset class="mt-3"><legend class="form-label fs-6">Imposta di bollo sulle ricevute</legend>
       <div class="form-check"><input class="form-check-input" type="radio" name="regime_bollo" id="bollo-esente" value="esente"<?= $ci['regime_bollo'] === 'esente' ? ' checked' : '' ?>>

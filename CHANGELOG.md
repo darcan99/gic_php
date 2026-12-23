@@ -1,5 +1,27 @@
 # Cronologia
 
+## 0.28.0 — 2026-12-23
+
+**Dati associativi, quote e affiliazioni.** Dettagli in `docs/ANALISI.md` §34.
+
+- Nuova pagina «Dati associativi»: anagrafica dell'associazione (recapiti,
+  PEC, IBAN…), affiliazioni e tipologie di socio. La leggono tutti i soci, la
+  modificano admin e tesoriere. I dati si scrivono in un posto solo: ricevute,
+  rendiconti e convocazioni li prendono da lì.
+- **Tipologie di socio** configurabili, ognuna con la quota annuale; di serie
+  Ordinario, Giovane, Onorario. Zero vuol dire «quota non dovuta».
+- **Quote associative**: l'elenco dei soci con chi ha pagato e chi no; si
+  spuntano quelli che hanno pagato e ognuno ha la sua ricevuta e la sua entrata.
+- **Affiliazioni** del gruppo ad altri enti (SSI, federazioni…) con il costo
+  annuale. Registrare il pagamento scrive da sé l'uscita in prima nota.
+- La quota ha il suo anno: quella dell'anno prossimo si può incassare a
+  dicembre. In assemblea, con il voto legato alla quota, vota anche chi non la
+  deve.
+- Sulle ricevute codice fiscale e indirizzo del socio si compilano da soli.
+- **Materiale pianificato**: con «Registra come…» l'elenco non si perde più. La
+  consegna si apre con i pezzi già compilati e dice che cosa non basta.
+- Schema: `database/014_associazione.sql`, si applica da sé.
+
 ## 0.27.0 — 2026-12-23
 
 **Riconsegna in una volta sola.** Dettagli in `docs/ANALISI.md` §33.

@@ -17,7 +17,7 @@ declare(strict_types=1);
  *                  Niente finestre modali: i piccoli moduli si aprono con
  *                  <details>, che funziona senza JavaScript e con la CSP
  *                  che vieta gli script nella pagina.
- *  Versione .....: 0.25.0
+ *  Versione .....: 0.28.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -29,6 +29,7 @@ declare(strict_types=1);
  *  0.18.0 2026-12-17  D.Candela  Pulsante «Tesserino» per l'admin e per il socio stesso.
  *  0.19.0 2026-12-17  D.Candela  Riquadro «Documenti» collegati al socio (archivio).
  *  0.25.0 2026-12-23  D.Candela  Frecce al socio precedente e successivo; CSV di attività e uscite.
+ *  0.28.0 2026-12-23  D.Candela  Tipologia di socio.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -150,6 +151,7 @@ $e = static fn($v): string => Testo::esc($v === null ? null : (string) $v);
     <div class="d-flex flex-wrap gap-1">
       <?php if ($socio['codice_socio'] !== null): ?><span class="badge text-bg-primary" data-gic="codice-socio">n. <?= $e($socio['codice_socio']) ?></span><?php endif; ?>
       <?= $socio['attivo'] ? '<span class="badge text-bg-success">attivo</span>' : '<span class="badge text-bg-secondary">non attivo</span>' ?>
+      <?php if ($socio['tipologia'] !== null): ?><span class="badge text-bg-light border" data-gic="tipologia"><?= $e(mb_strtolower($socio['tipologia'])) ?></span><?php endif; ?>
       <?php if ($socio['anno_di_associazione'] !== null): ?><span class="badge text-bg-light border">socio dal <?= (int) $socio['anno_di_associazione'] ?></span><?php endif; ?>
       <?php if ($admin && $socio['ruolo'] !== null): ?><span class="badge text-bg-light border">utenza: <?= $e(Utenti::RUOLI[$socio['ruolo']] ?? $socio['ruolo']) ?></span><?php endif; ?>
       <?php if ($admin && $socio['magazziniere_attivo'] !== null): ?><span class="badge text-bg-light border">magazziniere<?= $socio['magazziniere_attivo'] ? '' : ' (non attivo)' ?></span><?php endif; ?>

@@ -13,7 +13,7 @@ declare(strict_types=1);
  *                  Uso (mai su un database di produzione):
  *                    php strumenti/prova_schema.php HOST PORTA UTENTE [PASSWORD]
  *                  L'utente deve poter creare ed eliminare database.
- *  Versione .....: 0.24.0
+ *  Versione .....: 0.28.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -30,6 +30,7 @@ declare(strict_types=1);
  *  0.21.0 2026-12-17  D.Candela  Vincoli di 011_drive.sql.
  *  0.23.0 2026-12-23  D.Candela  012_relazioni.sql.
  *  0.24.0 2026-12-23  D.Candela  013_tesoriere.sql.
+ *  0.28.0 2026-12-23  D.Candela  014_associazione.sql.
  * ============================================================================
  */
 
@@ -425,6 +426,18 @@ try {
         $pdo->query($istruzione)->fetchAll();
     }
     deve_valere($pdo, 'gestisce la contabilità solo il ruolo Tesoriere', 'SELECT GROUP_CONCAT(nome) FROM organi_ruoli WHERE contabilita = 1', 'Tesoriere', $esito);
+    echo "\nDati associativi (014_associazione.sql)\n";
+    $sociPrima = (int) $pdo->query('SELECT COUNT(*) FROM soci')->fetchColumn();
+    $sql = preg_replace('/^\s*--.*$/m', '', file_get_contents(__DIR__ . '/../database/014_associazione.sql'));
+    foreach (array_filter(array_map('trim', preg_split('/;\s*\R/', $sql))) as $istruzione) {
+        $pdo->query($istruzione)->fetchAll();
+    }
+    deve_valere($pdo, '60 tabelle; tre tipologie', "SELECT CONCAT((SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()), '-', (SELECT COUNT(*) FROM tipologie_socio))", '60-3', $esito);
+    deve_valere($pdo, 'i soci che c\'erano diventano ordinari', 'SELECT COUNT(*) FROM soci WHERE id_tipologia = 1', (string) $sociPrima, $esito);
+    deve_valere($pdo, 'le ricevute delle quote hanno l\'anno; le altre no', "SELECT COUNT(*) FROM ricevute WHERE (tipo = 'quota') <> (anno_quota <=> anno)", '0', $esito);
+    deve_fallire($pdo, 'quota negativa', "INSERT INTO tipologie_socio (nome, quota) VALUES ('X', -1)", $esito);
+    deve_fallire($pdo, 'una tipologia con dei soci non si cancella', 'DELETE FROM tipologie_socio WHERE id_tipologia = 1', $esito);
+    deve_fallire($pdo, 'due affiliazioni allo stesso ente', "INSERT INTO affiliazioni (sigla, nome) VALUES ('SSI', 'A'), ('SSI', 'B')", $esito);
 } finally {
     $pdo->exec("DROP DATABASE IF EXISTS `$nomeDb`");
 }

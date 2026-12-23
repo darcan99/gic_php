@@ -10,7 +10,7 @@ declare(strict_types=1);
  *
  *                  Ogni sezione ha il suo modulo e la sua «azione»; dopo il
  *                  salvataggio si torna alla stessa sezione (ancora #…).
- *  Versione .....: 0.24.0
+ *  Versione .....: 0.28.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -26,6 +26,7 @@ declare(strict_types=1);
  *  0.22.0 2026-12-17  D.Candela  Sezione «Backup completo»: pacchetto unico, ripristino, ripristina.php.
  *  0.23.0 2026-12-23  D.Candela  Interruttore «Ognuno modifica solo le proprie relazioni».
  *  0.24.0 2026-12-23  D.Candela  Il modulo delle ricevute sta in app/view/impostazioni-ricevute.php, in comune con la contabilità.
+ *  0.28.0 2026-12-23  D.Candela  I dati dell'associazione hanno la loro pagina.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -87,7 +88,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $sezione = 'contabilita';
                 $bozzaConti = $_POST;
                 Ricevute::salvaImpostazioni($_POST);
-                Auth::messaggio('successo', 'Dati per la contabilità e le ricevute salvati.');
+                Auth::messaggio('successo', 'Impostazioni delle ricevute salvate.');
                 break;
             case 'autocertificazioni':
                 $sezione = 'autocertificazioni';
@@ -284,7 +285,7 @@ $intestazione = static fn(string $icona, string $titolo, string $testo): string 
 
 <?php $ci = is_array($bozzaConti) && $sezioneErrore === 'contabilita' ? $bozzaConti + Ricevute::impostazioni() : Ricevute::impostazioni(); ?>
 <section id="contabilita" class="card card-body mb-4">
-  <?= $intestazione('bi-receipt', 'Contabilità e ricevute', 'Dati dell\'associazione da stampare sulle ricevute e sul rendiconto, e regime dell\'imposta di bollo. Valgono per le ricevute emesse da ora in poi: quelle già emesse restano come sono.') ?>
+  <?= $intestazione('bi-receipt', 'Contabilità e ricevute', 'Firma e regime dell\'imposta di bollo. Valgono per le ricevute emesse da ora in poi: quelle già emesse restano come sono.') ?>
   <?= $avviso('contabilita') ?>
   <?php $ciAzione = 'configurazione'; require GIC_ROOT . '/app/view/impostazioni-ricevute.php'; ?>
 </section>

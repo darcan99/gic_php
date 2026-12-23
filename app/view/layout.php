@@ -12,7 +12,7 @@ declare(strict_types=1);
  *
  *                  Il collegamento al sorgente non è un ornamento: la AGPL
  *                  chiede di offrirlo a chi usa l'applicativo in rete.
- *  Versione .....: 0.20.0
+ *  Versione .....: 0.28.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -34,6 +34,7 @@ declare(strict_types=1);
  *  0.16.0 2026-12-17  D.Candela  La Contabilità nel menu di tutti (in lettura per i soci).
  *  0.19.0 2026-12-17  D.Candela  Voce «Archivio documenti» nel gruppo Associazione.
  *  0.20.0 2026-12-17  D.Candela  Gruppo «Scuola» nel menu: corsi, istruttori, allievi.
+ *  0.28.0 2026-12-23  D.Candela  Voci «Dati associativi» e «Quote associative».
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -67,7 +68,10 @@ if ($utente !== null && !$utente['deve_cambiare_password']) {
     if (Scuola::haRuolo()) {
         $gruppi['Scuola']['allievi'] = ['Allievi', 'bi-people-fill'];
     }
-    $gruppi['Associazione'] = [];
+    $gruppi['Associazione'] = ['associazione' => ['Dati associativi', 'bi-building']];
+    if (Permessi::isContabile()) {
+        $gruppi['Associazione']['quote'] = ['Quote associative', 'bi-cash-stack'];
+    }
     if (Soci::paginaVisibile()) {
         $gruppi['Associazione']['soci'] = ['Soci', 'bi-people'];
     }

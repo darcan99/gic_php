@@ -13,7 +13,7 @@ declare(strict_types=1);
  *
  *                  Uso:
  *                    php prove/prova-contabilita.php RADICE_WEB URL_RADICE DB_HOST DB_PORTA DB_UTENTE [DB_PASSWORD]
- *  Versione .....: 0.24.0
+ *  Versione .....: 0.28.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -30,6 +30,7 @@ declare(strict_types=1);
  *  0.21.0 2026-12-17  D.Candela  56 tabelle: la simulazione della 0.9.0 toglie anche lo specchio su Drive.
  *  0.23.0 2026-12-23  D.Candela  La simulazione della 0.9.0 toglie anche relazioni_solo_proprie.
  *  0.24.0 2026-12-23  D.Candela  La simulazione della 0.9.0 toglie gli organi con la loro spunta «contabilita».
+ *  0.28.0 2026-12-23  D.Candela  60 tabelle; i dati dell'ente si salvano in Associazione.
  * ============================================================================
  */
 
@@ -78,9 +79,12 @@ try {
     $oggi = date('Y-m-d');
 
     echo "\n1. Schema\n";
-    verifica((int) $uno("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = '$sigla'") === 56, 'installazione nuova: 56 tabelle, contabilità, rimborsi, organi, email, tesseramenti, archivio, scuola e Drive compresi', $esito);
+    verifica((int) $uno("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = '$sigla'") === 60, 'installazione nuova: 60 tabelle, contabilità, rimborsi, organi, email, tesseramenti, archivio, scuola e Drive compresi', $esito);
     verifica($uno('SELECT GROUP_CONCAT(nome ORDER BY id_conto) FROM contabilita_conti') === 'Cassa,Banca', '...con i conti Cassa e Banca', $esito);
     // Un database della 0.9.0: senza le tabelle nuove. Alla prima richiesta si aggiorna da sé.
+    $db->exec('DROP TABLE materiale_previsto, affiliazioni_pagamenti, affiliazioni');
+    $db->exec('ALTER TABLE soci DROP FOREIGN KEY soci_tipologia_fk, DROP COLUMN id_tipologia');
+    $db->exec('DROP TABLE tipologie_socio');
     $db->exec('ALTER TABLE configurazione_gruppo DROP COLUMN relazioni_solo_proprie');
     $db->exec('DROP TABLE drive_coda, drive_file, drive_cartelle, drive_impostazioni');
     $db->exec('DROP TABLE corsi_pagamenti, corsi_lezioni_istruttori, corsi_presenze, corsi_lezioni, corsi_iscritti, allievi, corsi_istruttori, corsi, scuola_qualifiche');
@@ -98,7 +102,7 @@ try {
     $db->exec('DROP TABLE ricevute, contabilita_movimenti, contabilita_conti, contabilita_impostazioni');
     $db->exec('UPDATE configurazione_gruppo SET avvio_completato = 1');
     $r = $admin->get('index.php?p=login');
-    verifica($r['stato'] === 200 && (int) $uno("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = '$sigla'") === 56
+    verifica($r['stato'] === 200 && (int) $uno("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = '$sigla'") === 60
           && (int) $uno("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = '$sigla' AND table_name = 'materiale' AND column_name = 'anno_acquisto'") === 1,
         'database della 0.9.0: le tabelle si creano alla prima richiesta', $esito);
     $admin->post('index.php?p=login', ['email' => 'admin@prova.it', 'password' => 'Admin-Prova-1']);
@@ -110,14 +114,16 @@ try {
 
     echo "\n2. Configurazione e conti\n";
     $admin->get('index.php?p=configurazione');
-    $imp = ['azione' => 'contabilita', 'denominazione' => 'Gruppo Grotte Prova APS', 'codice_fiscale' => '12345', 'sede' => 'Via delle Grotte 1, Roma',
-            'iscrizione_runts' => 'RUNTS rep. 999', 'firmatario' => 'Il Tesoriere', 'regime_bollo' => 'dovuto',
+    $ente = ['denominazione' => 'Gruppo Grotte Prova APS', 'codice_fiscale' => '12345', 'sede' => 'Via delle Grotte 1, Roma', 'iscrizione_runts' => 'RUNTS rep. 999'];
+    $imp = ['azione' => 'contabilita', 'firmatario' => 'Il Tesoriere', 'regime_bollo' => 'dovuto',
             'dicitura_esenzione' => 'Esente da imposta di bollo ai sensi dell\'art. 82, comma 5, del D.Lgs. 117/2017.',
             'soglia_bollo' => '77,47', 'importo_bollo' => '2,00', 'bollo_virtuale' => '', 'testo_liberalita' => 'Erogazione liberale senza controprestazione.'];
-    $r = $admin->post('index.php?p=configurazione', $imp);
+    $r = $admin->post('index.php?p=associazione-modulo', $ente);
     verifica(str_contains(testo($r), 'codice fiscale dell\'ente non è valido') && str_contains($r['corpo'], 'value="Gruppo Grotte Prova APS"'), 'codice fiscale sbagliato: rifiutato, i campi restano', $esito);
-    $r = $admin->post('index.php?p=configurazione', ['codice_fiscale' => '97000000001'] + $imp);
-    verifica($r['location'] === 'index.php?p=configurazione#contabilita' && $uno('SELECT codice_fiscale FROM contabilita_impostazioni') === '97000000001', 'dati dell\'ente salvati', $esito, $r['location']);
+    $r = $admin->post('index.php?p=associazione-modulo', ['codice_fiscale' => '97000000001'] + $ente);
+    verifica($r['location'] === 'index.php?p=associazione' && $uno('SELECT codice_fiscale FROM contabilita_impostazioni') === '97000000001', 'dati dell\'ente salvati', $esito, $r['location']);
+    $r = $admin->post('index.php?p=configurazione', $imp);
+    verifica($r['location'] === 'index.php?p=configurazione#contabilita' && $uno('SELECT denominazione FROM contabilita_impostazioni') === 'Gruppo Grotte Prova APS', 'le impostazioni delle ricevute non toccano i dati dell\'ente', $esito, $r['location']);
 
     $admin->get('index.php?p=contabilita-conti');
     $r = $admin->post('index.php?p=contabilita-conti', ['id_conto' => '1', 'nome' => 'Cassa', 'tipo' => 'cassa', 'saldo_iniziale' => '-5', 'data_saldo_iniziale' => "$P-01-01", 'attivo' => '1']);

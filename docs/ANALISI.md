@@ -1511,3 +1511,29 @@ Prove: `prova-tesoriere.php` (36 verifiche).
   sul materiale vanno in «Materiale». Se la pagina non ha quella sezione
   compaiono in cima, come tutti gli altri.
 - Una riga già registrata si corregge come prima, con «Modifica».
+
+## 34. Dati associativi, quote, affiliazioni (0.28.0)
+
+| Codice | Regola |
+|---|---|
+| R-QUO-1 | Ogni socio ha una tipologia, e la tipologia ha la quota annuale. Vuota = importo da stabilire; zero = quota non dovuta. |
+| R-QUO-2 | La ricevuta di una quota dice a che anno si riferisce (`ricevute.anno_quota`), che può non essere quello del pagamento. |
+| R-QUO-3 | Le quote si incassano in blocco, tutte o nessuna; ogni socio ha la sua entrata e la sua ricevuta. |
+| R-QUO-4 | Una quota è pagata se c'è una ricevuta valida di quell'anno. Se la ricevuta è annullata ma l'entrata c'è ancora, non si incassa di nuovo: si rifà la ricevuta. |
+| R-AFF-1 | Un'affiliazione è attiva, in corso (domanda presentata) o cessata. Solo quelle attive hanno una quota da pagare. |
+| R-AFF-2 | Il pagamento di un anno è un'uscita della prima nota (voce U-A5), una per anno. Pagare una domanda in corso la rende attiva. |
+| R-AFF-3 | Eliminata l'uscita, l'anno torna da pagare. Un'affiliazione con pagamenti non si elimina: si segna cessata. |
+| R-MOV-6 | L'elenco del materiale di una voce pianificata passa all'attività o al progetto creato, meno quello che nel progetto c'è già. Ogni consegna lo scala; il resto si può scartare. |
+
+- **Affiliazioni e tesseramenti sono cose diverse**: `affiliazioni` riguarda
+  l'associazione, `enti` e `iscrizioni_enti` le tessere dei singoli soci.
+- **Nessun registro doppio**: chi ha pagato si ricava dalle ricevute, e
+  importo e data di un'affiliazione dalla prima nota.
+- **Importi cambiati**: una quota nuova vale per chi deve ancora pagare; le
+  ricevute già emesse restano com'erano. L'importo si può correggere socio per
+  socio al momento dell'incasso.
+- **Diritto di voto** (`voto_solo_quota`): conta l'anno della quota, e vota
+  anche chi ha una tipologia con quota zero.
+- **Importazione**: una copia più vecchia non ha tipologie né affiliazioni.
+  Restano quelle attuali, i soci prendono la prima tipologia e la quota ha
+  l'anno della ricevuta.

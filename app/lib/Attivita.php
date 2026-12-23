@@ -12,13 +12,14 @@ declare(strict_types=1);
  *                  Policy 1: leggere e scrivere è per ogni utente collegato,
  *                  come nell'originale. R-COMP-1: il compilatore è il socio
  *                  di chi crea la scheda e non cambia più.
- *  Versione .....: 0.23.0
+ *  Versione .....: 0.28.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.6.0  2026-12-16  D.Candela  Prima stesura.
  *  0.23.0 2026-12-23  D.Candela  Modifica, eliminazione e trasformazione solo a chi ha compilato l'attività e agli admin (R-REL-1).
+ *  0.28.0 2026-12-23  D.Candela  Trasformandola in uscita, il materiale previsto passa al progetto.
  * ============================================================================
  */
 
@@ -216,6 +217,8 @@ final class Attivita
                          $r['pezzi_consegnati'], $r['pezzi_restituiti']]);
                 }
             }
+            Movimentazione::prevedi('progetto', $idProgetto, array_map('intval', array_column(
+                Db::righe('SELECT codice_articolo, quantita FROM materiale_previsto WHERE id_attivita = ?', [$id]), 'quantita', 'codice_articolo')));
             Db::esegui('DELETE FROM attivita WHERE id_attivita = ?', [$id]);
             Movimentazione::verificaInGiro('progetto', $idProgetto);
             return $idProgetto;

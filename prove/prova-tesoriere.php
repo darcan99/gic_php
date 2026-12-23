@@ -9,12 +9,13 @@ declare(strict_types=1);
  *                  permesso nasce e finisce con la carica; prima nota,
  *                  ricevute, rimborsi anche propri, impostazioni, quote
  *                  dei corsi e spesa del materiale; niente di più.
- *  Versione .....: 0.24.0
+ *  Versione .....: 0.28.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.24.0 2026-12-23  D.Candela  Prima stesura.
+ *  0.28.0 2026-12-23  D.Candela  Quote, dati dell'associazione e affiliazioni.
  * ============================================================================
  *
  *  Uso: php prove/prova-tesoriere.php RADICE_WEB URL_RADICE DB_HOST DB_PORTA DB_UTENTE [DB_PASSWORD]
@@ -82,7 +83,7 @@ try {
     $ieri = date('Y-m-d', strtotime('-1 day'));
     $ruoloT = (int) $uno("SELECT id_ruolo FROM organi_ruoli WHERE nome = 'Tesoriere'");
     $stato = static fn(Browser $b, string $p): int => $b->get('index.php?p=' . $p)['stato'];
-    $riservate = ['contabilita-movimento&tipo=entrata', 'contabilita-conti', 'ricevute-csv', 'ricevuta-modulo', 'contabilita-impostazioni'];
+    $riservate = ['contabilita-movimento&tipo=entrata', 'contabilita-conti', 'ricevute-csv', 'ricevuta-modulo', 'contabilita-impostazioni', 'quote', 'associazione-modulo', 'affiliazione'];
     $tutteA = static fn(Browser $b, int $atteso): bool => array_filter($riservate, static fn(string $p): bool => $stato($b, $p) !== $atteso) === [];
     $mov = ['data' => $oggi, 'importo' => '100', 'voce' => 'E-A4', 'id_conto' => '1', 'descrizione' => 'Donazione', 'metodo' => 'contanti'];
 
@@ -133,14 +134,14 @@ try {
     verifica((int) $uno("SELECT annullata FROM ricevute WHERE id_ricevuta = '$r1'") === 1, '...e la annulla', $esito);
 
     echo "\n3. Impostazioni delle ricevute\n";
-    $imp = ['denominazione' => 'Gruppo del tesoriere', 'codice_fiscale' => '', 'firmatario' => 'La Tesoriera', 'sede' => 'Roma', 'iscrizione_runts' => '', 'regime_bollo' => 'esente',
+    $imp = ['firmatario' => 'La Tesoriera', 'regime_bollo' => 'esente',
             'dicitura_esenzione' => 'Esente', 'soglia_bollo' => '77,47', 'importo_bollo' => '2,00', 'bollo_virtuale' => '', 'testo_liberalita' => 'Testo', 'azione' => 'contabilita'];
     $r = $anna->get('index.php?p=contabilita-impostazioni');
     verifica(str_contains($r['corpo'], 'action="index.php?p=contabilita-impostazioni"') && str_contains($r['corpo'], 'name="regime_bollo"'), 'il modulo punta alla sua pagina', $esito);
     $r = $anna->post('index.php?p=contabilita-impostazioni', $imp);
-    verifica($r['stato'] === 302 && $uno('SELECT denominazione FROM contabilita_impostazioni') === 'Gruppo del tesoriere', 'si salvano', $esito, errore($r));
-    $r = $anna->post('index.php?p=contabilita-impostazioni', ['regime_bollo' => '', 'sede' => 'Milano'] + $imp);
-    verifica(errore($r) !== '' && str_contains($r['corpo'], 'value="Milano"') && $uno('SELECT sede FROM contabilita_impostazioni') === 'Roma', 'un errore non salva e non fa perdere quanto scritto', $esito);
+    verifica($r['stato'] === 302 && $uno('SELECT firmatario FROM contabilita_impostazioni') === 'La Tesoriera', 'si salvano', $esito, errore($r));
+    $r = $anna->post('index.php?p=contabilita-impostazioni', ['regime_bollo' => '', 'firmatario' => 'Un altro'] + $imp);
+    verifica(errore($r) !== '' && str_contains($r['corpo'], 'value="Un altro"') && $uno('SELECT firmatario FROM contabilita_impostazioni') === 'La Tesoriera', 'un errore non salva e non fa perdere quanto scritto', $esito);
     $luca->get('index.php?p=home');
     verifica($luca->post('index.php?p=contabilita-impostazioni', $imp)['stato'] === 403, 'un socio: 403', $esito);
 

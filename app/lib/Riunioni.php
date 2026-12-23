@@ -34,7 +34,7 @@ declare(strict_types=1);
  *                             riunioni convocate, agli aventi diritto con
  *                             l'indirizzo; di norma solo a chi non l'ha
  *                             ancora ricevuta.
- *  Versione .....: 0.19.0
+ *  Versione .....: 0.28.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -42,6 +42,7 @@ declare(strict_types=1);
  *  0.13.0 2026-12-17  D.Candela  Prima stesura.
  *  0.14.0 2026-12-17  D.Candela  Invio della convocazione per email ai soci con l'indirizzo (R-RIU-7).
  *  0.19.0 2026-12-17  D.Candela  Una riunione con documenti in archivio non si elimina (R-ARCH-6).
+ *  0.28.0 2026-12-23  D.Candela  Diritto di voto: conta l'anno della quota, e vota anche chi non deve versarla.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -183,7 +184,8 @@ final class Riunioni
         }
         $imp ??= Organi::impostazioni();
         $quota = $imp['voto_solo_quota']
-            ? " AND EXISTS (SELECT 1 FROM ricevute q WHERE q.id_socio = s.id_socio AND q.tipo = 'quota' AND q.annullata = 0 AND q.anno = " . (int) substr($data, 0, 4) . ')'
+            ? " AND (EXISTS (SELECT 1 FROM ricevute q WHERE q.id_socio = s.id_socio AND q.annullata = 0 AND q.anno_quota = " . (int) substr($data, 0, 4) . ')
+                    OR EXISTS (SELECT 1 FROM tipologie_socio t WHERE t.id_tipologia = s.id_tipologia AND t.quota = 0))'
             : '';
         return Db::righe("SELECT s.id_socio, s.label_socio AS nome FROM soci s WHERE s.attivo = 1$quota ORDER BY s.label_socio");
     }

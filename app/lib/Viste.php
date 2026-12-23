@@ -14,7 +14,7 @@ declare(strict_types=1);
  *                  caselle di spunta per i soci e un campo «uno per riga»
  *                  per gli ospiti, al posto del menu con ricerca
  *                  dell'originale.
- *  Versione .....: 0.27.0
+ *  Versione .....: 0.28.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -22,6 +22,7 @@ declare(strict_types=1);
  *  0.6.0  2026-12-16  D.Candela  Prima stesura.
  *  0.26.0 2026-12-23  D.Candela  Materiale: «Consegna materiale» con più articoli; il trasferimento unico è già aperto.
  *  0.27.0 2026-12-23  D.Candela  Un pulsante «Riconsegna di …» per socio, accanto a «Consegna materiale».
+ *  0.28.0 2026-12-23  D.Candela  Materiale previsto nella sezione Materiale.
  * ============================================================================
  */
 
@@ -227,6 +228,14 @@ final class Viste
             $html .= '<a class="btn btn-sm btn-primary" href="' . $base . '&amp;dest=' . self::esc(rawurlencode($idDest)) . '"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> Consegna materiale</a>';
         }
         $html .= '</div></div>' . self::messaggi('materiale');
+        $previsto = Movimentazione::previsto($tipo, $idDest);
+        if ($previsto !== []) {
+            $html .= '<div class="alert alert-info d-flex flex-wrap justify-content-between align-items-start gap-2" data-gic="previsto"><div><strong>Da portare, secondo la pianificazione:</strong> '
+                . self::esc(implode('; ', array_map(static fn(array $p): string => $p['quantita'] . ' × ' . ($p['label_articolo'] ?: $p['codice_articolo']), $previsto))) . '.'
+                . ($puo ? ' «Consegna materiale» si apre con l\'elenco già compilato.' : '') . '</div>'
+                . ($puo ? '<form method="post" action="' . $base . '&amp;dest=' . self::esc(rawurlencode($idDest)) . '">' . Auth::campoToken()
+                    . '<button class="btn btn-sm btn-outline-secondary" type="submit" name="azione" value="scarta-previsto">Non serve più</button></form>' : '') . '</div>';
+        }
 
         $riepilogo = Movimentazione::riepilogo($tipo, $idDest);
         $chi = $tipo === 'attivita' ? 'questa attività' : 'questo progetto';

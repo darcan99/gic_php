@@ -25,7 +25,7 @@ declare(strict_types=1);
  *
  *                  Leggere è per tutti; scrivere richiede il permesso
  *                  «movimentazione» (policy 18–33).
- *  Versione .....: 0.27.0
+ *  Versione .....: 0.28.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -34,6 +34,7 @@ declare(strict_types=1);
  *  0.25.0 2026-12-23  D.Candela  destinazioni() e consegna(): consegna diretta dalla scheda dell'articolo (R-MOV-3).
  *  0.26.0 2026-12-23  D.Candela  consegnaMolti(): più articoli in una volta allo stesso socio (R-MOV-4).
  *  0.27.0 2026-12-23  D.Candela  riconsegnaMolti(): tutto il materiale di un socio in una volta (R-MOV-5).
+ *  0.28.0 2026-12-23  D.Candela  Materiale previsto dalla pianificazione (R-MOV-6).
  * ============================================================================
  */
 
@@ -359,8 +360,46 @@ final class Movimentazione
                 throw new RegolaEccezione('Trasferimento non trovato.');
             }
             self::perOgni($pezzi, static fn(string $codice, string $n) => self::salvaConsegna($tipo, $idTrasf, null, $codice, $n, $data));
+            // R-MOV-6: quello che è uscito non è più da portare.
+            foreach ($pezzi as $codice => $n) {
+                Db::esegui("DELETE FROM materiale_previsto WHERE {$c['padre']} = ? AND codice_articolo = ? AND quantita <= ?", [$idDest, (string) $codice, (int) $n]);
+                Db::esegui("UPDATE materiale_previsto SET quantita = quantita - ? WHERE {$c['padre']} = ? AND codice_articolo = ?", [(int) $n, $idDest, (string) $codice]);
+            }
         });
         return count($pezzi);
+    }
+
+    // --------------------------------------------- materiale previsto (R-MOV-6)
+
+    /** Quello che la pianificazione diceva di portare e non è ancora uscito. @return list<array<string,mixed>> */
+    public static function previsto(string $tipo, string $idDest): array
+    {
+        Permessi::esigiAccesso();
+        $c = self::cfg($tipo);
+        return Db::righe("SELECT p.codice_articolo, p.quantita, m.label_articolo, m.disponibilita, m.rottamato FROM materiale_previsto p
+                             JOIN (" . Magazzino::sqlArticoli() . ") m ON m.codice_articolo = p.codice_articolo
+                            WHERE p.{$c['padre']} = ? ORDER BY m.label_articolo, p.codice_articolo", [$idDest]);
+    }
+
+    /** Aggiunge del materiale previsto; se l'articolo c'è già, le quantità si sommano. @param array<string,int> $pezzi */
+    public static function prevedi(string $tipo, string $idDest, array $pezzi): void
+    {
+        Permessi::esigiAccesso();
+        $c = self::cfg($tipo);
+        foreach ($pezzi as $codice => $n) {
+            if ($n > 0) {
+                Db::esegui("INSERT INTO materiale_previsto (id_riga, {$c['padre']}, codice_articolo, quantita) VALUES (?, ?, ?, ?)
+                            ON DUPLICATE KEY UPDATE quantita = quantita + VALUES(quantita)", [Testo::uuid(), $idDest, (string) $codice, $n]);
+            }
+        }
+    }
+
+    /** «Non serve più». */
+    public static function scartaPrevisto(string $tipo, string $idDest): void
+    {
+        Permessi::esigi('movimentazione');
+        $c = self::cfg($tipo);
+        Db::esegui("DELETE FROM materiale_previsto WHERE {$c['padre']} = ?", [$idDest]);
     }
 
     /**

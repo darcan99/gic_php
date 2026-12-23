@@ -24,7 +24,7 @@ declare(strict_types=1);
  *                    R-RIC-5  il bollo e i dati dell'ente si fissano
  *                             all'emissione, secondo la Configurazione di
  *                             quel momento.
- *  Versione .....: 0.24.0
+ *  Versione .....: 0.28.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -32,6 +32,7 @@ declare(strict_types=1);
  *  0.10.0  2026-12-17  D.Candela  Prima stesura.
  *  0.16.0 2026-12-17  D.Candela  Chi non è admin vede solo le ricevute intestate a sé (elenco, scheda, stampa).
  *  0.24.0 2026-12-23  D.Candela  Ricevute e loro impostazioni anche al tesoriere (R-TES-1).
+ *  0.28.0 2026-12-23  D.Candela  Anno della quota (R-QUO-2); codice fiscale e indirizzo dalla scheda del socio; i dati dell'ente si salvano in Associazione.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -60,7 +61,8 @@ final class Ricevute
     }
 
     /**
-     * Salva dati dell'ente e regime del bollo (dalla Configurazione).
+     * Salva la firma e il regime del bollo. I dati dell'associazione stanno
+     * in un posto solo: Associazione::salvaDati().
      *
      * @param array<string,mixed> $d
      * @throws RegolaEccezione
@@ -72,17 +74,12 @@ final class Ricevute
         if (!in_array($regime, ['esente', 'dovuto'], true)) {
             throw new RegolaEccezione('Scegli il regime del bollo.');
         }
-        $cf = self::codiceFiscale($d['codice_fiscale'] ?? '', 'dell\'ente') ?? '';
         $dicitura = Campi::testo($d['dicitura_esenzione'] ?? '', 255, 'Dicitura di esenzione') ?? '';
         if ($regime === 'esente' && $dicitura === '') {
             throw new RegolaEccezione('Con l\'esenzione serve la dicitura da stampare sulle ricevute.');
         }
-        Db::esegui('UPDATE contabilita_impostazioni SET denominazione = ?, codice_fiscale = ?, sede = ?, iscrizione_runts = ?, firmatario = ?,
+        Db::esegui('UPDATE contabilita_impostazioni SET firmatario = ?,
                         regime_bollo = ?, dicitura_esenzione = ?, soglia_bollo = ?, importo_bollo = ?, bollo_virtuale = ?, testo_liberalita = ? WHERE id = 1', [
-            Campi::testo($d['denominazione'] ?? '', 200, 'Denominazione') ?? '',
-            $cf,
-            Campi::testo($d['sede'] ?? '', 255, 'Sede') ?? '',
-            Campi::testo($d['iscrizione_runts'] ?? '', 100, 'Iscrizione al RUNTS') ?? '',
             Campi::testo($d['firmatario'] ?? '', 150, 'Firma') ?? '',
             $regime,
             $dicitura,
@@ -221,6 +218,13 @@ final class Ricevute
             ?? throw new RegolaEccezione('Scrivi da chi è stata ricevuta la somma.');
         $cf = self::codiceFiscale($d['codice_fiscale'] ?? '', 'di chi versa');
         $indirizzo = Campi::testo($d['indirizzo'] ?? '', 255, 'Indirizzo');
+        if ($socio !== null && $intestatario === $nomeSocio) {
+            // Paga il socio stesso: codice fiscale e indirizzo lasciati vuoti si prendono dalla sua scheda.
+            $r = Db::riga("SELECT codice_fiscale, NULLIF(CONCAT_WS(', ', indirizzo, NULLIF(CONCAT_WS(' ', cap, comune, CONCAT('(', provincia, ')')), '')), '') AS indirizzo
+                            FROM soci_riservati WHERE id_socio = ?", [$socio]);
+            $cf ??= $r['codice_fiscale'] ?? null;
+            $indirizzo ??= isset($r['indirizzo']) ? mb_substr($r['indirizzo'], 0, 255) : null;
+        }
         $causale = Campi::testo($d['causale'] ?? '', 255, 'Causale') ?? throw new RegolaEccezione('La causale è obbligatoria.');
         if ($tipo === 'quota' && $socio === null) {
             throw new RegolaEccezione('Una quota associativa la versa un socio: sceglilo dall\'elenco.');
@@ -258,6 +262,8 @@ final class Ricevute
                 throw new RegolaEccezione('Una ricevuta attesta una somma già ricevuta: la data non può essere futura.');
             }
             $anno = (int) substr($data, 0, 4);
+            // R-QUO-2: l'anno della quota, se non è indicato, è quello del pagamento.
+            $annoQuota = $tipo === 'quota' ? Quote::anno($d['anno_quota'] ?? '', $anno) : null;
             // R-RIC-1/2: si blocca l'ultima ricevuta dell'anno; la chiave
             // unica (anno, numero) ferma comunque due emissioni simultanee.
             $ultima = Db::riga('SELECT numero, data FROM ricevute WHERE anno = ? ORDER BY numero DESC LIMIT 1 FOR UPDATE', [$anno]);
@@ -277,10 +283,10 @@ final class Ricevute
                 'testo_liberalita' => $tipo === 'liberalita' ? $imp['testo_liberalita'] : null,
             ];
             $id = Testo::uuid();
-            Db::esegui('INSERT INTO ricevute (id_ricevuta, anno, numero, data, tipo, id_movimento, id_socio, intestatario, codice_fiscale, indirizzo,
+            Db::esegui('INSERT INTO ricevute (id_ricevuta, anno, numero, data, tipo, anno_quota, id_movimento, id_socio, intestatario, codice_fiscale, indirizzo,
                             importo, causale, metodo, bollo, testo_bollo, dati_ente, creata_il)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP())',
-                [$id, $anno, $numero, $data, $tipo, $idMovimento, $socio, $intestatario, $cf, $indirizzo, $m['importo'], $causale, $metodo,
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP())',
+                [$id, $anno, $numero, $data, $tipo, $annoQuota, $idMovimento, $socio, $intestatario, $cf, $indirizzo, $m['importo'], $causale, $metodo,
                  $bollo, $testoBollo, json_encode($ente, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)]);
             return $id;
         });

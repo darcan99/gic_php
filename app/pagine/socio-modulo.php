@@ -11,19 +11,20 @@ declare(strict_types=1);
  *
  *                  Dopo un nuovo socio si propone di creargli l'utenza,
  *                  come faceva l'originale; la si crea dalla pagina Utenze.
- *  Versione .....: 0.15.0
+ *  Versione .....: 0.28.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.3.0  2026-12-16  D.Candela  Prima stesura.
  *  0.15.0 2026-12-17  D.Candela  Codice socio, nascita, codice fiscale, residenza.
+ *  0.28.0 2026-12-23  D.Candela  Tipologia di socio.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
 
 $id = isset($_GET['id']) && ctype_digit((string) $_GET['id']) ? (int) $_GET['id'] : null;
-$campi = ['codice_socio' => '', 'nome' => '', 'cognome' => '', 'anno_di_associazione' => '', 'attivo' => '1', 'forza_cf' => '']
+$campi = ['codice_socio' => '', 'nome' => '', 'cognome' => '', 'anno_di_associazione' => '', 'attivo' => '1', 'id_tipologia' => '', 'forza_cf' => '']
        + array_fill_keys(Soci::CAMPI_RISERVATI, '');
 $errore = '';
 
@@ -41,6 +42,7 @@ if ($id !== null) {
     $campi['forza_cf'] = '';
 } else {
     $campi['codice_socio'] = Soci::prossimoCodice();
+    $campi['id_tipologia'] = (string) Associazione::tipologiaDiSerie();
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -85,7 +87,11 @@ $v = static fn(string $c): string => Testo::esc($campi[$c]);
       <input class="form-control" id="nome" name="nome" required maxlength="100" value="<?= $v('nome') ?>"></div>
     <div class="col-sm-4"><label class="form-label" for="cognome">Cognome <span class="text-danger">*</span></label>
       <input class="form-control" id="cognome" name="cognome" required maxlength="100" value="<?= $v('cognome') ?>"></div>
-    <div class="col-sm-6"><label class="form-label" for="anno">Anno di associazione</label>
+    <div class="col-sm-3"><label class="form-label" for="id_tipologia">Tipologia</label>
+      <select class="form-select" id="id_tipologia" name="id_tipologia">
+        <?php foreach (Associazione::tipologie() as $t): ?><option value="<?= (int) $t['id_tipologia'] ?>"<?= (string) $t['id_tipologia'] === $campi['id_tipologia'] ? ' selected' : '' ?>><?= Testo::esc($t['nome']) ?></option><?php endforeach; ?>
+      </select><div class="form-text">Decide la quota annuale.</div></div>
+    <div class="col-sm-3"><label class="form-label" for="anno">Anno di associazione</label>
       <input class="form-control" id="anno" name="anno_di_associazione" inputmode="numeric" placeholder="Es. 2015"
              value="<?= $v('anno_di_associazione') ?>"></div>
     <div class="col-sm-6">

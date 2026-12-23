@@ -11,7 +11,7 @@ declare(strict_types=1);
  *
  *                  Pagine via querystring e non URL riscritti: niente
  *                  mod_rewrite, quindi funziona su qualunque hosting.
- *  Versione .....: 0.27.0
+ *  Versione .....: 0.28.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -37,6 +37,7 @@ declare(strict_types=1);
  *  0.24.0 2026-12-23  D.Candela  Accesso «contabile» (admin e tesoriere) per le pagine della contabilità; impostazioni delle ricevute.
  *  0.25.0 2026-12-23  D.Candela  Rotte consegna-articolo e socio-csv.
  *  0.27.0 2026-12-23  D.Candela  Rotta riconsegna.
+ *  0.28.0 2026-12-23  D.Candela  Rotte quote, associazione, associazione-modulo e affiliazione.
  * ============================================================================
  */
 
@@ -113,6 +114,10 @@ $pagine = [
     'ricevuta'        => ['file' => 'ricevuta.php',        'accesso' => 'utente',  'titolo' => 'Ricevuta', 'menu' => 'contabilita'],
     'ricevuta-modulo' => ['file' => 'ricevuta-modulo.php', 'accesso' => 'contabile',  'titolo' => 'Nuova ricevuta', 'menu' => 'contabilita'],
     'ricevuta-stampa' => ['file' => 'ricevuta-stampa.php', 'accesso' => 'utente',  'titolo' => 'Ricevuta', 'grezza' => true],
+    'quote'           => ['file' => 'quote.php',           'accesso' => 'contabile', 'titolo' => 'Quote associative'],
+    'associazione'    => ['file' => 'associazione.php',    'accesso' => 'utente', 'titolo' => 'Dati associativi'],
+    'associazione-modulo' => ['file' => 'associazione-modulo.php', 'accesso' => 'contabile', 'titolo' => 'Dati dell\'associazione', 'menu' => 'associazione'],
+    'affiliazione'    => ['file' => 'affiliazione.php',    'accesso' => 'contabile', 'titolo' => 'Affiliazione', 'menu' => 'associazione'],
     'tesseramenti'    => ['file' => 'tesseramenti.php',    'accesso' => 'admin',  'titolo' => 'Tesseramenti'],
     'tesseramenti-csv' => ['file' => 'tesseramenti-csv.php', 'accesso' => 'admin', 'titolo' => 'Tesseramenti', 'grezza' => true],
     'tesseramenti-stampa' => ['file' => 'tesseramenti-stampa.php', 'accesso' => 'admin', 'titolo' => 'Tesseramenti', 'grezza' => true],

@@ -32,11 +32,12 @@ con ripristino (anche su un server nuovo).
 
 | Parte | Stato |
 | --- | --- |
-| Schema MySQL (`database/001_installazione.sql`, `002_contabilita.sql`, `003_rimborsi.sql`, `004_autocertificazioni.sql`, `005_organi.sql`, `006_email.sql`, `007_anagrafica.sql`, `008_magazzino.sql`, `009_archivio.sql`, `010_scuola.sql`, `011_drive.sql`, `012_relazioni.sql`, `013_tesoriere.sql`) | fatto, 185 prove |
+| Schema MySQL (`database/001_installazione.sql`, `002_contabilita.sql`, `003_rimborsi.sql`, `004_autocertificazioni.sql`, `005_organi.sql`, `006_email.sql`, `007_anagrafica.sql`, `008_magazzino.sql`, `009_archivio.sql`, `010_scuola.sql`, `011_drive.sql`, `012_relazioni.sql`, `013_tesoriere.sql`, `014_associazione.sql`) | fatto, 191 prove |
 | Mappa delle regole dell'originale (`docs/ANALISI.md`) | fatta |
 | Installazione dal browser | fatta |
 | Accesso, utenze e permessi | fatto, 70 prove via HTTP |
 | Soci e periodi di attività | fatto, 85 prove via HTTP |
+| Dati associativi, tipologie di socio con la quota, incasso delle quote in blocco, affiliazioni del gruppo ad altri enti | fatti, 51 prove via HTTP; non c'è nell'originale |
 | Tesoriere: la contabilità a chi ne ha la carica | fatto, 36 prove via HTTP |
 | Attività, progetti e uscite, con i partecipanti | fatto, 96 prove via HTTP (con la movimentazione e chi può modificare) |
 | Pianificazione delle uscite | fatta, 59 prove via HTTP |
@@ -72,7 +73,8 @@ la 0.19.0 l'archivio documenti, `database/009_archivio.sql`; la 0.20.0 la
 scuola di speleologia, `database/010_scuola.sql`; la 0.21.0 lo specchio su
 Google Drive, `database/011_drive.sql`; la 0.23.0 chi può modificare le
 relazioni, `database/012_relazioni.sql`; la 0.24.0 il tesoriere,
-`database/013_tesoriere.sql`): non
+`database/013_tesoriere.sql`; la 0.28.0 tipologie di socio, affiliazioni e
+materiale previsto, `database/014_associazione.sql`): non
 serve phpMyAdmin. Prima di aggiornare conviene scaricare una copia di
 sicurezza da Configurazione. Le foto dei soci (`dati/foto`) non sono nella
 copia di sicurezza: si salvano copiando la cartella `dati/`.

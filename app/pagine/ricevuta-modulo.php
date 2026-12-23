@@ -8,13 +8,14 @@ declare(strict_types=1);
  *  Descrizione ..: Emissione di una ricevuta. Senza ?movimento registra
  *                  anche l'entrata nella prima nota; con ?movimento= la
  *                  ricevuta è per un'entrata già registrata.
- *  Versione .....: 0.24.0
+ *  Versione .....: 0.28.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.10.0  2026-12-17  D.Candela  Prima stesura.
  *  0.24.0 2026-12-23  D.Candela  Il collegamento porta alle impostazioni delle ricevute.
+ *  0.28.0 2026-12-23  D.Candela  Anno della quota; rimando alla pagina delle quote.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -31,7 +32,9 @@ if ($mov !== null && $mov['id_ricevuta'] !== null) {
     exit;
 }
 $errore = '';
-$v = ['tipo' => 'quota', 'id_socio' => (string) ($mov['id_socio'] ?? ''), 'intestatario' => (string) ($mov['controparte'] ?? ''), 'codice_fiscale' => '',
+// Se la ricevuta di questa entrata è stata annullata, la nuova riparte dallo stesso anno di quota.
+$annoQuota = $mov === null ? null : Db::valore('SELECT MAX(anno_quota) FROM ricevute WHERE id_movimento = ?', [$idMov]);
+$v = ['anno_quota' => (string) ($annoQuota ?? substr($mov['data'] ?? date('Y-m-d'), 0, 4)), 'tipo' => 'quota', 'id_socio' => (string) ($mov['id_socio'] ?? ''), 'intestatario' => (string) ($mov['controparte'] ?? ''), 'codice_fiscale' => '',
       'indirizzo' => '', 'causale' => (string) ($mov['descrizione'] ?? ''), 'data' => date('Y-m-d'), 'importo' => '', 'id_conto' => '1',
       'metodo' => (string) ($mov['metodo'] ?? ''), 'voce' => ''];
 if ($mov !== null) {
@@ -65,6 +68,7 @@ $regola = $imp['regime_bollo'] === 'esente'
 <h1 class="h3 mb-1">Nuova ricevuta</h1>
 <p class="text-secondary small mb-3" data-gic="prossimo">Sarà la n. <b><?= Ricevute::prossimoNumero($anno) ?>/<?= $anno ?></b> se la data resta nel <?= $anno ?>. <?= $e($regola) ?>
   <a href="index.php?p=contabilita-impostazioni">Cambia le impostazioni</a>.</p>
+<?php if ($mov === null): ?><p class="small">Per le quote annuali c'è <a href="index.php?p=quote">Quote associative</a>: si incassano tutte insieme, senza riscrivere importo e causale.</p><?php endif; ?>
 <?php if ($errore !== ''): ?><div class="alert alert-danger" role="alert" data-gic="errore"><?= $e($errore) ?></div><?php endif; ?>
 
 <form method="post" action="index.php?p=ricevuta-modulo<?= $idMov !== null ? '&amp;movimento=' . $e(rawurlencode($idMov)) : '' ?>" class="card card-body" style="max-width: 48rem">
@@ -82,13 +86,15 @@ $regola = $imp['regime_bollo'] === 'esente'
       </select><div class="form-text">Obbligatorio per una quota associativa.</div></div>
     <div class="col-sm-6"><label class="form-label" for="intestatario">Ricevuta da</label>
       <input class="form-control" id="intestatario" name="intestatario" maxlength="200" value="<?= $e($v['intestatario']) ?>">
-      <div class="form-text">Se scegli un socio e lasci vuoto, si usa il suo nome.</div></div>
+      <div class="form-text">Vuoto: si usano nome, codice fiscale e indirizzo del socio scelto.</div></div>
     <div class="col-sm-5"><label class="form-label" for="codice_fiscale">Codice fiscale</label>
       <input class="form-control text-uppercase" id="codice_fiscale" name="codice_fiscale" maxlength="16" value="<?= $e($v['codice_fiscale']) ?>">
       <div class="form-text">Serve a chi dona per detrarre o dedurre l'erogazione.</div></div>
     <div class="col-sm-7"><label class="form-label" for="indirizzo">Indirizzo</label>
       <input class="form-control" id="indirizzo" name="indirizzo" maxlength="255" value="<?= $e($v['indirizzo']) ?>"></div>
-    <div class="col-12"><label class="form-label" for="causale">Causale</label>
+    <div class="col-sm-3"><label class="form-label" for="anno_quota">Quota dell'anno</label>
+      <input class="form-control" id="anno_quota" name="anno_quota" inputmode="numeric" maxlength="4" value="<?= $e($v['anno_quota']) ?>"><div class="form-text">Solo per le quote.</div></div>
+    <div class="col-sm-9"><label class="form-label" for="causale">Causale</label>
       <input class="form-control" id="causale" name="causale" maxlength="255" required value="<?= $e($v['causale']) ?>" placeholder="Es. Quota associativa anno <?= date('Y') ?>"></div>
     <?php if ($mov !== null): ?>
     <div class="col-12"><div class="alert alert-light border mb-0" data-gic="entrata">Entrata del <b><?= Viste::data($mov['data']) ?></b> · <b>€ <?= Contabilita::euro($mov['importo']) ?></b>

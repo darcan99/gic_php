@@ -20,13 +20,14 @@ declare(strict_types=1);
  *                  Come per attività e progetti (punto aperto 1 di
  *                  docs/ANALISI.md §7), chiunque sia collegato può
  *                  modificare ed eliminare ogni voce.
- *  Versione .....: 0.23.0
+ *  Versione .....: 0.28.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.9.0  2026-12-16  D.Candela  Prima stesura.
  *  0.23.0 2026-12-23  D.Candela  La trasformazione di una voce appena registrata non passa da R-REL-1.
+ *  0.28.0 2026-12-23  D.Candela  «Registra come…» conserva l'elenco del materiale (R-MOV-6).
  * ============================================================================
  */
 
@@ -381,6 +382,7 @@ final class Pianificazione
             if ($p === null) {
                 throw new RegolaEccezione('Voce non trovata: forse è già stata registrata.');
             }
+            $previsto = array_map('intval', array_column(Db::righe('SELECT codice_articolo, quantita FROM pianificazione_materiale WHERE id_pianificazione = ?', [$id]), 'quantita', 'codice_articolo'));
             $campi = static fn(string $s): array => [
                 "data_$s" => $d['data'] ?? '', "tipo_$s" => $d['tipo'] ?? '', "topos_$s" => $d['topos'] ?? '',
                 "descrizione_$s" => $d['descrizione'] ?? '', 'organizzatore' => $d['organizzatore'] ?? '',
@@ -414,6 +416,17 @@ final class Pianificazione
                 $msg = 'Registrata come attività.';
             } else {
                 throw new RegolaEccezione('Scegli come registrarla.');
+            }
+            // R-MOV-6: l'elenco del materiale passa alla scheda creata, meno quello che nel progetto c'è già.
+            if ($dest === 'attivita') {
+                Movimentazione::prevedi('attivita', $idAttivita, $previsto);
+            } else {
+                $idProgetto = $dest === 'uscita' ? (string) $p['id_progetto'] : $idProgetto;
+                $inLoco = self::inLoco($idProgetto);
+                foreach ($previsto as $codice => $n) {
+                    $previsto[$codice] = $n - ($inLoco[$codice] ?? 0);
+                }
+                Movimentazione::prevedi('progetto', $idProgetto, $previsto);
             }
             Db::esegui('DELETE FROM partecipanti WHERE id_pianificazione = ?', [$id]);
             Db::esegui('DELETE FROM pianificazione WHERE id_pianificazione = ?', [$id]);

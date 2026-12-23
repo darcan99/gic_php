@@ -11,12 +11,13 @@ declare(strict_types=1);
  *                  partono da quelli della voce e si correggono se è andata
  *                  diversamente. Alla conferma la voce si toglie e si apre la
  *                  scheda creata (lì si segna il materiale rimasto in giro).
- *  Versione .....: 0.9.0
+ *  Versione .....: 0.28.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.9.0  2026-12-16  D.Candela  Prima stesura.
+ *  0.28.0 2026-12-23  D.Candela  L'elenco del materiale passa alla scheda creata.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -32,7 +33,8 @@ $s = static fn(string $k): string => is_string($_POST[$k] ?? null) ? $_POST[$k] 
 $d = [
     'data' => $p['data_inizio'] ?? date('Y-m-d'), 'tipo' => (string) $p['tipo'], 'topos' => (string) $p['topos'],
     'descrizione' => (string) $p['descrizione'], 'organizzatore' => (string) $p['organizzatore'],
-    'note' => (string) $p['note'], 'link_allegati' => (string) $p['link_allegati'],
+    // L'altro materiale è testo libero: passa nelle note, o andrebbe perso.
+    'note' => trim($p['note'] . ($p['materiale_extra'] !== null ? "\nAltro materiale previsto: " . $p['materiale_extra'] : '')), 'link_allegati' => (string) $p['link_allegati'],
 ];
 $dest = $p['id_progetto'] !== null ? 'uscita' : 'attivita';
 $trasf = ['modo' => 'nuovo', 'titolo' => (string) ($p['topos'] ?: $p['tipo']), 'tipo' => (string) $p['tipo'], 'progetto' => ''];
@@ -114,7 +116,7 @@ if ($p['id_progetto'] === null) {
   </fieldset>
 
   <p class="small">I dati della pianificazione sono già compilati: correggili se è andata diversamente. Alla conferma la voce pianificata viene sostituita
-    da quella registrata e si apre la sua scheda, dove puoi segnare il materiale rimasto in giro. Se annulli, non cambia nulla.</p>
+    da quella registrata e si apre la sua scheda, con l'elenco del materiale pronto per la consegna. Se annulli, non cambia nulla.</p>
   <?php if ($p['data_fine'] !== null && $p['data_fine'] !== $p['data_inizio']): ?>
   <p class="small text-body-secondary">L'uscita pianificata dura più giorni: qui registri un solo giorno (quello di inizio o il principale).</p>
   <?php endif; ?>

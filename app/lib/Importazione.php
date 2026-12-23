@@ -32,7 +32,7 @@ declare(strict_types=1);
  *                  copia di sicurezza dei dati attuali; tutto in una
  *                  transazione con le chiavi esterne attive, quindi un
  *                  errore lascia i dati com'erano.
- *  Versione .....: 0.23.0
+ *  Versione .....: 0.28.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -47,6 +47,7 @@ declare(strict_types=1);
  *  0.20.0 2026-12-17  D.Candela  Scuola di speleologia: si importa se c'è nel file, altrimenti resta legata ai soci che ci sono ancora.
  *  0.21.0 2026-12-17  D.Candela  Le tabelle dello specchio su Drive non si importano.
  *  0.23.0 2026-12-23  D.Candela  Si importa anche l'impostazione su chi modifica le relazioni.
+ *  0.28.0 2026-12-23  D.Candela  Tipologie di socio, affiliazioni e materiale previsto.
  * ============================================================================
  */
 
@@ -58,8 +59,14 @@ final class Importazione
         'materiale', 'carico_scarico_magazzino', 'progetti', 'attivita', 'uscite_di_progetto',
         'pianificazione', 'pianificazione_materiale',
         'trasferimento_materiale_attivita', 'dettaglio_trasferimento_attivita',
-        'trasferimento_materiale_progetto', 'dettaglio_trasferimento_progetti',
+        'trasferimento_materiale_progetto', 'dettaglio_trasferimento_progetti', 'materiale_previsto',
     ];
+
+    /** Tipologie di socio (0.28.0): se il file non le ha restano quelle attuali, e i soci prendono la prima. */
+    public const TIPOLOGIE = ['tipologie_socio'];
+
+    /** Affiliazioni dell'associazione (0.28.0): se il file non le ha restano, ma i pagamenti seguono la prima nota. */
+    public const AFFILIAZIONI = ['affiliazioni', 'affiliazioni_pagamenti'];
 
     /**
      * La contabilità (0.10.0): si sostituisce solo se il file la contiene.
@@ -155,8 +162,9 @@ final class Importazione
         $t = $dati['tabelle'];
         $tabelle = [];
         $ignorate = [];
-        foreach ([...self::TABELLE, 'partecipanti', ...self::CONTABILITA, ...self::ORGANI, ...self::TESSERAMENTI, ...self::SCUOLA] as $nome) {
-            if ((in_array($nome, self::CONTABILITA, true) && !self::conContabilita($t)) || (in_array($nome, self::ORGANI, true) && !self::conOrgani($t))
+        foreach ([...self::TIPOLOGIE, ...self::TABELLE, 'partecipanti', ...self::AFFILIAZIONI, ...self::CONTABILITA, ...self::ORGANI, ...self::TESSERAMENTI, ...self::SCUOLA] as $nome) {
+            if ((in_array($nome, self::TIPOLOGIE, true) && !self::conTipologie($t)) || (in_array($nome, self::AFFILIAZIONI, true) && !self::conAffiliazioni($t))
+                || (in_array($nome, self::CONTABILITA, true) && !self::conContabilita($t)) || (in_array($nome, self::ORGANI, true) && !self::conOrgani($t))
                 || (in_array($nome, self::TESSERAMENTI, true) && !self::conTesseramenti($t)) || (in_array($nome, self::SCUOLA, true) && !self::conScuola($t))) {
                 continue;
             }
@@ -191,7 +199,7 @@ final class Importazione
         if ((int) Db::valore('SELECT COUNT(*) FROM documenti') > 0) {
             $avvisi[] = 'L\'archivio documenti non si importa: documenti e file attuali restano come sono.';
         }
-        $sconosciute = array_values(array_diff(array_keys($t), self::TABELLE, self::NON_DATI, self::CONTABILITA, self::ORGANI, self::TESSERAMENTI, self::SCUOLA));
+        $sconosciute = array_values(array_diff(array_keys($t), self::TIPOLOGIE, self::TABELLE, self::AFFILIAZIONI, self::NON_DATI, self::CONTABILITA, self::ORGANI, self::TESSERAMENTI, self::SCUOLA));
         if ($sconosciute !== []) {
             $avvisi[] = 'Tabelle del file che GIC-PHP non conosce e non importa: ' . implode(', ', $sconosciute) . '.';
         }
@@ -253,6 +261,12 @@ final class Importazione
                     Db::esegui("DELETE FROM `$nome`");
                 }
             }
+            $affiliazioni = self::conAffiliazioni($t);
+            if ($affiliazioni) {
+                foreach (array_reverse(self::AFFILIAZIONI) as $nome) {
+                    Db::esegui("DELETE FROM `$nome`");
+                }
+            }
             if ($contabilita) {
                 foreach (array_reverse(self::CONTABILITA) as $nome) {
                     Db::esegui("DELETE FROM `$nome`");
@@ -263,6 +277,10 @@ final class Importazione
                 Db::esegui("DELETE FROM `$nome`");
             }
             $contate = [];
+            if (self::conTipologie($t)) {
+                Db::esegui('DELETE FROM tipologie_socio');
+                $contate['tipologie_socio'] = self::caricaTabella('tipologie_socio', (array) $t['tipologie_socio']);
+            }
             $spese = [];
             foreach ((array) ($t['materiale'] ?? []) as $i => $r) {
                 if (!empty($r['id_movimento_acquisto'])) {
@@ -275,10 +293,20 @@ final class Importazione
             foreach (self::TABELLE as $nome) {
                 $contate[$nome] = self::caricaTabella($nome, (array) ($t[$nome] ?? []));
             }
+            Db::esegui('UPDATE soci SET id_tipologia = (SELECT MIN(id_tipologia) FROM tipologie_socio) WHERE id_tipologia IS NULL');
             $contate['partecipanti'] = self::caricaPartecipanti($t, $avvisi);
             self::caricaConfigurazione($t);
             if ($contabilita) {
                 foreach (self::CONTABILITA as $nome) {
+                    $contate[$nome] = self::caricaTabella($nome, (array) ($t[$nome] ?? []));
+                }
+            }
+            if ($contabilita) {
+                // I file prima della 0.28.0 non hanno l'anno della quota: era quello della ricevuta.
+                Db::esegui("UPDATE ricevute SET anno_quota = anno WHERE tipo = 'quota' AND anno_quota IS NULL");
+            }
+            if ($affiliazioni) {
+                foreach (self::AFFILIAZIONI as $nome) {
                     $contate[$nome] = self::caricaTabella($nome, (array) ($t[$nome] ?? []));
                 }
             }
@@ -398,6 +426,17 @@ final class Importazione
     private static function conContabilita(array $t): bool
     {
         return array_key_exists('ricevute', $t) && array_key_exists('contabilita_movimenti', $t);
+    }
+
+    private static function conTipologie(array $t): bool
+    {
+        return !empty($t['tipologie_socio']);
+    }
+
+    /** I pagamenti puntano alla prima nota: senza contabilità nel file non si possono riportare. */
+    private static function conAffiliazioni(array $t): bool
+    {
+        return array_key_exists('affiliazioni', $t) && self::conContabilita($t);
     }
 
     private static function conOrgani(array $t): bool
