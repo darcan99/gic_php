@@ -13,7 +13,7 @@ declare(strict_types=1);
  *                  automatico mentre si scrive. Senza JavaScript il modulo
  *                  funziona lo stesso: si vedono tutti i campi, e un codice
  *                  lasciato vuoto lo calcola il server con la stessa regola.
- *  Versione .....: 0.24.0
+ *  Versione .....: 0.31.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -21,6 +21,7 @@ declare(strict_types=1);
  *  0.4.0  2026-12-16  D.Candela  Prima stesura.
  *  0.11.0 2026-12-17  D.Candela  Anno di acquisto; per l'admin, la spesa d'acquisto.
  *  0.24.0 2026-12-23  D.Candela  Spesa d'acquisto anche al tesoriere.
+ *  0.31.0 2026-12-23  D.Candela  Pezzi e data del primo carico nello stesso modulo.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -29,6 +30,11 @@ Permessi::esigi('articoli');
 $codice = is_string($_GET['codice'] ?? null) && $_GET['codice'] !== '' ? $_GET['codice'] : null;
 $campi = ['codice_tipologia' => '', 'marca' => '', 'modello' => '', 'anno_fabbricazione' => '', 'anno_acquisto' => '', 'id_movimento_acquisto' => '', 'lunghezza_corda' => '',
           'tipo_ancoraggio' => '', 'forma_moschettone' => '', 'sicura_moschettone' => '', 'note' => '', 'codice_articolo' => ''];
+// I pezzi che entrano subito in magazzino: solo per un articolo nuovo, e per chi registra i carichi.
+$conPezzi = $codice === null && Permessi::ha('carico_scarico');
+if ($conPezzi) {
+    $campi += ['pezzi' => '', 'data_carico' => date('Y-m-d')];
+}
 $errore = '';
 
 if ($codice !== null) {
@@ -55,8 +61,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     try {
         if ($codice === null) {
-            $nuovo = Magazzino::creaArticolo($campi);
-            Auth::messaggio('successo', "Articolo $nuovo creato.");
+            ['codice' => $nuovo, 'pezzi' => $n] = Magazzino::creaConPezzi($campi);
+            Auth::messaggio('successo', "Articolo $nuovo creato" . ($n > 0 ? ', con ' . ($n === 1 ? '1 pezzo' : "$n pezzi") . ' in magazzino.' : '.'));
         } else {
             Magazzino::modificaArticolo($codice, $campi);
             $nuovo = $codice;
@@ -135,6 +141,14 @@ $azione = 'index.php?p=articolo-modulo' . ($codice !== null ? '&codice=' . rawur
           </div></div>
       </div>
     </div>
+
+    <?php if ($conPezzi): ?>
+    <div class="col-sm-6"><label class="form-label" for="pezzi">Pezzi da caricare in magazzino</label>
+      <input class="form-control" id="pezzi" name="pezzi" inputmode="numeric" placeholder="Es. 10" value="<?= $v('pezzi') ?>">
+      <div class="form-text">Vuoto se li carichi dopo, o se arrivano da un rimborso spese: in quel caso si caricano da soli.</div></div>
+    <div class="col-sm-6"><label class="form-label" for="data_carico">Data del carico</label>
+      <input class="form-control" type="date" id="data_carico" name="data_carico" value="<?= $v('data_carico') ?>"></div>
+    <?php endif; ?>
 
     <div class="col-12"><label class="form-label" for="note">Note</label>
       <textarea class="form-control" id="note" name="note" rows="2" placeholder="Note aggiuntive…"><?= $v('note') ?></textarea></div>

@@ -1,5 +1,13 @@
 # Cronologia
 
+## 0.31.0 — 2026-12-23
+
+- **Nuovo articolo già con i pezzi**: il modulo chiede anche quanti pezzi
+  entrano in magazzino e in che data, e registra da sé il primo carico. Il
+  campo si può lasciare vuoto, e lo vede solo chi può registrare i carichi.
+- Se l'articolo esiste già, il messaggio spiega che per altri pezzi basta un
+  carico dalla sua scheda.
+
 ## 0.30.0 — 2026-12-23
 
 - **Approva e rimborsa** in un solo passaggio dalla nota spese: si sceglie da

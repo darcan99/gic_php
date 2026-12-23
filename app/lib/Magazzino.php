@@ -18,7 +18,7 @@ declare(strict_types=1);
  *                  stesso, con un avviso, come nell'originale: chi rottama
  *                  il materiale lo sta guardando, il conteggio può essere
  *                  quello sbagliato.
- *  Versione .....: 0.26.0
+ *  Versione .....: 0.31.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -31,6 +31,7 @@ declare(strict_types=1);
  *  0.23.0 2026-12-23  D.Candela  rottama() e rimettiInUso(): «rottamato» si imposta dalla scheda dell'articolo (R-MAG-6).
  *  0.24.0 2026-12-23  D.Candela  La spesa d'acquisto anche al tesoriere, con collegaSpesa() (R-TES-4).
  *  0.26.0 2026-12-23  D.Candela  avvisaSeScaduto(): lo stesso avviso per tutte le consegne.
+ *  0.31.0 2026-12-23  D.Candela  creaConPezzi(): articolo e primo carico insieme (R-MAG-7).
  * ============================================================================
  */
 
@@ -271,11 +272,32 @@ final class Magazzino
             );
         } catch (PDOException $e) {
             if (($e->errorInfo[1] ?? 0) === 1062) {
-                throw new RegolaEccezione('Esiste già un articolo con questo codice: modificalo a mano o controlla i dati.');
+                throw new RegolaEccezione('Esiste già un articolo con questo codice. Se sono altri pezzi dello stesso articolo, registra un carico dalla sua scheda; altrimenti scrivi un codice diverso.');
             }
             throw $e;
         }
         return $codice;
+    }
+
+    /**
+     * R-MAG-7: l'articolo nuovo con il suo primo carico, tutto o niente.
+     * Senza pezzi (vuoto o zero) si crea solo l'articolo.
+     *
+     * @param array<string,mixed> $d dal modulo, con «pezzi» e «data_carico»
+     * @return array{codice:string,pezzi:int}
+     * @throws RegolaEccezione
+     */
+    public static function creaConPezzi(array $d): array
+    {
+        $pezzi = trim((string) ($d['pezzi'] ?? ''));
+        return Db::transazione(static function () use ($d, $pezzi): array {
+            $codice = self::creaArticolo($d);
+            if ($pezzi === '' || $pezzi === '0') {
+                return ['codice' => $codice, 'pezzi' => 0];
+            }
+            self::registraMovimento(null, 'Carico', $codice, $pezzi, (string) ($d['data_carico'] ?? ''));
+            return ['codice' => $codice, 'pezzi' => (int) $pezzi];
+        });
     }
 
     /**

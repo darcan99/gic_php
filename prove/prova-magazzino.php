@@ -13,7 +13,7 @@ declare(strict_types=1);
  *
  *                  Uso:
  *                    php prove/prova-magazzino.php RADICE_WEB URL_RADICE DB_HOST DB_PORTA DB_UTENTE [DB_PASSWORD]
- *  Versione .....: 0.23.0
+ *  Versione .....: 0.31.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -21,6 +21,7 @@ declare(strict_types=1);
  *  0.4.0  2026-12-16  D.Candela  Prima stesura.
  *  0.17.0 2026-12-17  D.Candela  Motivo degli scarichi (R-MAG-4) e scadenza degli articoli (R-MAG-5).
  *  0.23.0 2026-12-23  D.Candela  Rottamazione di un articolo (R-MAG-6).
+ *  0.31.0 2026-12-23  D.Candela  Articolo nuovo con i pezzi (R-MAG-7).
  * ============================================================================
  */
 
@@ -410,6 +411,28 @@ try {
     verifica($r['stato'] === 302 && $rot() === 0 && $giac() === 0, 'rimesso in uso; lo scarico resta', $esito);
     $r = $admin->post($url, ['azione' => 'rottama']);
     verifica($r['stato'] === 302 && $rot() === 1, 'senza giacenza si rottama senza motivo', $esito);
+    // ------------------------------------------------------------------
+    echo "\n10. Articolo nuovo con i pezzi (R-MAG-7)\n";
+    $con = ['codice_articolo' => 'NUOVO-1', 'codice_tipologia' => 'DPICSC', 'anno_fabbricazione' => date('Y'), 'pezzi' => '8', 'data_carico' => date('Y-m-d')] + $corda;
+    $c = static fn(string $cod): string => (string) $uno("SELECT CONCAT((SELECT COUNT(*) FROM materiale WHERE codice_articolo = '$cod'), ':', (SELECT COALESCE(SUM(numero_per_giacenza), 0) FROM carico_scarico_magazzino WHERE codice_articolo = '$cod'))");
+    $r = $admin->get('index.php?p=articolo-modulo');
+    verifica(str_contains($r['corpo'], 'name="pezzi"') && str_contains($r['corpo'], 'name="data_carico" value="' . date('Y-m-d') . '"'), 'il modulo chiede i pezzi, con la data di oggi', $esito);
+    $r = $admin->post('index.php?p=articolo-modulo', ['pezzi' => 'otto'] + $con);
+    verifica(str_contains(testo($r), 'numero di pezzi') && str_contains($r['corpo'], 'value="otto"') && $c('NUOVO-1') === '0:0', 'pezzi sbagliati: non si crea nemmeno l\'articolo, i campi restano', $esito, $c('NUOVO-1'));
+    $r = $admin->post('index.php?p=articolo-modulo', ['data_carico' => ''] + $con);
+    verifica(str_contains(testo($r), 'data è obbligatoria') && $c('NUOVO-1') === '0:0', 'pezzi senza data: idem', $esito);
+    $r = $admin->post('index.php?p=articolo-modulo', $con);
+    verifica(codiceDa($r) === 'NUOVO-1' && $c('NUOVO-1') === '1:8' && str_contains(testo($admin->get('index.php?p=articolo&codice=NUOVO-1')), 'creato, con 8 pezzi in magazzino'), 'articolo e carico insieme', $esito, $c('NUOVO-1'));
+    $r = $admin->post('index.php?p=articolo-modulo', $con);
+    verifica(str_contains(testo($r), 'registra un carico dalla sua scheda') && $c('NUOVO-1') === '1:8', 'articolo già presente: niente carico doppio', $esito);
+    $r = $admin->post('index.php?p=articolo-modulo', ['codice_articolo' => 'NUOVO-2', 'pezzi' => ''] + $con);
+    verifica($c('NUOVO-2') === '1:0', 'senza pezzi: solo l\'articolo', $esito);
+    verifica(!str_contains($admin->get('index.php?p=articolo-modulo&codice=NUOVO-1')['corpo'], 'name="pezzi"'), 'in modifica i pezzi non si chiedono', $esito);
+    $db->exec("UPDATE configurazione_permessi SET livello = 'tutti' WHERE chiave = 'articoli'");
+    $db->exec("UPDATE configurazione_permessi SET livello = 'admin' WHERE chiave = 'carico_scarico'");
+    $r = $anna->get('index.php?p=articolo-modulo');
+    $anna->post('index.php?p=articolo-modulo', ['codice_articolo' => 'NUOVO-3'] + $con);
+    verifica($r['stato'] === 200 && !str_contains($r['corpo'], 'name="pezzi"') && $c('NUOVO-3') === '1:0', 'chi non registra i carichi crea solo l\'articolo, anche forzando il campo', $esito, $c('NUOVO-3'));
 } finally {
     $server->exec("DROP DATABASE IF EXISTS `$sigla`");
     elimina($cartella);

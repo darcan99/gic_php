@@ -1553,3 +1553,10 @@ Prove: `prova-tesoriere.php` (36 verifiche).
   vede la riga.
 - **Riquadri vuoti**: spariscono se non riguardano chi guarda; appuntamenti e
   ultime attività restano e dicono che non c'è niente.
+
+## 36. Nuovo articolo con i pezzi (0.31.0)
+
+- **R-MAG-7** (`Magazzino::creaConPezzi()`): articolo e primo carico si
+  registrano insieme, tutto o niente. Pezzi vuoti o zero creano solo
+  l'articolo. Servono tutti e due i permessi, `articoli` e `carico_scarico`:
+  a chi ha solo il primo il modulo non mostra i pezzi.
