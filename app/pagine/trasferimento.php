@@ -57,7 +57,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
         if (($_POST['azione'] ?? '') === 'elimina' && $id !== null) {
             Movimentazione::eliminaTrasferimento($tipo, $id);
-            Auth::messaggio('successo', 'Trasferimento eliminato.');
+            Auth::messaggio('successo', 'Trasferimento eliminato.', 'materiale');
             header('Location: ' . $ritorno);
             exit;
         }
@@ -73,14 +73,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 throw new RegolaEccezione('Il modulo è arrivato incompleto: niente è stato registrato. Riprova con meno articoli.');
             }
             $n = Movimentazione::consegnaMolti($tipo, $dest, $aggiungi, (int) $socio, ctype_digit($magazziniere) ? (int) $magazziniere : null, $pezzi, $data);
-            Auth::messaggio('successo', $n === 1 ? 'Consegna registrata.' : "Consegna registrata: $n articoli.");
-            $scaduti = array_filter(array_keys($pezzi), static fn(int|string $cod): bool => Magazzino::avvisaSeScaduto((string) $cod));
-            // Con un avviso si apre dall'alto: scorrendo a «Materiale» non si vedrebbe.
-            header('Location: ' . ($scaduti !== [] ? strstr($ritorno, '#', true) : $ritorno));
+            Auth::messaggio('successo', $n === 1 ? 'Consegna registrata.' : "Consegna registrata: $n articoli.", 'materiale');
+            foreach (array_keys($pezzi) as $cod) {
+                Magazzino::avvisaSeScaduto((string) $cod);
+            }
+            header('Location: ' . $ritorno);
             exit;
         }
         Movimentazione::salvaTrasferimento($tipo, $dest, $id, (int) $socio, ctype_digit($magazziniere) ? (int) $magazziniere : null);
-        Auth::messaggio('successo', 'Trasferimento salvato.');
+        Auth::messaggio('successo', 'Trasferimento salvato.', 'materiale');
         header('Location: ' . $ritorno);
         exit;
     } catch (RegolaEccezione $ex) {

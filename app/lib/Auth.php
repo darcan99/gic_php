@@ -15,12 +15,13 @@ declare(strict_types=1);
  *                  e compra due cose: un'utenza revocata esce subito, e un
  *                  cambio di ruolo vale dalla richiesta successiva invece che
  *                  dal prossimo accesso.
- *  Versione .....: 0.2.0
+ *  Versione .....: 0.27.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.2.0  2026-12-16  D.Candela  Prima stesura.
+ *  0.27.0 2026-12-23  D.Candela  I messaggi possono indicare la sezione della pagina in cui mostrarli.
  * ============================================================================
  */
 
@@ -246,20 +247,35 @@ final class Auth
 
     // ----------------------------------------------------------------- messaggi
 
-    /** @param string $tipo successo | avviso | errore | info */
-    public static function messaggio(string $tipo, string $testo): void
+    /**
+     * @param string $tipo successo | avviso | errore | info
+     * @param string $dove la sezione che lo mostra (es. «materiale»); se la pagina non ce l'ha, o vuoto, in cima
+     */
+    public static function messaggio(string $tipo, string $testo, string $dove = ''): void
     {
         if (session_status() === PHP_SESSION_ACTIVE) {
-            $_SESSION[self::K_MESSAGGI][] = ['tipo' => $tipo, 'testo' => $testo];
+            $_SESSION[self::K_MESSAGGI][] = ['tipo' => $tipo, 'testo' => $testo, 'dove' => $dove];
         }
     }
 
-    /** @return array<int,array{tipo:string,testo:string}> */
-    public static function messaggi(): array
+    /**
+     * Li toglie dalla coda. Con $dove solo quelli di quella sezione: la pagina
+     * si compone prima della cornice, che poi mostra in cima tutti gli altri.
+     *
+     * @return array<int,array{tipo:string,testo:string}>
+     */
+    public static function messaggi(?string $dove = null): array
     {
         $m = $_SESSION[self::K_MESSAGGI] ?? [];
-        unset($_SESSION[self::K_MESSAGGI]);
-        return is_array($m) ? $m : [];
+        $m = is_array($m) ? $m : [];
+        $miei = $dove === null ? $m : array_filter($m, static fn(array $x): bool => ($x['dove'] ?? '') === $dove);
+        $resto = array_values(array_diff_key($m, $miei));
+        if ($resto === []) {
+            unset($_SESSION[self::K_MESSAGGI]);
+        } else {
+            $_SESSION[self::K_MESSAGGI] = $resto;
+        }
+        return array_values($miei);
     }
 
     // ------------------------------------------------------------------ interni

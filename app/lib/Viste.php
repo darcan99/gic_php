@@ -14,13 +14,14 @@ declare(strict_types=1);
  *                  caselle di spunta per i soci e un campo «uno per riga»
  *                  per gli ospiti, al posto del menu con ricerca
  *                  dell'originale.
- *  Versione .....: 0.26.0
+ *  Versione .....: 0.27.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.6.0  2026-12-16  D.Candela  Prima stesura.
  *  0.26.0 2026-12-23  D.Candela  Materiale: «Consegna materiale» con più articoli; il trasferimento unico è già aperto.
+ *  0.27.0 2026-12-23  D.Candela  Un pulsante «Riconsegna di …» per socio, accanto a «Consegna materiale».
  * ============================================================================
  */
 
@@ -182,6 +183,17 @@ final class Viste
         return '<div class="d-flex gap-2">' . $link($vicine[0], 'Precedente', true) . $link($vicine[1], 'Successiva', false) . '</div>';
     }
 
+    /** I messaggi in attesa: tutti, o quelli di una sezione (vedi Auth::messaggi). */
+    public static function messaggi(?string $dove = null): string
+    {
+        $html = '';
+        foreach (Auth::messaggi($dove) as $m) {
+            $classe = ['successo' => 'success', 'avviso' => 'warning', 'errore' => 'danger'][$m['tipo']] ?? 'info';
+            $html .= '<div class="alert alert-' . $classe . '" role="alert">' . self::esc($m['testo']) . '</div>';
+        }
+        return $html;
+    }
+
     /** Il link ad allegati, se c'è. */
     public static function allegati(?string $link): string
     {
@@ -199,14 +211,22 @@ final class Viste
         $base = 'index.php?p=trasferimento&amp;tipo=' . $tipo;
         $righe = Movimentazione::righe($tipo, $idDest);
         $html = '<section id="materiale" class="mt-4"><div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">'
-            . '<h2 class="h5 mb-0">Materiale <span class="badge text-bg-light border">' . count($righe) . ' movimenti</span></h2><div class="d-flex gap-2">';
+            . '<h2 class="h5 mb-0">Materiale <span class="badge text-bg-light border">' . count($righe) . ' movimenti</span></h2><div class="d-flex flex-wrap gap-2">';
         if ($righe !== []) {
             $html .= '<a class="btn btn-sm btn-outline-secondary" href="index.php?p=materiale-csv&amp;tipo=' . $tipo . '&amp;id=' . self::esc(rawurlencode($idDest)) . '"><i class="bi bi-filetype-csv" aria-hidden="true"></i> Esporta CSV</a>';
         }
+        $trasferimenti = Movimentazione::trasferimenti($tipo, $idDest);
         if ($puo) {
+            // Un pulsante per ogni socio che ha ancora materiale: la riconsegna sta accanto alla consegna.
+            foreach (array_column($trasferimenti, null, 'id_socio') as $t) {
+                $n = $t['id_socio'] === null ? 0 : array_sum(Movimentazione::inGiroSocio($tipo, $idDest, (int) $t['id_socio']));
+                if ($n > 0) {
+                    $html .= '<a class="btn btn-sm btn-success" data-riconsegna="' . (int) $t['id_socio'] . '" href="index.php?p=riconsegna&amp;tipo=' . $tipo . '&amp;trasf=' . self::esc(rawurlencode($t['id'])) . '"><i class="bi bi-box-arrow-in-left" aria-hidden="true"></i> Riconsegna di ' . self::esc($t['socio']) . ' (' . $n . ')</a>';
+                }
+            }
             $html .= '<a class="btn btn-sm btn-primary" href="' . $base . '&amp;dest=' . self::esc(rawurlencode($idDest)) . '"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> Consegna materiale</a>';
         }
-        $html .= '</div></div>';
+        $html .= '</div></div>' . self::messaggi('materiale');
 
         $riepilogo = Movimentazione::riepilogo($tipo, $idDest);
         $chi = $tipo === 'attivita' ? 'questa attività' : 'questo progetto';
@@ -227,21 +247,14 @@ final class Viste
         }
         $html .= '</tbody></table></div>';
 
-        $trasferimenti = Movimentazione::trasferimenti($tipo, $idDest);
         foreach ($trasferimenti as $t) {
-            $giro = $t['id_socio'] === null ? [] : Movimentazione::inGiroSocio($tipo, $idDest, (int) $t['id_socio']);
             $url = $base . '&amp;id=' . self::esc(rawurlencode($t['id']));
             $html .= '<details class="card mb-2" data-trasferimento="' . self::esc($t['id']) . '"' . (count($trasferimenti) === 1 ? ' open' : '') . '><summary class="card-header d-flex flex-wrap justify-content-between gap-2">'
                 . '<span><strong>' . self::esc($t['socio'] ?? '—') . '</strong> <span class="small text-secondary">· magazziniere: ' . self::esc($t['magazziniere'] ?? '—') . '</span></span>'
                 . '<span class="small text-secondary">' . count($t['righe']) . (count($t['righe']) === 1 ? ' movimento' : ' movimenti')
                 . ' · consegnati ' . $t['consegnati'] . ' · riconsegnati ' . $t['riconsegnati'] . '</span></summary><div class="card-body">';
             if ($puo) {
-                $riga = 'index.php?p=riga-materiale&amp;tipo=' . $tipo . '&amp;trasf=' . self::esc(rawurlencode($t['id']));
                 $html .= '<div class="d-flex flex-wrap gap-2 mb-2"><a class="btn btn-sm btn-outline-primary" href="' . $base . '&amp;trasf=' . self::esc(rawurlencode($t['id'])) . '">+ Altri articoli</a>';
-                foreach ($giro as $cod => $n) {
-                    $html .= '<a class="btn btn-sm btn-outline-success" href="' . $riga . '&amp;riconsegna=1&amp;articolo=' . self::esc(rawurlencode((string) $cod)) . '">Riconsegna '
-                        . self::esc((string) $cod) . ' (' . $n . ')</a>';
-                }
                 $html .= '<a class="btn btn-sm btn-outline-secondary ms-auto" href="' . $url . '">Modifica o elimina il trasferimento</a></div>';
             }
             if ($t['righe'] === []) {

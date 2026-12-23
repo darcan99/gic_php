@@ -12,7 +12,7 @@ declare(strict_types=1);
  *
  *                  Uso:
  *                    php prove/prova-attivita-progetti.php RADICE_WEB URL_RADICE DB_HOST DB_PORTA DB_UTENTE [DB_PASSWORD]
- *  Versione .....: 0.26.0
+ *  Versione .....: 0.27.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -22,6 +22,7 @@ declare(strict_types=1);
  *  0.25.0 2026-12-23  D.Candela  Consegna diretta dalla scheda articolo (R-MOV-3).
  *  0.25.1 2026-12-23  D.Candela  Avviso sugli articoli scaduti nella consegna da attività e progetti.
  *  0.26.0 2026-12-23  D.Candela  Consegna di più articoli in una volta (R-MOV-4).
+ *  0.27.0 2026-12-23  D.Candela  Riconsegna di tutto il materiale in una volta (R-MOV-5).
  * ============================================================================
  */
 
@@ -417,8 +418,10 @@ try {
         $t = testo($admin->get($riga));
         verifica(str_contains($t, 'CASCO-02 (disponibili: 1) · SCADUTO (fine 2022)'), "$tipo: l'elenco segna gli articoli scaduti", $esito);
         $r = $admin->post($riga, $dati);
-        verifica($r['stato'] === 302 && !str_contains($r['location'], '#') && str_contains(testo($admin->get($r['location'])), 'è scaduto (fine 2022)'),
-            '...la consegna si registra, con un avviso in cima alla pagina', $esito, $r['location']);
+        $c = $admin->get($r['location'])['corpo'];
+        verifica($r['stato'] === 302 && substr_count($c, 'è scaduto (fine 2022)') === 1 && strpos($c, 'è scaduto (fine 2022)') > (int) strpos($c, 'id="materiale"'),
+            '...la consegna si registra, con un avviso nella sezione Materiale, dove la pagina si ferma', $esito, $r['location']);
+        verifica(!str_contains($admin->get($r['location'])['corpo'], 'è scaduto (fine 2022)'), '...e una volta sola', $esito);
         $r = $admin->post($riga . '&riconsegna=1', $dati + ['id_magazziniere' => '50']);
         verifica($r['stato'] === 302 && !str_contains(testo($admin->get($r['location'])), 'è scaduto (fine'), '...la riconsegna non avvisa', $esito);
     }
@@ -483,6 +486,38 @@ try {
     verifica($admin->get('index.php?p=trasferimento&tipo=attivita&trasf=inesistente')['stato'] === 404, 'trasferimento inesistente: 404', $esito);
     $sara->get('index.php?p=home');
     verifica($sara->get($ag)['stato'] === 403 && $sara->post($ag, ['pezzi' => ['M-A' => '1'], 'data' => '2026-06-02', 'completo' => '1'])['stato'] === 403 && $righeM() === 5, 'senza permesso «movimentazione»: 403', $esito);
+
+    // ------------------------------------------------------------------
+    echo "\n11. Riconsegna in una volta (R-MOV-5)\n";
+    // Sara (4) ha in giro 3 M-A, 1 M-B e 1 «77»; Anna (2) 1 M-A.
+    $giroM = static fn(int $socio): int => (int) $uno("SELECT COALESCE(SUM(numero_per_in_giro), 0) FROM dettaglio_trasferimento_attivita d
+        JOIN trasferimento_materiale_attivita t USING (id_trasferimento_materiale_attivita) WHERE t.id_attivita = 'molti' AND t.id_socio = $socio");
+    $rc = 'index.php?p=riconsegna&tipo=attivita&trasf=' . $tm;
+    $r = $admin->get($schedaM);
+    verifica(str_contains(testo($r), 'Riconsegna di Neri, Sara (5)') && str_contains(testo($r), 'Riconsegna di Bianchi, Anna (1)') && substr_count($r['corpo'], 'data-riconsegna="') === 2,
+        'un pulsante per ogni socio con materiale in giro, accanto a «Consegna materiale»', $esito);
+    $r = $admin->get($rc);
+    verifica(preg_match('/name="pezzi\[M-A\]"[^>]*value="3"/', $r['corpo']) === 1 && preg_match('/name="pezzi\[77\]"[^>]*value="1"/', $r['corpo']) === 1 && str_contains(testo($r), 'Neri, Sara'),
+        'i pezzi in giro sono già compilati, solo quelli del socio', $esito);
+    $q = ['id_magazziniere' => '50', 'data' => '2026-06-05'];
+    $r = $admin->post($rc, ['pezzi' => ['M-A' => '4', 'M-B' => '1', '77' => '1']] + $q);
+    verifica(str_contains(testo($r), '(M-A): Puoi riconsegnare al massimo 3 pezzi') && $giroM(4) === 5, 'oltre l\'in giro: si dice quale articolo e non si registra niente', $esito);
+    $r = $admin->post($rc, ['pezzi' => ['M-A' => '', 'M-B' => '0']] + $q);
+    verifica(str_contains(testo($r), 'almeno un articolo') && $giroM(4) === 5, 'tutto vuoto: rifiutata', $esito);
+    $r = $admin->post($rc, ['pezzi' => ['CASCO-02' => '1', 'M-A' => '1']] + $q);
+    verifica(str_contains(testo($r), 'non ha pezzi di questo articolo') && $giroM(4) === 5, 'un articolo che il socio non ha: rifiutata per intero', $esito);
+    verifica($sara->get($rc)['stato'] === 403 && $sara->post($rc, ['pezzi' => ['M-A' => '1']] + $q)['stato'] === 403 && $giroM(4) === 5, 'senza permesso «movimentazione»: 403', $esito);
+    $admin->get($rc);
+    $r = $admin->post($rc, ['pezzi' => ['M-A' => '2', 'M-B' => '', '77' => '1']] + $q);
+    verifica($r['stato'] === 302 && $giroM(4) === 2 && str_contains(testo($admin->get($schedaM)), 'Riconsegna registrata: 2 articoli. Restano in giro 2 pezzi.'), 'riconsegna parziale: si dice quanto resta in giro', $esito);
+    $r = $admin->get($rc);
+    verifica(preg_match('/name="pezzi\[M-A\]"[^>]*value="1"/', $r['corpo']) === 1 && !str_contains($r['corpo'], 'pezzi[77]'), '...la volta dopo si propone solo il resto', $esito);
+    $prima = $trasfM();
+    $r = $admin->post($rc, ['pezzi' => ['M-A' => '1', 'M-B' => '1'], 'id_magazziniere' => ''] + $q);
+    verifica($giroM(4) === 0 && $trasfM() === $prima + 1 && str_contains(testo($admin->get($schedaM)), 'Il socio ha restituito tutto'), 'tutto restituito; chi riceve è un altro: un trasferimento solo in più', $esito);
+    verifica(substr_count($admin->get($schedaM)['corpo'], 'data-riconsegna="') === 1, 'chi ha restituito tutto non ha più il pulsante', $esito);
+    verifica($giroM(2) === 1 && str_contains(testo($admin->get($rc)), 'non ha materiale in giro'), 'il materiale dell\'altro socio non si tocca', $esito);
+    verifica($admin->get('index.php?p=riconsegna&tipo=attivita&trasf=inesistente')['stato'] === 404, 'trasferimento inesistente: 404', $esito);
 } finally {
     $server->exec("DROP DATABASE IF EXISTS `$sigla`");
     elimina($cartella);

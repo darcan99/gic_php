@@ -25,7 +25,7 @@ declare(strict_types=1);
  *
  *                  Leggere è per tutti; scrivere richiede il permesso
  *                  «movimentazione» (policy 18–33).
- *  Versione .....: 0.26.0
+ *  Versione .....: 0.27.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -33,6 +33,7 @@ declare(strict_types=1);
  *  0.6.0  2026-12-16  D.Candela  Prima stesura.
  *  0.25.0 2026-12-23  D.Candela  destinazioni() e consegna(): consegna diretta dalla scheda dell'articolo (R-MOV-3).
  *  0.26.0 2026-12-23  D.Candela  consegnaMolti(): più articoli in una volta allo stesso socio (R-MOV-4).
+ *  0.27.0 2026-12-23  D.Candela  riconsegnaMolti(): tutto il materiale di un socio in una volta (R-MOV-5).
  * ============================================================================
  */
 
@@ -346,11 +347,7 @@ final class Movimentazione
     public static function consegnaMolti(string $tipo, string $idDest, ?string $idTrasf, int $idSocio, ?int $idMagazziniere, array $pezzi, string $data): int
     {
         Permessi::esigi('movimentazione');
-        $pezzi = self::scelti($pezzi);
-        if ($pezzi === []) {
-            throw new RegolaEccezione('Indica i pezzi di almeno un articolo.');
-        }
-        ksort($pezzi, SORT_STRING); // sempre lo stesso ordine di blocco: due consegne insieme non si incrociano
+        $pezzi = self::almenoUno($pezzi);
         $c = self::cfg($tipo);
         Db::transazione(static function () use ($c, $tipo, $idDest, $idTrasf, $idSocio, $idMagazziniere, $pezzi, $data): void {
             self::bloccaDestinazione($tipo, $idDest);
@@ -361,15 +358,50 @@ final class Movimentazione
             } elseif (self::padreDi($tipo, $idTrasf) !== $idDest) {
                 throw new RegolaEccezione('Trasferimento non trovato.');
             }
-            foreach ($pezzi as $codice => $n) {
-                try {
-                    self::salvaConsegna($tipo, $idTrasf, null, (string) $codice, $n, $data);
-                } catch (RegolaEccezione $e) {
-                    throw count($pezzi) === 1 ? $e : new RegolaEccezione((Magazzino::articolo((string) $codice)['label_articolo'] ?? $codice) . " ($codice): " . $e->getMessage());
-                }
-            }
+            self::perOgni($pezzi, static fn(string $codice, string $n) => self::salvaConsegna($tipo, $idTrasf, null, $codice, $n, $data));
         });
         return count($pezzi);
+    }
+
+    /**
+     * R-MOV-5: un socio riconsegna più articoli in una volta, o tutti o
+     * nessuno. $idTrasf è uno qualunque dei suoi trasferimenti nella
+     * destinazione; per ogni articolo vale R-MOV-2.
+     *
+     * @param array<int|string,string> $pezzi codice articolo => pezzi (vuoto o 0: non riconsegnato)
+     * @return int quanti articoli riconsegnati
+     */
+    public static function riconsegnaMolti(string $tipo, string $idTrasf, array $pezzi, string $data, ?int $magRiceve): int
+    {
+        Permessi::esigi('movimentazione');
+        $pezzi = self::almenoUno($pezzi);
+        Db::transazione(static function () use ($tipo, $idTrasf, $pezzi, $data, $magRiceve): void {
+            self::perOgni($pezzi, static fn(string $codice, string $n) => self::salvaRiconsegna($tipo, $idTrasf, null, $codice, $n, $data, $magRiceve));
+        });
+        return count($pezzi);
+    }
+
+    /** @param array<int|string,mixed> $pezzi @return array<int|string,string> gli articoli scelti, in ordine di codice */
+    private static function almenoUno(array $pezzi): array
+    {
+        $pezzi = self::scelti($pezzi);
+        if ($pezzi === []) {
+            throw new RegolaEccezione('Indica i pezzi di almeno un articolo.');
+        }
+        ksort($pezzi, SORT_STRING); // sempre lo stesso ordine di blocco: due registrazioni insieme non si incrociano
+        return $pezzi;
+    }
+
+    /** Con più articoli l'errore dice quale non va. @param array<int|string,string> $pezzi */
+    private static function perOgni(array $pezzi, callable $registra): void
+    {
+        foreach ($pezzi as $codice => $n) {
+            try {
+                $registra((string) $codice, $n);
+            } catch (RegolaEccezione $e) {
+                throw count($pezzi) === 1 ? $e : new RegolaEccezione((Magazzino::articolo((string) $codice)['label_articolo'] ?? $codice) . " ($codice): " . $e->getMessage());
+            }
+        }
     }
 
     /**

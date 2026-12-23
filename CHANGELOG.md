@@ -1,5 +1,19 @@
 # Cronologia
 
+## 0.27.0 — 2026-12-23
+
+**Riconsegna in una volta sola.** Dettagli in `docs/ANALISI.md` §33.
+
+- Accanto a «Consegna materiale» c'è un pulsante «Riconsegna di …» per ogni
+  socio che ha ancora materiale. Mostra tutto quello che il socio ha ancora in giro
+  in quell'attività o progetto, con i **pezzi già compilati**: se è tornato
+  tutto basta confermare, altrimenti si corregge il numero.
+- Dopo il salvataggio si legge se il socio ha restituito tutto o quanti
+  pezzi restano in giro. I messaggi sul materiale ora compaiono nella sezione
+  Materiale, dove la pagina si ferma: prima restavano fuori vista, in cima.
+- Sostituisce i pulsanti «Riconsegna …», uno per articolo.
+- Nessuna modifica allo schema.
+
 ## 0.26.0 — 2026-12-23
 
 **Consegna di più articoli in una volta.** Dettagli in `docs/ANALISI.md` §32.

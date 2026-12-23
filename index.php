@@ -11,7 +11,7 @@ declare(strict_types=1);
  *
  *                  Pagine via querystring e non URL riscritti: niente
  *                  mod_rewrite, quindi funziona su qualunque hosting.
- *  Versione .....: 0.25.0
+ *  Versione .....: 0.27.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -36,6 +36,7 @@ declare(strict_types=1);
  *  0.22.0 2026-12-17  D.Candela  Rotta del backup completo.
  *  0.24.0 2026-12-23  D.Candela  Accesso «contabile» (admin e tesoriere) per le pagine della contabilità; impostazioni delle ricevute.
  *  0.25.0 2026-12-23  D.Candela  Rotte consegna-articolo e socio-csv.
+ *  0.27.0 2026-12-23  D.Candela  Rotta riconsegna.
  * ============================================================================
  */
 
@@ -87,6 +88,7 @@ $pagine = [
     'uscita'          => ['file' => 'uscita.php',          'accesso' => 'utente', 'titolo' => 'Uscita di progetto', 'menu' => 'progetti'],
     'trasferimento'   => ['file' => 'trasferimento.php',   'accesso' => 'utente', 'titolo' => 'Trasferimento di materiale'],
     'consegna-articolo' => ['file' => 'consegna-articolo.php', 'accesso' => 'utente', 'titolo' => 'Consegna di materiale', 'menu' => 'magazzino'],
+    'riconsegna'      => ['file' => 'riconsegna.php',      'accesso' => 'utente', 'titolo' => 'Riconsegna di materiale'],
     'riga-materiale'  => ['file' => 'riga-materiale.php',  'accesso' => 'utente', 'titolo' => 'Movimento di materiale'],
     'materiale-csv'   => ['file' => 'materiale-csv.php',   'accesso' => 'utente', 'titolo' => 'Materiale', 'grezza' => true],
     'pianificazione'  => ['file' => 'pianificazione.php',  'accesso' => 'utente', 'titolo' => 'Pianificazione'],

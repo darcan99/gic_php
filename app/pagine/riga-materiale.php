@@ -51,7 +51,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
         if (($_POST['azione'] ?? '') === 'elimina' && $idRiga !== null) {
             Movimentazione::eliminaRiga($tipo, $idRiga);
-            Auth::messaggio('successo', 'Movimento eliminato.');
+            Auth::messaggio('successo', 'Movimento eliminato.', 'materiale');
         } else {
             foreach (array_keys($v) as $k) {
                 $v[$k] = is_string($_POST[$k] ?? null) ? trim($_POST[$k]) : '';
@@ -62,9 +62,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } else {
                 Movimentazione::salvaConsegna($tipo, $idTrasf, $idRiga, $v['codice_articolo'], $v['pezzi'], $v['data']);
             }
-            Auth::messaggio('successo', ($riconsegna ? 'Riconsegna' : 'Consegna') . ($idRiga === null ? ' registrata.' : ' salvata.'));
-            if (!$riconsegna && ($riga === null || $riga['codice_articolo'] !== $v['codice_articolo']) && Magazzino::avvisaSeScaduto($v['codice_articolo'])) {
-                $ritorno = strstr($ritorno, '#', true) ?: $ritorno; // dall'alto: scorrendo a «Materiale» l'avviso non si vedrebbe
+            Auth::messaggio('successo', ($riconsegna ? 'Riconsegna' : 'Consegna') . ($idRiga === null ? ' registrata.' : ' salvata.'), 'materiale');
+            if (!$riconsegna && ($riga === null || $riga['codice_articolo'] !== $v['codice_articolo'])) {
+                Magazzino::avvisaSeScaduto($v['codice_articolo']);
             }
         }
         header('Location: ' . $ritorno);

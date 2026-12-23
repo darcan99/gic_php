@@ -99,15 +99,13 @@ final class Magazzino
         };
     }
 
-    /** Dopo una consegna: un avviso se l'articolo è scaduto. @return bool se l'avviso c'è */
-    public static function avvisaSeScaduto(string $codice): bool
+    /** Dopo una consegna da attività o progetto: un avviso, nella sezione Materiale, se l'articolo è scaduto. */
+    public static function avvisaSeScaduto(string $codice): void
     {
         $a = self::articolo($codice);
-        if (($a['stato_scadenza'] ?? null) !== 'scaduto') {
-            return false;
+        if (($a['stato_scadenza'] ?? null) === 'scaduto') {
+            Auth::messaggio('avviso', "Attenzione: «{$a['label_articolo']}» è scaduto (fine {$a['anno_scadenza']}). Va usato solo dove non serve alla sicurezza delle persone.", 'materiale');
         }
-        Auth::messaggio('avviso', "Attenzione: «{$a['label_articolo']}» è scaduto (fine {$a['anno_scadenza']}). Va usato solo dove non serve alla sicurezza delle persone.");
-        return true;
     }
 
     /** materiale_v come sottoquery, per chi deve unire le etichette (movimentazione). */

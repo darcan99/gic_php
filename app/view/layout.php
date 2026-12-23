@@ -164,10 +164,7 @@ $colori = [
 
   <div class="d-flex flex-column flex-grow-1 gic-colonna">
     <main class="container-xxl px-3 px-lg-4 my-4 flex-grow-1">
-      <?php foreach (Auth::messaggi() as $m):
-          $classe = ['successo' => 'success', 'avviso' => 'warning', 'errore' => 'danger'][$m['tipo']] ?? 'info'; ?>
-      <div class="alert alert-<?= $classe ?>" role="alert"><?= Testo::esc($m['testo']) ?></div>
-      <?php endforeach; ?>
+      <?= Viste::messaggi() ?>
       <?= $contenuto ?>
     </main>
 

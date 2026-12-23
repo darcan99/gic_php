@@ -1490,4 +1490,24 @@ Prove: `prova-tesoriere.php` (36 verifiche).
 - **Magazzini grandi**: PHP scarta senza avvisare i campi oltre
   `max_input_vars`. Lo script non spedisce le caselle vuote, e l'ultimo campo
   del modulo fa da testimone: se manca, non si registra niente.
-- La riconsegna resta un articolo per volta.
+- La riconsegna restava un articolo per volta: vedi §33.
+
+## 33. Riconsegna di più articoli (0.27.0)
+
+| Codice | Regola |
+|---|---|
+| R-MOV-5 | Un socio riconsegna più articoli insieme, con la stessa data e lo stesso magazziniere che riceve. O si registrano tutti o nessuno; ogni articolo segue R-MOV-2, e l'errore dice quale non va. |
+
+- **Che cosa si propone**: tutto quello che il socio ha in giro nella
+  destinazione, sommato sui suoi trasferimenti, con i pezzi già compilati.
+  Una casella vuota o a zero vuol dire «non riconsegnato»: resta in giro.
+- **Dove**: accanto a «Consegna materiale», un pulsante per ogni socio con
+  materiale in giro. Non dentro il riquadro del trasferimento, che con più
+  soci è chiuso.
+- **Magazziniere che riceve**: chi registra, se è magazziniere; altrimenti
+  quello del trasferimento. Se è diverso da chi ha consegnato, le righe vanno
+  in un trasferimento a parte, come già per R-MOV-2.
+- **Messaggi**: `Auth::messaggio()` accetta la sezione che li mostra; quelli
+  sul materiale vanno in «Materiale». Se la pagina non ha quella sezione
+  compaiono in cima, come tutti gli altri.
+- Una riga già registrata si corregge come prima, con «Modifica».
