@@ -60,8 +60,8 @@ try {
     verifica(str_contains($r['corpo'], 'data-gic="demo-pronta"'), sprintf('demo installata dal browser (%.0f s)', microtime(true) - $inizio), $esito, $errore($r) ?: mb_substr(strip_tags($r['corpo']), 0, 300));
     $db = new PDO("mysql:host=$dbHost;port=$dbPorta;dbname=$sigla;charset=utf8mb4", $dbUtente, $dbPassword, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
     $conta = static fn(string $t): int => (int) $db->query("SELECT COUNT(*) FROM `$t`")->fetchColumn();
-    verifica($conta('soci') === 8 && $conta('ricevute') === 20 && $conta('documenti') === 8 && $conta('corsi') === 2 && $conta('allievi') === 4 && $conta('riunioni') === 3,
-        'i dati sono quelli della demo: 8 soci, 20 ricevute, 8 documenti, 2 corsi, 4 allievi, 3 riunioni', $esito,
+    verifica($conta('soci') === 8 && $conta('ricevute') === 18 && $conta('documenti') === 8 && $conta('corsi') === 2 && $conta('allievi') === 4 && $conta('riunioni') === 3,
+        'i dati sono quelli della demo: 8 soci, 18 ricevute, 8 documenti, 2 corsi, 4 allievi, 3 riunioni', $esito,
         json_encode(['soci' => $conta('soci'), 'ricevute' => $conta('ricevute'), 'documenti' => $conta('documenti'), 'corsi' => $conta('corsi')]));
     foreach (['admin@demo.it' => 'Demo-Admin-1', 'anna@demo.it' => 'Demo-Socio-1', 'luca@demo.it' => 'Demo-Socio-1', 'giulia@demo.it' => 'Demo-Socio-1'] as $email => $password) {
         $u = new Browser($base);

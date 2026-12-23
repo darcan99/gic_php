@@ -36,10 +36,11 @@ con ripristino (anche su un server nuovo).
 | Mappa delle regole dell'originale (`docs/ANALISI.md`) | fatta |
 | Installazione dal browser | fatta |
 | Accesso, utenze e permessi | fatto, 70 prove via HTTP |
-| Soci e periodi di attività | fatto, 85 prove via HTTP |
+| Soci e periodi di attività | fatto, 92 prove via HTTP |
 | Dati associativi, tipologie di socio con la quota, incasso delle quote in blocco, affiliazioni del gruppo ad altri enti | fatti, 51 prove via HTTP; non c'è nell'originale |
+| Pagina iniziale: azioni rapide, cose da fare, appuntamenti, la mia situazione | fatta, 22 prove via HTTP |
 | Tesoriere: la contabilità a chi ne ha la carica | fatto, 36 prove via HTTP |
-| Attività, progetti e uscite, con i partecipanti | fatto, 96 prove via HTTP (con la movimentazione e chi può modificare) |
+| Attività, progetti e uscite, con i partecipanti | fatto, 154 prove via HTTP (con la movimentazione e chi può modificare) |
 | Pianificazione delle uscite | fatta, 59 prove via HTTP |
 | Tesserino del socio, singolo o in blocco | fatto, nella prova dell'anagrafica |
 | Archivio documenti in locale: cartelle per argomento e anno, documenti collegati a soci, articoli e riunioni, collegamenti esterni, ZIP | fatto, 45 prove via HTTP |
@@ -52,7 +53,7 @@ con ripristino (anche su un server nuovo).
 | Avvio guidato del primo accesso | fatto, 36 prove via HTTP |
 | Rendiconto ed esportazioni (CSV, stampa) | fatto, 55 prove via HTTP (con l'importazione) |
 | Importazione da un'installazione Supabase o da una copia di GIC-PHP | fatta |
-| Contabilità per cassa dell'APS (prima nota, conti, Modello D) e ricevute; consultazione in lettura per i soci | fatta, 81 prove via HTTP; non c'è nell'originale |
+| Contabilità per cassa dell'APS (prima nota, conti, Modello D) e ricevute; consultazione in lettura per i soci | fatta, 82 prove via HTTP; non c'è nell'originale |
 | Rimborsi spese ai soci (anche senza scontrino, art. 17 CTS), anno e spesa d'acquisto del materiale | fatti, 79 prove via HTTP; non c'è nell'originale |
 | Organi sociali e cariche; assemblee e riunioni con convocazione, presenze e deleghe, numero legale, verbale, delibere ed elezioni | fatti, 67 prove via HTTP; non c'è nell'originale |
 | Convocazioni per email (SMTP o posta dell'hosting) con registro degli invii | fatte, 35 prove via HTTP con un server SMTP finto; non c'è nell'originale |

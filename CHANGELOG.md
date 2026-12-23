@@ -1,5 +1,22 @@
 # Cronologia
 
+## 0.29.0 — 2026-12-23
+
+**Pagina iniziale.** Al posto del solo elenco dei permessi, quello che serve
+appena si entra. Dettagli in `docs/ANALISI.md` §35.
+
+- **Azioni rapide**: nuova attività, pianifica un'uscita, rimborso e, per chi
+  può, incassa quote, registra una spesa, consegna materiale, nuovo socio.
+- **Cose da fare**: rimborsi, quote, affiliazioni, uscite passate da
+  registrare, materiale da consegnare, verbali, qualifiche in scadenza, copia
+  di sicurezza. Ognuna porta alla pagina dove si fa.
+- **La mia situazione**: quota dell'anno (con importo e IBAN se è da pagare),
+  tessere, certificato medico, rimborsi in corso.
+- **Prossimi appuntamenti**: uscite programmate, riunioni e lezioni.
+- **Materiale che ho**, da riconsegnare, e **ultime attività** del gruppo.
+- **Situazione in breve** per admin e tesoriere: conti, soci, quote, materiale
+  in giro e scaduto.
+
 ## 0.28.0 — 2026-12-23
 
 **Dati associativi, quote e affiliazioni.** Dettagli in `docs/ANALISI.md` §34.

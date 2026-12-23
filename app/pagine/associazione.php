@@ -116,7 +116,7 @@ $badge = ['pagata' => ['text-bg-success', 'Pagata'], 'da_pagare' => ['text-bg-wa
       <div class="col-6 col-sm-3"><div class="input-group input-group-sm"><span class="input-group-text">€</span><input class="form-control text-end" name="quota" inputmode="decimal" aria-label="Quota annuale" placeholder="da stabilire" value="<?= $t['quota'] !== null ? Contabilita::euro($t['quota']) : '' ?>"></div></div>
       <div class="col-6 col-sm-5 d-flex align-items-center gap-2"><button class="btn btn-sm btn-outline-primary" type="submit" name="azione" value="tipologia"><?= $nuova ? 'Aggiungi' : 'Salva' ?></button>
         <?php if (!$nuova && (int) $t['soci'] === 0): ?><button class="btn btn-sm btn-link text-danger" type="submit" name="azione" value="elimina-tipologia" formnovalidate>Elimina</button><?php endif; ?>
-        <?php if (!$nuova && (int) $t['soci'] > 0): ?><span class="small text-body-secondary"><?= (int) $t['soci_attivi'] ?> soci attivi</span><?php endif; ?></div>
+        <?php if (!$nuova && (int) $t['soci'] > 0): ?><span class="small text-body-secondary"><?= (int) $t['soci_attivi'] ?> <?= (int) $t['soci_attivi'] === 1 ? 'socio attivo' : 'soci attivi' ?></span><?php endif; ?></div>
     </form>
     <?php endforeach; ?>
     <?php endif; ?>

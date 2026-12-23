@@ -17,7 +17,7 @@ declare(strict_types=1);
  *                    $db     PDO sul database del sito
  *                  I dati passano dall'applicazione (via HTTP) dove contano
  *                  le regole: ricevute, rimborsi, iscrizioni, documenti.
- *  Versione .....: 0.28.0
+ *  Versione .....: 0.29.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -25,6 +25,7 @@ declare(strict_types=1);
  *  0.22.1 2026-12-17  D.Candela  Estratti da strumenti/demo.php (storia precedente: 0.11.0–0.20.0 là).
  *  0.24.0 2026-12-23  D.Candela  Utenza di Giulia, la tesoriera.
  *  0.28.0 2026-12-23  D.Candela  Dati dell'associazione, tipologie di socio e affiliazioni.
+ *  0.29.0 2026-12-23  D.Candela  Tipologia a tutti i soci; una quota ancora da incassare.
  * ============================================================================
  */
 defined('GIC_DEMO') or exit;
@@ -150,6 +151,7 @@ $admin->post('index.php?p=associazione-modulo', ['denominazione' => 'Gruppo Spel
 foreach ([[1, 'Ordinario', '40'], [2, 'Giovane', '20'], [3, 'Onorario', '0']] as [$idT, $nomeT, $quotaT]) {
     $admin->post('index.php?p=associazione', ['azione' => 'tipologia', 'id_tipologia' => (string) $idT, 'nome' => $nomeT, 'quota' => $quotaT]);
 }
+$db->exec('UPDATE soci SET id_tipologia = 1');
 $db->exec('UPDATE soci SET id_tipologia = 2 WHERE id_socio = 6');
 $db->exec('UPDATE soci SET id_tipologia = 3 WHERE id_socio = 7');
 foreach ([['SSI', 'Società Speleologica Italiana', 'attiva', 'D-001', '1998', '120'], ['FSL', 'Federazione Speleologica del Lazio', 'in_corso', '', '', '50']] as [$sigla, $nome, $stato, $codice, $dal, $costo]) {
@@ -166,15 +168,15 @@ $ric = static function (array $d) use ($admin): void {
 };
 // Anno precedente, per il confronto nel Modello D.
 foreach ([1, 2, 3, 4, 5, 6] as $i => $s) {
-    $ric(['tipo' => 'quota', 'id_socio' => (string) $s, 'causale' => "Quota associativa $P", 'data' => "$P-01-" . sprintf('%02d', 10 + $i), 'importo' => '40', 'id_conto' => '1', 'metodo' => 'contanti']);
+    $ric(['tipo' => 'quota', 'id_socio' => (string) $s, 'causale' => "Quota associativa $P", 'data' => "$P-01-" . sprintf('%02d', 10 + $i), 'importo' => $s === 6 ? '20' : '40', 'id_conto' => '1', 'metodo' => 'contanti']);
 }
 $mov('uscita', ['data' => "$P-02-15", 'importo' => '310', 'voce' => 'U-A2', 'id_conto' => '2', 'metodo' => 'bonifico', 'controparte' => 'Compagnia assicurativa', 'descrizione' => "Assicurazione soci $P"]);
 $mov('uscita', ['data' => "$P-03-01", 'importo' => '600', 'voce' => 'U-A3', 'id_conto' => '2', 'metodo' => 'bonifico', 'controparte' => 'Comune', 'descrizione' => "Affitto della sede $P"]);
 $ric(['tipo' => 'corso', 'id_socio' => '', 'intestatario' => 'Corsista esterno', 'causale' => 'Iscrizione al corso di primo livello', 'data' => "$P-09-20", 'importo' => '150', 'id_conto' => '2', 'metodo' => 'bonifico']);
 $mov('giroconto', ['data' => "$P-12-10", 'importo' => '200', 'id_conto' => '1', 'id_conto_destinazione' => '2', 'descrizione' => 'Versamento contanti in banca']);
-// Anno in corso.
-foreach ([1, 2, 3, 4, 5, 6, 7] as $i => $s) {
-    $ric(['tipo' => 'quota', 'id_socio' => (string) $s, 'causale' => "Quota associativa $Y", 'data' => "$Y-01-" . sprintf('%02d', 8 + $i), 'importo' => '40', 'id_conto' => '1', 'metodo' => 'contanti']);
+// Anno in corso: Paolo (5) deve ancora pagare, Elena (7) è onoraria.
+foreach ([1, 2, 3, 4, 6] as $i => $s) {
+    $ric(['tipo' => 'quota', 'id_socio' => (string) $s, 'causale' => "Quota associativa $Y", 'data' => "$Y-01-" . sprintf('%02d', 8 + $i), 'importo' => $s === 6 ? '20' : '40', 'id_conto' => '1', 'metodo' => 'contanti']);
 }
 $mov('uscita', ['data' => "$Y-02-14", 'importo' => '330', 'voce' => 'U-A2', 'id_conto' => '2', 'metodo' => 'bonifico', 'controparte' => 'Compagnia assicurativa', 'descrizione' => "Assicurazione soci $Y"]);
 $mov('uscita', ['data' => "$Y-03-01", 'importo' => '600', 'voce' => 'U-A3', 'id_conto' => '2', 'metodo' => 'bonifico', 'controparte' => 'Comune', 'descrizione' => "Affitto della sede $Y"]);

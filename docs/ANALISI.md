@@ -1537,3 +1537,18 @@ Prove: `prova-tesoriere.php` (36 verifiche).
 - **Importazione**: una copia più vecchia non ha tipologie né affiliazioni.
   Restano quelle attuali, i soci prendono la prima tipologia e la quota ha
   l'anno della ricevuta.
+
+## 35. Pagina iniziale (0.29.0)
+
+| Codice | Regola |
+|---|---|
+| R-HOME-1 | «Cose da fare» mostra solo ciò che chi guarda può fare davvero, con il collegamento alla pagina dove si fa. Un'uscita passata da registrare la vedono gli admin e chi l'ha inserita. |
+| R-HOME-2 | Tra gli appuntamenti un socio trova uscite, assemblee, riunioni degli organi di cui fa parte e lezioni dei corsi che segue o tiene. Gli admin li trovano tutti. |
+| R-HOME-3 | Quota, tessere, certificato, rimborsi e materiale sono sempre e solo quelli di chi è collegato. |
+
+- **Niente dati nuovi**: `Home` legge dalle altre classi e non scrive nulla.
+- **Certificato medico**: è la scadenza più lontana tra quelle registrate nei
+  corsi, l'unico posto in cui oggi si scrive. Chi non ha seguito corsi non
+  vede la riga.
+- **Riquadri vuoti**: spariscono se non riguardano chi guarda; appuntamenti e
+  ultime attività restano e dicono che non c'è niente.
