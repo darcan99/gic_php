@@ -8,7 +8,7 @@ declare(strict_types=1);
  *  Descrizione ..: Pagina iniziale. Per ora dice chi sei e cosa puoi fare
  *                  nel magazzino (F-04): è anche il modo di controllare a
  *                  colpo d'occhio che i permessi siano quelli attesi.
- *  Versione .....: 0.20.0
+ *  Versione .....: 0.24.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -19,6 +19,7 @@ declare(strict_types=1);
  *  0.6.0  2026-12-16  D.Candela  Attività e progetti non sono più «in arrivo».
  *  0.9.0  2026-12-16  D.Candela  Tolto l'avviso «la pianificazione arriverà».
  *  0.20.0 2026-12-17  D.Candela  Avviso agli admin per le qualifiche degli istruttori scadute o in scadenza.
+ *  0.24.0 2026-12-23  D.Candela  Si vede se l'utente gestisce la contabilità.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -31,6 +32,7 @@ $admin = Permessi::isAdmin();
 <p class="text-body-secondary">
   <?= $admin ? 'Amministratore' : 'Utente' ?>
   <?= Permessi::isMagazziniere() ? '· magazziniere' : '' ?>
+  <?= Permessi::haCaricaContabile() ? '· gestisce la contabilità' : '' ?>
   · <?= Testo::esc($utente['email']) ?>
 </p>
 

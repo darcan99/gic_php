@@ -71,4 +71,4 @@ require dirname(__DIR__) . '/demo/dati-demo.php';
 $conta = static fn(string $t): int => (int) $db->query("SELECT COUNT(*) FROM $t")->fetchColumn();
 printf("Demo pronta: %s\n  soci %d · articoli %d · attività %d · movimenti %d · ricevute %d · note spese %d · cariche %d · riunioni %d · documenti %d · corsi %d · allievi %d\n",
     $base, $conta('soci'), $conta('materiale'), $conta('attivita'), $conta('contabilita_movimenti'), $conta('ricevute'), $conta('note_spese'), $conta('cariche'), $conta('riunioni'), $conta('documenti'), $conta('corsi'), $conta('allievi'));
-echo "  admin@demo.it / Demo-Admin-1 (amministratore) · anna@demo.it / Demo-Socio-1 (socia)\n";
+echo "  admin@demo.it / Demo-Admin-1 (amministratore) · anna@demo.it / Demo-Socio-1 (socia) · giulia@demo.it / Demo-Socio-1 (tesoriera)\n";

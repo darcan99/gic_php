@@ -21,12 +21,13 @@ declare(strict_types=1);
  *                             chiede il rinnovo, le cariche dell'organo in
  *                             corso al giorno prima, e apre le nuove dal
  *                             giorno della riunione, tutto insieme.
- *  Versione .....: 0.13.0
+ *  Versione .....: 0.24.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.13.0 2026-12-17  D.Candela  Prima stesura.
+ *  0.24.0 2026-12-23  D.Candela  Segno «contabilita» dei ruoli (R-TES-1).
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -149,14 +150,15 @@ final class Organi
         }
         $nome = Campi::testo($d['nome'] ?? '', 100, 'Nome') ?? throw new RegolaEccezione('Scrivi il nome del ruolo.');
         $unico = empty($d['unico']) ? 0 : 1;
+        $conti = empty($d['contabilita']) ? 0 : 1;
         if ($id !== null && $unico === 1) {
             self::controllaUnico($id, null);
         }
         try {
             if ($id === null) {
-                Db::esegui('INSERT INTO organi_ruoli (id_organo, nome, posizione, unico) VALUES (?, ?, ?, ?)', [$organo, $nome, (int) ($d['posizione'] ?? 0), $unico]);
+                Db::esegui('INSERT INTO organi_ruoli (id_organo, nome, posizione, unico, contabilita) VALUES (?, ?, ?, ?, ?)', [$organo, $nome, (int) ($d['posizione'] ?? 0), $unico, $conti]);
             } else {
-                Db::esegui('UPDATE organi_ruoli SET nome = ?, posizione = ?, unico = ? WHERE id_ruolo = ?', [$nome, (int) ($d['posizione'] ?? 0), $unico, $id]);
+                Db::esegui('UPDATE organi_ruoli SET nome = ?, posizione = ?, unico = ?, contabilita = ? WHERE id_ruolo = ?', [$nome, (int) ($d['posizione'] ?? 0), $unico, $conti, $id]);
             }
         } catch (PDOException $e) {
             if (($e->errorInfo[1] ?? 0) === 1062) {
@@ -180,7 +182,7 @@ final class Organi
 
     private static function sqlCariche(): string
     {
-        return 'SELECT c.*, r.nome AS ruolo, r.unico, r.posizione AS pos_ruolo, o.id_organo, o.nome AS organo, o.posizione AS pos_organo
+        return 'SELECT c.*, r.nome AS ruolo, r.unico, r.contabilita, r.posizione AS pos_ruolo, o.id_organo, o.nome AS organo, o.posizione AS pos_organo
                   FROM cariche c JOIN organi_ruoli r ON r.id_ruolo = c.id_ruolo JOIN organi o ON o.id_organo = r.id_organo';
     }
 

@@ -12,7 +12,7 @@ declare(strict_types=1);
  *                  Dalla 0.6.0 anche la sezione «Attività e progetti»:
  *                  dove è in giro l'articolo e tutti i suoi movimenti su
  *                  attività e progetti (MaterialeArticoloTab).
- *  Versione .....: 0.23.0
+ *  Versione .....: 0.24.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -23,6 +23,7 @@ declare(strict_types=1);
  *  0.17.0 2026-12-17  D.Candela  Vita della tipologia, anno di scadenza e segno «scaduto/in scadenza»; motivo degli scarichi.
  *  0.19.0 2026-12-17  D.Candela  Riquadro «Documenti» collegati all'articolo (schede tecniche, DPI).
  *  0.23.0 2026-12-23  D.Candela  Pulsanti «Rottama» e «Rimetti in uso» (R-MAG-6).
+ *  0.24.0 2026-12-23  D.Candela  Spesa d'acquisto e note spese anche al tesoriere, che la collega da qui (R-TES-4).
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -38,6 +39,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             Magazzino::eliminaArticolo($codice);
             Auth::messaggio('successo', "Articolo $codice eliminato.");
             header('Location: index.php?p=magazzino');
+            exit;
+        }
+        if ($azione === 'collega-spesa') {
+            Magazzino::collegaSpesa($codice, is_string($_POST['id_movimento_acquisto'] ?? null) ? $_POST['id_movimento_acquisto'] : '');
+            Auth::messaggio('successo', 'Spesa d\'acquisto aggiornata.');
+            header('Location: ' . $qui);
             exit;
         }
         if ($azione === 'rottama') {
@@ -144,8 +151,15 @@ $c = rawurlencode($codice);
       <dt class="col-5">Anno di fabbricazione</dt><dd class="col-7"><?= $e($a['anno_fabbricazione']) ?: '—' ?></dd>
       <dt class="col-5">Anno di acquisto</dt><dd class="col-7" data-gic="anno-acquisto"><?= $e($a['anno_acquisto']) ?: '—' ?></dd>
       <dt class="col-5">Scadenza</dt><dd class="col-7" data-gic="scadenza"><?php if ($a['vita_anni'] === null): ?>nessun limite per la tipologia<?php elseif ($a['anno_scadenza'] === null): ?>vita di <?= (int) $a['vita_anni'] ?> anni, ma mancano gli anni di fabbricazione e di acquisto<?php else: ?>fine <?= (int) $a['anno_scadenza'] ?> <span class="text-body-secondary">(vita di <?= (int) $a['vita_anni'] ?> anni dal <?= (int) ($a['anno_scadenza'] - $a['vita_anni']) ?>)</span><?php endif; ?></dd>
-      <?php if (Permessi::isAdmin() && $a['id_movimento_acquisto'] !== null && ($spesa = Contabilita::movimento($a['id_movimento_acquisto'])) !== null): ?>
+      <?php if (Permessi::isContabile() && $a['id_movimento_acquisto'] !== null && ($spesa = Contabilita::movimento($a['id_movimento_acquisto'])) !== null): ?>
       <dt class="col-5">Spesa d'acquisto</dt><dd class="col-7" data-gic="spesa-acquisto"><a href="index.php?p=contabilita-movimento&amp;id=<?= $e(rawurlencode($spesa['id_movimento'])) ?>"><?= Viste::data($spesa['data']) ?> · € <?= Contabilita::euro($spesa['importo']) ?></a> · <?= $e($spesa['descrizione']) ?></dd>
+      <?php endif; ?>
+      <?php if (!$puoArticoli && Permessi::isContabile()): // chi modifica gli articoli la sceglie nel modulo ?>
+      <dt class="col-5">Collega la spesa</dt><dd class="col-7"><form method="post" action="<?= $e($qui) ?>" class="d-flex gap-2" data-gic="collega-spesa"><?= Auth::campoToken() ?>
+        <input type="hidden" name="azione" value="collega-spesa">
+        <select class="form-select form-select-sm" name="id_movimento_acquisto" aria-label="Spesa d'acquisto"><option value="">— nessuna —</option>
+          <?php foreach (Magazzino::speseSceglibili($a['id_movimento_acquisto']) as $s): ?><option value="<?= $e($s['id_movimento']) ?>"<?= $s['id_movimento'] === $a['id_movimento_acquisto'] ? ' selected' : '' ?>><?= Viste::data($s['data']) ?> · € <?= Contabilita::euro($s['importo']) ?> · <?= $e(mb_strimwidth((string) ($s['descrizione'] ?: $s['controparte']), 0, 60, '…')) ?></option><?php endforeach; ?></select>
+        <button class="btn btn-sm btn-outline-primary" type="submit">Collega</button></form></dd>
       <?php endif; ?>
       <dt class="col-5">Note</dt><dd class="col-7"><?= nl2br($e($a['note'])) ?: '—' ?></dd>
     </dl>
@@ -221,7 +235,7 @@ $c = rawurlencode($codice);
   </tbody>
 </table></div>
 <?php endif; ?>
-<?php $acquisti = Permessi::isAdmin() ? Rimborsi::perArticolo($codice) : []; if ($acquisti !== []): ?>
+<?php $acquisti = Permessi::isContabile() ? Rimborsi::perArticolo($codice) : []; if ($acquisti !== []): ?>
 <h2 class="h5 mt-4">Acquistato con note spese</h2>
 <ul class="list-group mb-3" data-gic="acquisti">
   <?php foreach ($acquisti as $q): ?>

@@ -10,12 +10,13 @@ declare(strict_types=1);
  *                  quota ed esito, documenti. Gli iscritti li vedono solo
  *                  admin, direttore e istruttori (R-SCU-1); il socio
  *                  iscritto vede la propria iscrizione.
- *  Versione .....: 0.20.0
+ *  Versione .....: 0.24.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.20.0 2026-12-17  D.Candela  Prima stesura.
+ *  0.24.0 2026-12-23  D.Candela  Il tesoriere vede gli iscritti con le quote (R-TES-5).
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -116,22 +117,22 @@ $colore = ['preparazione' => 'text-bg-light border', 'iscrizioni' => 'text-bg-su
       <?php endif; ?>
     </section>
 
-    <?php if ($segue): ?>
+    <?php if ($segue || Permessi::isContabile()): ?>
     <section class="mb-4" data-gic="iscritti">
       <h2 class="h5">Iscritti <span class="badge text-bg-light border"><?= count($attivi) ?></span></h2>
       <?php if ($iscritti === []): ?><p class="small text-body-secondary">Nessun iscritto.</p><?php else: ?>
       <div class="table-responsive"><table class="table table-sm table-hover align-middle">
-        <thead><tr><th>Nome</th><th>Requisiti</th><th class="text-center">Frequenza</th><th class="text-end">Quota</th><th>Esito</th></tr></thead>
+        <thead><tr><th>Nome</th><?php if ($segue): ?><th>Requisiti</th><th class="text-center">Frequenza</th><?php endif; ?><th class="text-end">Quota</th><?php if ($segue): ?><th>Esito</th><?php endif; ?></tr></thead>
         <tbody>
         <?php foreach ($iscritti as $i): ?>
           <tr data-iscritto="<?= $e($i['id_iscritto']) ?>"<?= $i['ritirato_il'] !== null ? ' class="text-body-secondary"' : '' ?>>
             <td><a href="index.php?p=iscritto&amp;id=<?= $e($i['id_iscritto']) ?>"><?= $e($i['nome']) ?></a>
               <?= $i['id_socio'] !== null ? ' <span class="badge text-bg-light border">socio</span>' : '' ?><?= $i['minore'] ? ' <span class="badge text-bg-warning">minore</span>' : '' ?><?= $i['ritirato_il'] !== null ? ' <span class="badge text-bg-secondary">ritirato</span>' : '' ?></td>
-            <td class="small"><?= $i['mancanti'] === [] ? '<span class="text-success" data-gic="requisiti-ok"><i class="bi bi-check-circle" aria-hidden="true"></i> completi</span>'
+            <?php if ($segue): ?><td class="small"><?= $i['mancanti'] === [] ? '<span class="text-success" data-gic="requisiti-ok"><i class="bi bi-check-circle" aria-hidden="true"></i> completi</span>'
                 : '<span class="text-danger" data-gic="requisiti-mancanti" title="' . $e(implode(', ', $i['mancanti'])) . '"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> mancano ' . count($i['mancanti']) . '</span>' ?></td>
-            <td class="text-center small"><?php if ($i['frequenza'] === null): ?>—<?php else: ?><span class="<?= $i['frequenza'] < (int) $corso['presenze_minime'] ? 'text-danger' : '' ?>"><?= $i['frequenza'] ?>%</span><?php endif; ?></td>
+            <td class="text-center small"><?php if ($i['frequenza'] === null): ?>—<?php else: ?><span class="<?= $i['frequenza'] < (int) $corso['presenze_minime'] ? 'text-danger' : '' ?>"><?= $i['frequenza'] ?>%</span><?php endif; ?></td><?php endif; ?>
             <td class="text-end small text-nowrap"><?php if ($i['quota'] === null): ?>—<?php elseif ($i['da_pagare'] > 0): ?><span class="text-danger">da pagare € <?= Contabilita::euro($i['da_pagare']) ?></span><?php else: ?><span class="text-success">pagata</span><?php endif; ?></td>
-            <td class="small"><?= $i['esito'] !== null ? $e(Scuola::ESITI[$i['esito']]) : '' ?></td>
+            <?php if ($segue): ?><td class="small"><?= $i['esito'] !== null ? $e(Scuola::ESITI[$i['esito']]) : '' ?></td><?php endif; ?>
           </tr>
         <?php endforeach; ?>
         </tbody></table></div>

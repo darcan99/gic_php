@@ -48,6 +48,7 @@ Copia l'applicativo in `RADICE_WEB/gic_demo` e lo installa nel database
 | admin@demo.it | Demo-Admin-1 | amministratore |
 | anna@demo.it | Demo-Socio-1 | socia |
 | luca@demo.it | Demo-Socio-1 | socio |
+| giulia@demo.it | Demo-Socio-1 | tesoriera |
 
 Queste password sono pubbliche: **la demo serve solo a provare**. Per i dati
 veri del gruppo si installa da `installa.php`.

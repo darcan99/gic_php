@@ -13,7 +13,7 @@ declare(strict_types=1);
  *
  *                  Uso:
  *                    php prove/prova-contabilita.php RADICE_WEB URL_RADICE DB_HOST DB_PORTA DB_UTENTE [DB_PASSWORD]
- *  Versione .....: 0.23.0
+ *  Versione .....: 0.24.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -29,6 +29,7 @@ declare(strict_types=1);
  *  0.20.0 2026-12-17  D.Candela  52 tabelle: la simulazione della 0.9.0 toglie anche la scuola.
  *  0.21.0 2026-12-17  D.Candela  56 tabelle: la simulazione della 0.9.0 toglie anche lo specchio su Drive.
  *  0.23.0 2026-12-23  D.Candela  La simulazione della 0.9.0 toglie anche relazioni_solo_proprie.
+ *  0.24.0 2026-12-23  D.Candela  La simulazione della 0.9.0 toglie gli organi con la loro spunta «contabilita».
  * ============================================================================
  */
 

@@ -13,13 +13,14 @@ declare(strict_types=1);
  *                  esegue la query, e non solo nella pagina che mostra il
  *                  pulsante: una regola RLS valeva qualunque fosse la strada
  *                  per arrivare al dato, e qui deve valere lo stesso.
- *  Versione .....: 0.23.0
+ *  Versione .....: 0.24.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.2.0  2026-12-16  D.Candela  Prima stesura.
  *  0.23.0 2026-12-23  D.Candela  puoModificareRelazione(): attività, progetti e uscite li modifica chi li ha compilati (R-REL-1).
+ *  0.24.0 2026-12-23  D.Candela  isContabile(): admin o chi ha in corso una carica che gestisce la contabilità (R-TES-1).
  * ============================================================================
  */
 
@@ -34,6 +35,8 @@ final class Permessi
     ];
 
     private static ?bool $magazziniere = null;
+
+    private static ?bool $contabile = null;
 
     /** @var array<string,string>|null */
     private static ?array $livelli = null;
@@ -59,6 +62,37 @@ final class Permessi
             );
         }
         return self::$magazziniere;
+    }
+
+    /**
+     * R-TES-1: gestisce la contabilità chi è admin o ha oggi, da socio
+     * attivo, una carica in un organo attivo il cui ruolo ha il segno
+     * «contabilita» (di serie il Tesoriere). Finita la carica, finito il
+     * permesso: si guarda a ogni richiesta, non c'è niente da togliere.
+     */
+    public static function isContabile(): bool
+    {
+        return self::isAdmin() || self::haCaricaContabile();
+    }
+
+    /** Come isContabile(), ma solo per la carica. */
+    public static function haCaricaContabile(): bool
+    {
+        $u = Auth::utente();
+        if ($u === null || $u['id_socio'] === null) {
+            return false;
+        }
+        if (self::$contabile === null) {
+            self::$contabile = (bool) Db::valore(
+                'SELECT 1 FROM cariche c
+                   JOIN organi_ruoli r ON r.id_ruolo = c.id_ruolo AND r.contabilita = 1
+                   JOIN organi o ON o.id_organo = r.id_organo AND o.attivo = 1
+                   JOIN soci s ON s.id_socio = c.id_socio AND s.attivo = 1
+                  WHERE c.id_socio = ? AND c.dal <= ? AND (c.al IS NULL OR c.al >= ?) LIMIT 1',
+                [$u['id_socio'], date('Y-m-d'), date('Y-m-d')]
+            );
+        }
+        return self::$contabile;
     }
 
     /**
@@ -126,6 +160,14 @@ final class Permessi
     }
 
     /** @throws AuthEccezione */
+    public static function esigiContabile(): void
+    {
+        if (!self::isContabile()) {
+            throw new AuthEccezione('Operazione riservata agli amministratori e al tesoriere.');
+        }
+    }
+
+    /** @throws AuthEccezione */
     public static function esigi(string $chiave): void
     {
         if (!self::ha($chiave)) {
@@ -174,6 +216,7 @@ final class Permessi
     public static function dimentica(): void
     {
         self::$magazziniere = null;
+        self::$contabile = null;
         self::$livelli = null;
     }
 }

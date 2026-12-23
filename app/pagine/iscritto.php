@@ -9,13 +9,14 @@ declare(strict_types=1);
  *                  (R-SCU-5), quota e pagamenti con ricevuta (R-SCU-7),
  *                  frequenza, esito e attestato. La vedono direttore e
  *                  istruttori; la modifica il direttore; i pagamenti li
- *                  registra l'admin.
- *  Versione .....: 0.20.0
+ *                  registrano l'admin e il tesoriere.
+ *  Versione .....: 0.24.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.20.0 2026-12-17  D.Candela  Prima stesura.
+ *  0.24.0 2026-12-23  D.Candela  Il tesoriere vede la quota e registra il pagamento (R-TES-5).
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -27,7 +28,8 @@ if ($i === null) {
 }
 $corso = $i['corso'];
 $gestisce = Scuola::puoGestire($corso);
-$admin = Permessi::isAdmin();
+$contabile = Permessi::isContabile();
+$soloConti = !empty($i['solo_conti']);
 $qui = 'index.php?p=iscritto&id=' . rawurlencode($id);
 $errore = '';
 $pag = ['data' => date('Y-m-d'), 'importo' => $i['da_pagare'] > 0 ? number_format($i['da_pagare'], 2, ',', '') : '', 'metodo' => '', 'id_conto' => '', 'intestatario' => '', 'codice_fiscale' => ''];
@@ -80,15 +82,19 @@ $v = static fn(string $c): string => $e($i[$c] ?? '');
 <?php if ($errore !== ''): ?><div class="alert alert-danger" role="alert" data-gic="errore"><?= $e($errore) ?></div><?php endif; ?>
 
 <div class="row g-3 mb-4">
+  <?php if (!$soloConti): ?>
   <div class="col-sm-4"><div class="card card-body"><div class="small text-body-secondary">Frequenza</div>
     <div class="fs-4" data-gic="frequenza"><?= $i['frequenza'] === null ? '—' : $i['frequenza'] . '%' ?></div>
     <div class="small"><?= (int) $i['presenze'] ?> presenze su <?= (int) $i['svolte'] ?> lezioni svolte · minimo <?= (int) $corso['presenze_minime'] ?>%</div></div></div>
+  <?php endif; ?>
   <div class="col-sm-4"><div class="card card-body"><div class="small text-body-secondary">Quota</div>
     <div class="fs-4" data-gic="quota"><?= $i['quota'] === null ? '—' : '€ ' . Contabilita::euro($i['quota']) ?></div>
     <div class="small"><?= $i['da_pagare'] > 0 ? '<span class="text-danger">da pagare € ' . Contabilita::euro($i['da_pagare']) . '</span>' : ($i['quota'] !== null ? '<span class="text-success">pagata</span>' : '') ?></div></div></div>
+  <?php if (!$soloConti): ?>
   <div class="col-sm-4"><div class="card card-body"><div class="small text-body-secondary">Requisiti</div>
     <?php if ($i['mancanti'] === []): ?><div class="fs-5 text-success" data-gic="requisiti-ok">Completi</div>
     <?php else: ?><ul class="small text-danger mb-0 ps-3" data-gic="requisiti-mancanti"><?php foreach ($i['mancanti'] as $m): ?><li><?= $e($m) ?></li><?php endforeach; ?></ul><?php endif; ?></div></div>
+  <?php endif; ?>
 </div>
 
 <?php if ($gestisce): ?>
@@ -119,11 +125,11 @@ $v = static fn(string $c): string => $e($i[$c] ?? '');
   <table class="table table-sm" style="max-width: 40rem"><thead><tr><th>Ricevuta</th><th>Data</th><th>Metodo</th><th class="text-end">Importo</th></tr></thead><tbody>
     <?php foreach ($pagamenti as $p): ?>
     <tr<?= $p['annullata'] ? ' class="text-decoration-line-through text-body-secondary"' : '' ?>>
-      <td><?= $admin ? '<a href="index.php?p=ricevuta&amp;id=' . $e($p['id_ricevuta']) . '">' . (int) $p['numero'] . '/' . (int) $p['anno'] . '</a>' : (int) $p['numero'] . '/' . (int) $p['anno'] ?></td>
+      <td><?= $contabile ? '<a href="index.php?p=ricevuta&amp;id=' . $e($p['id_ricevuta']) . '">' . (int) $p['numero'] . '/' . (int) $p['anno'] . '</a>' : (int) $p['numero'] . '/' . (int) $p['anno'] ?></td>
       <td><?= $e(Csv::data($p['data'])) ?></td><td><?= $e(Contabilita::METODI[$p['metodo']] ?? $p['metodo']) ?></td><td class="text-end">€ <?= Contabilita::euro($p['importo']) ?></td></tr>
     <?php endforeach; ?></tbody></table>
   <?php endif; ?>
-  <?php if ($admin): ?>
+  <?php if ($contabile): ?>
   <details class="card card-body" style="max-width: 56rem"<?= $errore !== '' && ($_POST['azione'] ?? '') === 'pagamento' ? ' open' : '' ?>>
     <summary class="fw-semibold">Registra un pagamento</summary>
     <p class="small text-body-secondary mt-2">Entra in prima nota come entrata e genera la ricevuta «quota corso». <?= $i['minore'] ? 'L\'allievo è minore: la ricevuta va intestata al genitore che paga.' : '' ?></p>

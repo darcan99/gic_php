@@ -17,12 +17,13 @@ declare(strict_types=1);
  *                    $db     PDO sul database del sito
  *                  I dati passano dall'applicazione (via HTTP) dove contano
  *                  le regole: ricevute, rimborsi, iscrizioni, documenti.
- *  Versione .....: 0.22.1
+ *  Versione .....: 0.24.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.22.1 2026-12-17  D.Candela  Estratti da strumenti/demo.php (storia precedente: 0.11.0–0.20.0 là).
+ *  0.24.0 2026-12-23  D.Candela  Utenza di Giulia, la tesoriera.
  * ============================================================================
  */
 defined('GIC_DEMO') or exit;
@@ -69,7 +70,8 @@ foreach ([[1, 1, $P, 'SSI-4410'], [2, 1, $P, 'SSI-5521'], [3, 1, $P, 'SSI-6632']
 $db->exec("UPDATE utenti SET id_socio = 1 WHERE email = 'admin@demo.it'");
 $hash = password_hash('Demo-Socio-1', PASSWORD_DEFAULT);
 $db->exec("INSERT INTO utenti (id_utente, email, password_hash, ruolo, id_socio, deve_cambiare_password) VALUES
-  ('demo-anna', 'anna@demo.it', '$hash', 'utente', 2, 0), ('demo-luca', 'luca@demo.it', '$hash', 'utente', 3, 0)");
+  ('demo-anna', 'anna@demo.it', '$hash', 'utente', 2, 0), ('demo-luca', 'luca@demo.it', '$hash', 'utente', 3, 0),
+  ('demo-giulia', 'giulia@demo.it', '$hash', 'utente', 4, 0)");
 $db->exec("INSERT INTO magazzinieri (id_socio, attivo) VALUES (5, 1)");
 
 // -------------------------------------------------------------- magazzino

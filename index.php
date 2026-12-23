@@ -11,7 +11,7 @@ declare(strict_types=1);
  *
  *                  Pagine via querystring e non URL riscritti: niente
  *                  mod_rewrite, quindi funziona su qualunque hosting.
- *  Versione .....: 0.22.0
+ *  Versione .....: 0.24.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -34,6 +34,7 @@ declare(strict_types=1);
  *  0.20.0 2026-12-17  D.Candela  Rotte della scuola di speleologia.
  *  0.21.0 2026-12-17  D.Candela  Rotta drive-ritorno; la coda dello specchio su Drive si lavora dopo le pagine.
  *  0.22.0 2026-12-17  D.Candela  Rotta del backup completo.
+ *  0.24.0 2026-12-23  D.Candela  Accesso «contabile» (admin e tesoriere) per le pagine della contabilità; impostazioni delle ricevute.
  * ============================================================================
  */
 
@@ -54,6 +55,7 @@ Schema::aggiorna(Db::pdo());
  * accesso = null      pagina pubblica
  *           'utente'  serve una sessione
  *           'admin'   serve una sessione da amministratore
+ *           'contabile' amministratore o tesoriere (R-TES-1)
  * libera  = raggiungibile anche da chi deve ancora cambiare la password
  * menu    = la voce del menu da evidenziare, se non è la pagina stessa
  * grezza  = la pagina manda da sé la risposta (un file da scaricare), senza layout
@@ -96,15 +98,16 @@ $pagine = [
     'rendiconto-stampa' => ['file' => 'rendiconto-stampa.php', 'accesso' => 'utente', 'titolo' => 'Rendiconto', 'grezza' => true],
     'contabilita'     => ['file' => 'contabilita.php',     'accesso' => 'utente',  'titolo' => 'Contabilità'],
     'contabilita-csv' => ['file' => 'contabilita-csv.php', 'accesso' => 'utente',  'titolo' => 'Contabilità', 'grezza' => true],
-    'contabilita-movimento' => ['file' => 'contabilita-movimento.php', 'accesso' => 'admin', 'titolo' => 'Movimento', 'menu' => 'contabilita'],
-    'contabilita-conti'     => ['file' => 'contabilita-conti.php',     'accesso' => 'admin', 'titolo' => 'Conti', 'menu' => 'contabilita'],
+    'contabilita-movimento' => ['file' => 'contabilita-movimento.php', 'accesso' => 'contabile', 'titolo' => 'Movimento', 'menu' => 'contabilita'],
+    'contabilita-conti'     => ['file' => 'contabilita-conti.php',     'accesso' => 'contabile', 'titolo' => 'Conti', 'menu' => 'contabilita'],
+    'contabilita-impostazioni' => ['file' => 'contabilita-impostazioni.php', 'accesso' => 'contabile', 'titolo' => 'Impostazioni delle ricevute', 'menu' => 'contabilita'],
     'contabilita-rendiconto' => ['file' => 'contabilita-rendiconto.php', 'accesso' => 'utente', 'titolo' => 'Rendiconto per cassa', 'menu' => 'contabilita'],
     'contabilita-rendiconto-stampa' => ['file' => 'contabilita-rendiconto-stampa.php', 'accesso' => 'utente', 'titolo' => 'Rendiconto per cassa', 'grezza' => true],
     'contabilita-rendiconto-csv'    => ['file' => 'contabilita-rendiconto-csv.php',    'accesso' => 'utente', 'titolo' => 'Rendiconto per cassa', 'grezza' => true],
     'ricevute'        => ['file' => 'ricevute.php',        'accesso' => 'utente',  'titolo' => 'Ricevute', 'menu' => 'contabilita'],
-    'ricevute-csv'    => ['file' => 'ricevute-csv.php',    'accesso' => 'admin',  'titolo' => 'Ricevute', 'grezza' => true],
+    'ricevute-csv'    => ['file' => 'ricevute-csv.php',    'accesso' => 'contabile',  'titolo' => 'Ricevute', 'grezza' => true],
     'ricevuta'        => ['file' => 'ricevuta.php',        'accesso' => 'utente',  'titolo' => 'Ricevuta', 'menu' => 'contabilita'],
-    'ricevuta-modulo' => ['file' => 'ricevuta-modulo.php', 'accesso' => 'admin',  'titolo' => 'Nuova ricevuta', 'menu' => 'contabilita'],
+    'ricevuta-modulo' => ['file' => 'ricevuta-modulo.php', 'accesso' => 'contabile',  'titolo' => 'Nuova ricevuta', 'menu' => 'contabilita'],
     'ricevuta-stampa' => ['file' => 'ricevuta-stampa.php', 'accesso' => 'utente',  'titolo' => 'Ricevuta', 'grezza' => true],
     'tesseramenti'    => ['file' => 'tesseramenti.php',    'accesso' => 'admin',  'titolo' => 'Tesseramenti'],
     'tesseramenti-csv' => ['file' => 'tesseramenti-csv.php', 'accesso' => 'admin', 'titolo' => 'Tesseramenti', 'grezza' => true],
@@ -204,6 +207,8 @@ $paginaAttiva = $pagina['menu'] ?? $richiesta;
 try {
     if ($pagina['accesso'] === 'admin') {
         Permessi::esigiAdmin();
+    } elseif ($pagina['accesso'] === 'contabile') {
+        Permessi::esigiContabile();
     }
     // Ogni POST porta il gettone, login compreso: un modulo di accesso
     // inviato da un altro sito farebbe entrare l'utente nell'utenza di altri.

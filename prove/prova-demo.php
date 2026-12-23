@@ -8,12 +8,13 @@ declare(strict_types=1);
  *  Descrizione ..: Prova dell'installatore della demo dal browser
  *                  (demo/index.php): rifiuti, installazione completa, le
  *                  utenze di prova, e rifiuto a demo installata.
- *  Versione .....: 0.22.1
+ *  Versione .....: 0.24.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.22.1 2026-12-17  D.Candela  Prima stesura.
+ *  0.24.0 2026-12-23  D.Candela  Entra anche la tesoriera.
  * ============================================================================
  *
  *  Uso: php prove/prova-demo.php RADICE_WEB URL_RADICE DB_HOST DB_PORTA DB_UTENTE [DB_PASSWORD]
@@ -62,7 +63,7 @@ try {
     verifica($conta('soci') === 8 && $conta('ricevute') === 20 && $conta('documenti') === 8 && $conta('corsi') === 2 && $conta('allievi') === 4 && $conta('riunioni') === 3,
         'i dati sono quelli della demo: 8 soci, 20 ricevute, 8 documenti, 2 corsi, 4 allievi, 3 riunioni', $esito,
         json_encode(['soci' => $conta('soci'), 'ricevute' => $conta('ricevute'), 'documenti' => $conta('documenti'), 'corsi' => $conta('corsi')]));
-    foreach (['admin@demo.it' => 'Demo-Admin-1', 'anna@demo.it' => 'Demo-Socio-1', 'luca@demo.it' => 'Demo-Socio-1'] as $email => $password) {
+    foreach (['admin@demo.it' => 'Demo-Admin-1', 'anna@demo.it' => 'Demo-Socio-1', 'luca@demo.it' => 'Demo-Socio-1', 'giulia@demo.it' => 'Demo-Socio-1'] as $email => $password) {
         $u = new Browser($base);
         $u->get('index.php?p=login');
         $r = $u->post('index.php?p=login', ['email' => $email, 'password' => $password]);

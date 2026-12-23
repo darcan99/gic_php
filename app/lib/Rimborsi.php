@@ -36,13 +36,14 @@ declare(strict_types=1);
  *                              ricontrolla all'approvazione e al rimborso.
  *                  Il rimborso dà all'articolo l'anno e la spesa d'acquisto,
  *                  se non li ha già.
- *  Versione .....: 0.12.0
+ *  Versione .....: 0.24.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.11.0 2026-12-17  D.Candela  Prima stesura.
  *  0.12.0 2026-12-17  D.Candela  Spese autocertificate dai volontari (R-RIMB-7).
+ *  0.24.0 2026-12-23  D.Candela  Il tesoriere ha sulle note spese gli stessi poteri dell'admin, anche sulle proprie (R-TES-2).
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -73,12 +74,12 @@ final class Rimborsi
     /** La pagina serve a chi è admin o ha un socio collegato. */
     public static function accessibile(): bool
     {
-        return Permessi::isAdmin() || self::mioSocio() !== null;
+        return Permessi::isContabile() || self::mioSocio() !== null;
     }
 
     public static function puoVedere(array $n): bool
     {
-        return Permessi::isAdmin() || ($n['id_socio'] !== null && (int) $n['id_socio'] === self::mioSocio());
+        return Permessi::isContabile() || ($n['id_socio'] !== null && (int) $n['id_socio'] === self::mioSocio());
     }
 
     /** R-RIMB-2/6. */
@@ -87,7 +88,7 @@ final class Rimborsi
         if ($n['stato'] === 'rimborsata') {
             return false;
         }
-        return Permessi::isAdmin() || (self::puoVedere($n) && in_array($n['stato'], ['presentata', 'respinta'], true));
+        return Permessi::isContabile() || (self::puoVedere($n) && in_array($n['stato'], ['presentata', 'respinta'], true));
     }
 
     // ---------------------------------------------------- autocertificazioni
@@ -188,7 +189,7 @@ final class Rimborsi
         $anno = (int) ($get['anno'] ?? 0);
         return [
             'stato' => isset(self::STATI[$stato]) ? $stato : '',
-            'socio' => Permessi::isAdmin() ? max(0, (int) ($get['socio'] ?? 0)) : 0,
+            'socio' => Permessi::isContabile() ? max(0, (int) ($get['socio'] ?? 0)) : 0,
             'anno'  => $anno >= 1900 && $anno <= 2999 ? $anno : 0,
         ];
     }
@@ -214,7 +215,7 @@ final class Rimborsi
     {
         $dove = ['1 = 1'];
         $par = [];
-        if (!Permessi::isAdmin()) {
+        if (!Permessi::isContabile()) {
             $dove[] = 'n.id_socio = ?';
             $par[] = self::mioSocio() ?? -1;
         } elseif ($f['socio'] > 0) {
@@ -294,35 +295,35 @@ final class Rimborsi
         if (!self::accessibile()) {
             throw new AuthEccezione('Le note spese le usa chi ha un socio collegato all\'utenza.');
         }
-        $admin = Permessi::isAdmin();
+        $contabile = Permessi::isContabile();
         $vecchia = $id === null ? null : (Db::riga('SELECT * FROM note_spese WHERE id_nota = ?', [$id]) ?? throw new RegolaEccezione('Nota spese non trovata.'));
         if ($vecchia !== null && !self::puoModificare($vecchia)) {
             throw new RegolaEccezione($vecchia['stato'] === 'rimborsata'
                 ? 'La nota è già stata rimborsata: non si modifica più. Se serve, annulla prima il rimborso.'
                 : 'Questa nota non la puoi modificare.');
         }
-        $socio = $admin ? (int) ($d['id_socio'] ?? 0) : (int) self::mioSocio();
+        $socio = $contabile ? (int) ($d['id_socio'] ?? 0) : (int) self::mioSocio();
         $nome = Db::valore('SELECT label_socio FROM soci WHERE id_socio = ?', [$socio]);
         if ($nome === null) {
             throw new RegolaEccezione('Scegli il socio che ha anticipato le spese.');
         }
         $data = Campi::data($d['data'] ?? '', 'La data della nota non è valida.');
         $descrizione = Campi::testo($d['descrizione'] ?? '', 255, 'Descrizione');
-        $spese = self::validaRighe($righe, $admin, $id);
+        $spese = self::validaRighe($righe, $contabile, $id);
         self::controllaLimiti($socio, $id, $spese);
 
-        return (string) Db::transazione(static function () use ($id, $vecchia, $admin, $socio, $nome, $data, $descrizione, $spese): string {
+        return (string) Db::transazione(static function () use ($id, $vecchia, $contabile, $socio, $nome, $data, $descrizione, $spese): string {
             $utente = Auth::utente()['id_utente'];
             if ($vecchia === null) {
                 $id = Testo::uuid();
                 // R-RIMB-2/3
-                $stato = $admin ? 'approvata' : 'presentata';
+                $stato = $contabile ? 'approvata' : 'presentata';
                 Db::esegui('INSERT INTO note_spese (id_nota, id_socio, nome_socio, data, descrizione, stato, inserita_da, approvata_da, approvata_il, creata_il, modificata_il)
-                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ' . ($admin ? 'UTC_TIMESTAMP()' : 'NULL') . ', UTC_TIMESTAMP(), UTC_TIMESTAMP())',
-                    [$id, $socio, $nome, $data, $descrizione, $stato, $utente, $admin ? $utente : null]);
+                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ' . ($contabile ? 'UTC_TIMESTAMP()' : 'NULL') . ', UTC_TIMESTAMP(), UTC_TIMESTAMP())',
+                    [$id, $socio, $nome, $data, $descrizione, $stato, $utente, $contabile ? $utente : null]);
             } else {
                 // Il socio che corregge una respinta la ripresenta.
-                $stato = !$admin && $vecchia['stato'] === 'respinta' ? 'presentata' : $vecchia['stato'];
+                $stato = !$contabile && $vecchia['stato'] === 'respinta' ? 'presentata' : $vecchia['stato'];
                 Db::esegui('UPDATE note_spese SET id_socio = ?, nome_socio = ?, data = ?, descrizione = ?, stato = ?,
                                    motivo_respinta = IF(? = \'presentata\', NULL, motivo_respinta), modificata_il = UTC_TIMESTAMP() WHERE id_nota = ?',
                     [$socio, $nome, $data, $descrizione, $stato, $stato, $id]);
@@ -343,7 +344,7 @@ final class Rimborsi
      * @return list<array<string,mixed>>
      * @throws RegolaEccezione
      */
-    private static function validaRighe(array $righe, bool $admin, ?string $idNota): array
+    private static function validaRighe(array $righe, bool $contabile, ?string $idNota): array
     {
         // Il socio non sceglie la voce del Modello D: resta quella che c'era.
         $vociPrima = $idNota === null ? [] : array_column(Db::righe('SELECT posizione, voce FROM note_spese_righe WHERE id_nota = ?', [$idNota]), 'voce', 'posizione');
@@ -367,7 +368,7 @@ final class Rimborsi
             }
             $descr = Campi::testo($campi['descrizione'] ?? '', 255, 'Descrizione') ?? throw new RegolaEccezione("$etichetta: scrivi cosa è stato comprato.");
             $importo = Contabilita::importo($campi['importo'] ?? '', "$etichetta: importo");
-            $voce = $admin ? ($campi['voce'] ?? '') : ($vociPrima[$n - 1] ?? 'U-A1');
+            $voce = $contabile ? ($campi['voce'] ?? '') : ($vociPrima[$n - 1] ?? 'U-A1');
             $voce = $voce === '' ? 'U-A1' : $voce;
             if (!isset(Contabilita::VOCI[$voce]) || Contabilita::VOCI[$voce][0] !== 'uscita') {
                 throw new RegolaEccezione("$etichetta: voce del rendiconto non valida.");
@@ -410,7 +411,7 @@ final class Rimborsi
     /** R-RIMB-3: l'admin approva una nota presentata. */
     public static function approva(string $id): void
     {
-        Permessi::esigiAdmin();
+        Permessi::esigiContabile();
         $n = Db::riga('SELECT stato, id_socio FROM note_spese WHERE id_nota = ?', [$id]) ?? throw new RegolaEccezione('Nota spese non trovata.');
         if ($n['stato'] !== 'presentata') {
             throw new RegolaEccezione('Si approva solo una nota da approvare.');
@@ -425,7 +426,7 @@ final class Rimborsi
     /** R-RIMB-4. */
     public static function respingi(string $id, mixed $motivo): void
     {
-        Permessi::esigiAdmin();
+        Permessi::esigiContabile();
         $motivo = Campi::testo($motivo, 255, 'Motivo') ?? throw new RegolaEccezione('Scrivi il motivo: il socio lo vede e può correggere la nota.');
         $n = Db::riga('SELECT stato FROM note_spese WHERE id_nota = ?', [$id]) ?? throw new RegolaEccezione('Nota spese non trovata.');
         if (!in_array($n['stato'], ['presentata', 'approvata'], true)) {
@@ -443,7 +444,7 @@ final class Rimborsi
      */
     public static function rimborsa(string $id, array $d): void
     {
-        Permessi::esigiAdmin();
+        Permessi::esigiContabile();
         $data = Campi::data($d['data'] ?? '', 'La data del rimborso non è valida.');
         if ($data > date('Y-m-d')) {
             throw new RegolaEccezione('Il rimborso si registra quando lo si paga: la data non può essere futura.');
@@ -511,7 +512,7 @@ final class Rimborsi
      */
     public static function annullaRimborso(string $id): void
     {
-        Permessi::esigiAdmin();
+        Permessi::esigiContabile();
         Db::transazione(static function () use ($id): void {
             $n = Db::riga('SELECT * FROM note_spese WHERE id_nota = ? FOR UPDATE', [$id]) ?? throw new RegolaEccezione('Nota spese non trovata.');
             if ($n['stato'] !== 'rimborsata') {

@@ -793,7 +793,7 @@ saldo iniziale di un conto aperto nell'anno) lo dice sotto il prospetto.
 
 ### Accesso, copie, importazione
 
-- Tutto è riservato agli **amministratori**: un ruolo «tesoriere» richiederebbe
+- (Superato dalla 0.24.0: vedi §30.) Tutto è riservato agli **amministratori**: un ruolo «tesoriere» richiederebbe
   di cambiare i ruoli delle utenze, e per ora non c'è.
 - La copia di sicurezza comprende le quattro tabelle. L'importazione le
   sostituisce **solo se il file le contiene**: una copia dell'originale o di
@@ -1426,3 +1426,29 @@ compilatore era registrato ma non limitava niente.
   scarichi.
 
 Prove: `prova-attivita-progetti.php` (parte 8), `prova-magazzino.php` (parte 9).
+
+## 30. Il tesoriere (0.24.0)
+
+- **R-TES-1** (`Permessi::isContabile()`, `esigiContabile()`): gestisce la
+  contabilità chi è admin, o chi oggi ha una carica il cui ruolo ha
+  `organi_ruoli.contabilita = 1` (di serie «Tesoriere»), in un organo
+  attivo, da socio attivo. Si controlla a ogni richiesta: non c'è un
+  permesso da ricordarsi di togliere. Le cariche e la spunta le cambia solo
+  l'admin, quindi nessuno se lo dà da sé. In `index.php` le pagine hanno
+  l'accesso `contabile`.
+- **R-TES-2** sulle note spese ha i poteri dell'admin, **anche sulle
+  proprie** (scelta del gruppo): una nota inserita da lui nasce approvata.
+  `approvata_da` e `inserita_da` dicono chi è stato.
+- **R-TES-3** impostazioni delle ricevute in `contabilita-impostazioni`; il
+  modulo (`app/view/impostazioni-ricevute.php`) è lo stesso della
+  Configurazione. Le autocertificazioni, legate a una delibera, restano
+  all'admin.
+- **R-TES-4** `Magazzino::collegaSpesa()` cambia solo la spesa d'acquisto:
+  per il resto dell'articolo serve il permesso «articoli».
+- **R-TES-5** (`Scuola::soloConti()`): degli iscritti a un corso che non
+  segue riceve nome, quota, pagamenti, genitore e codice fiscale (per la
+  ricevuta). Il resto è tolto dai dati, non solo dalla pagina.
+- Dopo il ripristino di una copia precedente alla 0.24 che contiene gli
+  organi, la spunta «Contabilità» va rimessa a mano sul ruolo.
+
+Prove: `prova-tesoriere.php` (36 verifiche).

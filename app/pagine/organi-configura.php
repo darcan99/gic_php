@@ -8,12 +8,13 @@ declare(strict_types=1);
  *  Descrizione ..: Per gli admin: gli organi sociali e i loro ruoli come li
  *                  prevede lo statuto, e le regole delle riunioni (numero
  *                  legale, deleghe, diritto di voto).
- *  Versione .....: 0.13.0
+ *  Versione .....: 0.24.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.13.0 2026-12-17  D.Candela  Prima stesura.
+ *  0.24.0 2026-12-23  D.Candela  Spunta «Contabilità» sui ruoli (R-TES-1).
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -68,7 +69,7 @@ $scelta = static function (string $nome, string $etichetta) use ($imp, $e): stri
 ?>
 <nav class="small mb-2"><a href="index.php?p=organi">Organi sociali</a></nav>
 <h1 class="h3 mb-3">Organi, ruoli e regole</h1>
-<p class="text-secondary small">Adatta organi e ruoli allo statuto dell'associazione. Un organo o un ruolo con cariche o riunioni non si elimina: un organo che non c'è più si disattiva, e resta nello storico.</p>
+<p class="text-secondary small">Adatta organi e ruoli allo statuto dell'associazione. Un organo o un ruolo con cariche o riunioni non si elimina: un organo che non c'è più si disattiva, e resta nello storico. Chi ha in corso una carica con la spunta <strong>Contabilità</strong> registra movimenti, ricevute e rimborsi senza essere amministratore; finita la carica, il permesso cade da sé.</p>
 <?php if ($errore !== ''): ?><div class="alert alert-danger" role="alert" data-gic="errore"><?= $e($errore) ?></div><?php endif; ?>
 
 <section class="card card-body mb-4" data-gic="regole">
@@ -111,7 +112,9 @@ $scelta = static function (string $nome, string $etichetta) use ($imp, $e): stri
         <div class="col-md-5"><input class="form-control form-control-sm" name="nome" maxlength="100" value="<?= $e($r['nome']) ?>" aria-label="Nome del ruolo"></div>
         <div class="col-4 col-md-2"><input class="form-control form-control-sm" type="number" name="posizione" value="<?= (int) $r['posizione'] ?>" aria-label="Ordine"></div>
         <div class="col-8 col-md-2"><div class="form-check"><input class="form-check-input" type="checkbox" id="unico<?= (int) $r['id_ruolo'] ?>" name="unico" value="1"<?= $r['unico'] ? ' checked' : '' ?>>
-          <label class="form-check-label small" for="unico<?= (int) $r['id_ruolo'] ?>">Una persona</label></div></div>
+          <label class="form-check-label small" for="unico<?= (int) $r['id_ruolo'] ?>">Una persona</label></div>
+          <div class="form-check"><input class="form-check-input" type="checkbox" id="conti<?= (int) $r['id_ruolo'] ?>" name="contabilita" value="1"<?= $r['contabilita'] ? ' checked' : '' ?>>
+          <label class="form-check-label small" for="conti<?= (int) $r['id_ruolo'] ?>">Contabilità</label></div></div>
         <div class="col-md-3 d-flex gap-2 align-items-center"><button class="btn btn-sm btn-outline-primary" type="submit" name="azione" value="ruolo">Salva</button>
           <?php if ((int) $r['n_cariche'] === 0): ?><button class="btn btn-sm btn-outline-danger" type="submit" name="azione" value="elimina-ruolo">Elimina</button><?php else: ?><span class="small text-body-secondary"><?= (int) $r['n_cariche'] ?> cariche</span><?php endif; ?></div>
       </form>
@@ -122,7 +125,8 @@ $scelta = static function (string $nome, string $etichetta) use ($imp, $e): stri
         <input type="hidden" name="id_organo" value="<?= $idO ?>">
         <div class="col-md-5"><input class="form-control form-control-sm" name="nome" maxlength="100" placeholder="Nuovo ruolo" aria-label="Nuovo ruolo"></div>
         <div class="col-4 col-md-2"><input class="form-control form-control-sm" type="number" name="posizione" value="<?= count($o['ruoli']) + 1 ?>" aria-label="Ordine"></div>
-        <div class="col-8 col-md-2"><div class="form-check"><input class="form-check-input" type="checkbox" id="unico-nuovo<?= $idO ?>" name="unico" value="1"><label class="form-check-label small" for="unico-nuovo<?= $idO ?>">Una persona</label></div></div>
+        <div class="col-8 col-md-2"><div class="form-check"><input class="form-check-input" type="checkbox" id="unico-nuovo<?= $idO ?>" name="unico" value="1"><label class="form-check-label small" for="unico-nuovo<?= $idO ?>">Una persona</label></div>
+          <div class="form-check"><input class="form-check-input" type="checkbox" id="conti-nuovo<?= $idO ?>" name="contabilita" value="1"><label class="form-check-label small" for="conti-nuovo<?= $idO ?>">Contabilità</label></div></div>
         <div class="col-md-3"><button class="btn btn-sm btn-outline-secondary" type="submit" name="azione" value="ruolo"><i class="bi bi-plus-lg" aria-hidden="true"></i> Aggiungi</button></div>
       </form>
     </li>

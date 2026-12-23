@@ -21,13 +21,14 @@ declare(strict_types=1);
  *                    R-CONT-5  un conto con movimenti non si elimina;
  *                    R-RIMB-6  l'uscita di un rimborso non si elimina e non
  *                              cambia data, importo, tipo (vedi Rimborsi).
- *  Versione .....: 0.11.0
+ *  Versione .....: 0.24.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.10.0  2026-12-17  D.Candela  Prima stesura.
  *  0.11.0 2026-12-17  D.Candela  Le uscite dei rimborsi si cambiano solo dalla nota spese.
+ *  0.24.0 2026-12-23  D.Candela  Conti e movimenti anche al tesoriere (R-TES-1).
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -245,7 +246,7 @@ final class Contabilita
      */
     public static function salvaConto(?int $id, array $d): int
     {
-        Permessi::esigiAdmin();
+        Permessi::esigiContabile();
         $nome = Campi::testo($d['nome'] ?? '', 100, 'Nome') ?? throw new RegolaEccezione('Il nome del conto è obbligatorio.');
         $tipo = (string) ($d['tipo'] ?? '');
         if (!isset(self::TIPI_CONTO[$tipo])) {
@@ -283,7 +284,7 @@ final class Contabilita
     /** R-CONT-5. @throws RegolaEccezione */
     public static function eliminaConto(int $id): void
     {
-        Permessi::esigiAdmin();
+        Permessi::esigiContabile();
         if (Db::valore('SELECT 1 FROM contabilita_movimenti WHERE id_conto = ? OR id_conto_destinazione = ? LIMIT 1', [$id, $id])) {
             throw new RegolaEccezione('Il conto ha dei movimenti: non si può eliminare. Puoi segnarlo come non più in uso.');
         }
@@ -400,7 +401,7 @@ final class Contabilita
      */
     public static function salvaMovimento(?string $id, array $d): string
     {
-        Permessi::esigiAdmin();
+        Permessi::esigiContabile();
         $tipo = (string) ($d['tipo'] ?? '');
         if (!isset(self::TIPI[$tipo])) {
             throw new RegolaEccezione('Tipo di movimento non valido.');
@@ -482,7 +483,7 @@ final class Contabilita
     /** R-CONT-4. @throws RegolaEccezione */
     public static function eliminaMovimento(string $id): void
     {
-        Permessi::esigiAdmin();
+        Permessi::esigiContabile();
         Db::transazione(static function () use ($id): void {
             $m = Db::riga('SELECT * FROM contabilita_movimenti WHERE id_movimento = ? FOR UPDATE', [$id]) ?? throw new RegolaEccezione('Movimento non trovato.');
             $r = Db::riga('SELECT anno, numero FROM ricevute WHERE id_movimento = ? AND annullata = 0', [$id]);

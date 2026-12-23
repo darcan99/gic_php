@@ -8,12 +8,13 @@ declare(strict_types=1);
  *  Descrizione ..: Organi sociali: chi è in carica oggi (il direttivo per
  *                  primo) e lo storico delle cariche. Tutti leggono; gli
  *                  admin inseriscono, chiudono e correggono le cariche.
- *  Versione .....: 0.13.0
+ *  Versione .....: 0.24.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.13.0 2026-12-17  D.Candela  Prima stesura.
+ *  0.24.0 2026-12-23  D.Candela  Si vede chi gestisce la contabilità.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -48,7 +49,7 @@ $organi = Organi::organi();
       <ul class="list-group list-group-flush">
         <?php foreach ($cariche as $c): ?>
         <li class="list-group-item d-flex justify-content-between gap-2">
-          <span><span class="text-body-secondary small d-block"><?= $e($c['ruolo']) ?></span><?= $e($c['nome_socio']) ?></span>
+          <span><span class="text-body-secondary small d-block"><?= $e($c['ruolo']) ?><?= $c['contabilita'] ? ' · gestisce la contabilità' : '' ?></span><?= $e($c['nome_socio']) ?></span>
           <span class="small text-body-secondary text-end">dal <?= Viste::data($c['dal']) ?><?= $c['al'] ? '<br>al ' . Viste::data($c['al']) : '' ?>
             <?php if ($admin): ?><br><a href="index.php?p=carica-modulo&amp;id=<?= $e(rawurlencode($c['id_carica'])) ?>">modifica</a><?php endif; ?></span>
         </li>

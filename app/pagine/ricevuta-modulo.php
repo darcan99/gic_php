@@ -8,12 +8,13 @@ declare(strict_types=1);
  *  Descrizione ..: Emissione di una ricevuta. Senza ?movimento registra
  *                  anche l'entrata nella prima nota; con ?movimento= la
  *                  ricevuta è per un'entrata già registrata.
- *  Versione .....: 0.10.0
+ *  Versione .....: 0.24.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.10.0  2026-12-17  D.Candela  Prima stesura.
+ *  0.24.0 2026-12-23  D.Candela  Il collegamento porta alle impostazioni delle ricevute.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -63,7 +64,7 @@ $regola = $imp['regime_bollo'] === 'esente'
 <nav class="small mb-2"><a href="index.php?p=contabilita">Contabilità</a> › <a href="index.php?p=ricevute">Ricevute</a></nav>
 <h1 class="h3 mb-1">Nuova ricevuta</h1>
 <p class="text-secondary small mb-3" data-gic="prossimo">Sarà la n. <b><?= Ricevute::prossimoNumero($anno) ?>/<?= $anno ?></b> se la data resta nel <?= $anno ?>. <?= $e($regola) ?>
-  <a href="index.php?p=configurazione#contabilita">Cambia in Configurazione</a>.</p>
+  <a href="index.php?p=contabilita-impostazioni">Cambia le impostazioni</a>.</p>
 <?php if ($errore !== ''): ?><div class="alert alert-danger" role="alert" data-gic="errore"><?= $e($errore) ?></div><?php endif; ?>
 
 <form method="post" action="index.php?p=ricevuta-modulo<?= $idMov !== null ? '&amp;movimento=' . $e(rawurlencode($idMov)) : '' ?>" class="card card-body" style="max-width: 48rem">

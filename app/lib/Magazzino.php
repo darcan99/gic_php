@@ -18,7 +18,7 @@ declare(strict_types=1);
  *                  stesso, con un avviso, come nell'originale: chi rottama
  *                  il materiale lo sta guardando, il conteggio può essere
  *                  quello sbagliato.
- *  Versione .....: 0.23.0
+ *  Versione .....: 0.24.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -29,6 +29,7 @@ declare(strict_types=1);
  *  0.17.0 2026-12-17  D.Candela  Motivo degli scarichi (R-MAG-4) e scadenza degli articoli dalla vita della tipologia (R-MAG-5).
  *  0.19.0 2026-12-17  D.Candela  Un articolo con documenti in archivio non si elimina (R-ARCH-6).
  *  0.23.0 2026-12-23  D.Candela  rottama() e rimettiInUso(): «rottamato» si imposta dalla scheda dell'articolo (R-MAG-6).
+ *  0.24.0 2026-12-23  D.Candela  La spesa d'acquisto anche al tesoriere, con collegaSpesa() (R-TES-4).
  * ============================================================================
  */
 
@@ -289,14 +290,14 @@ final class Magazzino
     }
 
     /**
-     * L'uscita della prima nota che ha pagato l'articolo. La contabilità è
-     * dell'admin: chi non lo è non la vede e non la cambia (resta quella).
+     * L'uscita della prima nota che ha pagato l'articolo. È di chi gestisce
+     * la contabilità: gli altri non la vedono e non la cambiano (resta quella).
      *
      * @throws RegolaEccezione
      */
     private static function spesaAcquisto(array $d, ?string $codice): ?string
     {
-        if (!Permessi::isAdmin()) {
+        if (!Permessi::isContabile()) {
             return $codice === null ? null : Db::valore('SELECT id_movimento_acquisto FROM materiale WHERE codice_articolo = ?', [$codice]);
         }
         $id = trim((string) ($d['id_movimento_acquisto'] ?? ''));
@@ -309,10 +310,21 @@ final class Magazzino
         return $id;
     }
 
+    /** R-TES-4: collega la sola spesa d'acquisto, senza il permesso sugli articoli. @throws RegolaEccezione */
+    public static function collegaSpesa(string $codice, string $idMovimento): void
+    {
+        Permessi::esigiContabile();
+        if (Db::valore('SELECT 1 FROM materiale WHERE codice_articolo = ?', [$codice]) === null) {
+            throw new RegolaEccezione('Articolo non trovato.');
+        }
+        Db::esegui('UPDATE materiale SET id_movimento_acquisto = ? WHERE codice_articolo = ?',
+            [self::spesaAcquisto(['id_movimento_acquisto' => $idMovimento], $codice), $codice]);
+    }
+
     /** Uscite proponibili come spesa d'acquisto: le più recenti, più quella già scelta. @return list<array<string,mixed>> */
     public static function speseSceglibili(?string $attuale): array
     {
-        Permessi::esigiAdmin();
+        Permessi::esigiContabile();
         return Db::righe("SELECT id_movimento, data, importo, descrizione, controparte FROM contabilita_movimenti
                            WHERE tipo = 'uscita' AND (data >= DATE_SUB(CURDATE(), INTERVAL 3 YEAR) OR id_movimento = ?)
                            ORDER BY data DESC, creato_il DESC LIMIT 500", [$attuale ?? '']);

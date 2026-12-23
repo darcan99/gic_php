@@ -20,12 +20,13 @@ declare(strict_types=1);
  *                  (allow_url_fopen attivo).
  *
  *                  Solo per provare GIC: le password sono pubbliche.
- *  Versione .....: 0.22.1
+ *  Versione .....: 0.24.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.22.1 2026-12-17  D.Candela  Prima stesura.
+ *  0.24.0 2026-12-23  D.Candela  Utenza di Giulia, la tesoriera.
  * ============================================================================
  */
 
@@ -132,7 +133,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             . '<table><tr><th>Utenza</th><th>Password</th><th>Ruolo</th></tr>'
             . '<tr><td>admin@demo.it</td><td>Demo-Admin-1</td><td>amministratore</td></tr>'
             . '<tr><td>anna@demo.it</td><td>Demo-Socio-1</td><td>socia</td></tr>'
-            . '<tr><td>luca@demo.it</td><td>Demo-Socio-1</td><td>socio</td></tr></table>'
+            . '<tr><td>luca@demo.it</td><td>Demo-Socio-1</td><td>socio</td></tr>'
+            . '<tr><td>giulia@demo.it</td><td>Demo-Socio-1</td><td>tesoriera</td></tr></table>'
             . '<table>' . $righe . '</table>'
             . '<p><a href="../index.php?p=login">Vai all\'accesso</a></p>'
             . '<p class="nota">Le email dei soci sono su example.org: nessun messaggio arriva a persone vere.</p>');

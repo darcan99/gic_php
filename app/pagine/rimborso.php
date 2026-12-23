@@ -8,13 +8,14 @@ declare(strict_types=1);
  *  Descrizione ..: Scheda di una nota spese. Il socio la corregge o la
  *                  elimina finché non è approvata; l'admin la approva, la
  *                  respinge, la rimborsa o annulla il rimborso.
- *  Versione .....: 0.12.0
+ *  Versione .....: 0.24.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.11.0 2026-12-17  D.Candela  Prima stesura.
  *  0.12.0 2026-12-17  D.Candela  Spese autocertificate segnalate.
+ *  0.24.0 2026-12-23  D.Candela  Pulsanti di gestione anche al tesoriere (R-TES-1).
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -62,7 +63,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $n = Rimborsi::scheda($id);
     }
 }
-$admin = Permessi::isAdmin();
+$contabile = Permessi::isContabile();
 $c = $e(rawurlencode($id));
 $badge = ['presentata' => 'text-bg-warning', 'approvata' => 'text-bg-primary', 'respinta' => 'text-bg-danger', 'rimborsata' => 'text-bg-success'];
 $campoToken = Auth::campoToken();
@@ -82,36 +83,36 @@ $campoToken = Auth::campoToken();
 
 <div class="table-responsive">
 <table class="table table-sm align-middle" data-gic="spese">
-  <thead><tr><th>Data</th><th>Descrizione</th><th>Scontrino</th><?= $admin ? '<th>Voce</th>' : '' ?><th>Magazzino</th><th class="text-end">Importo</th></tr></thead>
+  <thead><tr><th>Data</th><th>Descrizione</th><th>Scontrino</th><?= $contabile ? '<th>Voce</th>' : '' ?><th>Magazzino</th><th class="text-end">Importo</th></tr></thead>
   <tbody>
   <?php foreach ($n['righe'] as $r): ?>
     <tr<?= $r['codice_articolo'] !== null ? ' data-articolo="' . $e($r['codice_articolo']) . '"' : '' ?>>
       <td class="text-nowrap"><?= Viste::data($r['data_spesa']) ?></td><td><?= $e($r['descrizione']) ?></td><td class="small"><?= $r['autocertificata'] ? '<span class="badge text-bg-light border" data-gic="autocertificata">autocertificata</span> ' . $e($r['tipologia']) : $e($r['documento']) ?></td>
-      <?= $admin ? '<td class="small">' . ($r['id_movimento'] !== null ? '<a href="index.php?p=contabilita-movimento&amp;id=' . $e(rawurlencode($r['id_movimento'])) . '">' . $e(Contabilita::nomeVoce($r['voce'])) . '</a>' : $e(Contabilita::nomeVoce($r['voce']))) . '</td>' : '' ?>
+      <?= $contabile ? '<td class="small">' . ($r['id_movimento'] !== null ? '<a href="index.php?p=contabilita-movimento&amp;id=' . $e(rawurlencode($r['id_movimento'])) . '">' . $e(Contabilita::nomeVoce($r['voce'])) . '</a>' : $e(Contabilita::nomeVoce($r['voce']))) . '</td>' : '' ?>
       <td class="small"><?php if ($r['codice_articolo'] !== null): ?><a href="index.php?p=articolo&amp;codice=<?= $e(rawurlencode($r['codice_articolo'])) ?>"><?= $e($r['nome_articolo'] ?: $r['codice_articolo']) ?></a> × <?= (int) $r['pezzi'] ?>
         <?= $r['id_carico'] !== null ? '<span class="badge text-bg-success">caricato</span>' : '' ?><?php endif; ?></td>
       <td class="text-end text-nowrap">€ <?= Contabilita::euro($r['importo']) ?></td>
     </tr>
   <?php endforeach; ?>
   </tbody>
-  <tfoot><tr class="fw-semibold"><td colspan="<?= $admin ? 5 : 4 ?>">Totale</td><td class="text-end text-nowrap" data-gic="totale">€ <?= Contabilita::euro($n['totale']) ?></td></tr></tfoot>
+  <tfoot><tr class="fw-semibold"><td colspan="<?= $contabile ? 5 : 4 ?>">Totale</td><td class="text-end text-nowrap" data-gic="totale">€ <?= Contabilita::euro($n['totale']) ?></td></tr></tfoot>
 </table>
 </div>
 
 <div class="d-flex flex-wrap gap-2 align-items-start mb-3">
   <?php if (Rimborsi::puoModificare($n)): ?><a class="btn btn-sm btn-outline-primary" href="index.php?p=rimborso-modulo&amp;id=<?= $c ?>"><i class="bi bi-pencil" aria-hidden="true"></i> Modifica</a><?php endif; ?>
   <a class="btn btn-sm btn-outline-secondary" href="index.php?p=rimborso-stampa&amp;id=<?= $c ?>" target="_blank"><i class="bi bi-printer" aria-hidden="true"></i> Stampa da firmare</a>
-  <?php if ($admin && $n['stato'] === 'presentata'): ?>
+  <?php if ($contabile && $n['stato'] === 'presentata'): ?>
   <form method="post" action="index.php?p=rimborso&amp;id=<?= $c ?>"><?= $campoToken ?><button class="btn btn-sm btn-success" type="submit" name="azione" value="approva"><i class="bi bi-check-lg" aria-hidden="true"></i> Approva</button></form>
   <?php endif; ?>
-  <?php if ($admin && in_array($n['stato'], ['presentata', 'approvata'], true)): ?>
+  <?php if ($contabile && in_array($n['stato'], ['presentata', 'approvata'], true)): ?>
   <details><summary class="btn btn-sm btn-outline-danger">Respingi</summary>
     <form method="post" action="index.php?p=rimborso&amp;id=<?= $c ?>" class="card card-body mt-2 shadow-sm position-absolute" style="max-width: 24rem; z-index: 5">
       <?= $campoToken ?><label class="form-label small" for="motivo">Motivo (lo vede il socio)</label>
       <input class="form-control form-control-sm mb-2" id="motivo" name="motivo" maxlength="255" required>
       <button class="btn btn-sm btn-danger" type="submit" name="azione" value="respingi">Respingi la nota</button></form></details>
   <?php endif; ?>
-  <?php if ($n['stato'] === 'rimborsata' && $admin): ?>
+  <?php if ($n['stato'] === 'rimborsata' && $contabile): ?>
   <details><summary class="btn btn-sm btn-outline-danger">Annulla il rimborso</summary>
     <form method="post" action="index.php?p=rimborso&amp;id=<?= $c ?>" class="card card-body mt-2 shadow-sm position-absolute" style="max-width: 24rem; z-index: 5">
       <?= $campoToken ?><p class="small mb-2">Toglie le uscite dalla prima nota e i carichi dal magazzino; la nota torna da rimborsare.</p>
@@ -124,7 +125,7 @@ $campoToken = Auth::campoToken();
   <?php endif; ?>
 </div>
 
-<?php if ($admin && $n['stato'] === 'approvata'): ?>
+<?php if ($contabile && $n['stato'] === 'approvata'): ?>
 <form method="post" action="index.php?p=rimborso&amp;id=<?= $c ?>" class="card card-body" style="max-width: 40rem" data-gic="rimborsa">
   <?= $campoToken ?>
   <h2 class="h6">Registra il rimborso</h2>

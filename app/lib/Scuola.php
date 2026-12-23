@@ -14,12 +14,13 @@ declare(strict_types=1);
  *                  corso gestisce il suo corso; gli istruttori del corso lo
  *                  vedono per intero e segnano le presenze; gli altri soci
  *                  vedono i corsi e il calendario, non gli allievi.
- *  Versione .....: 0.20.0
+ *  Versione .....: 0.24.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.20.0 2026-12-17  D.Candela  Prima stesura.
+ *  0.24.0 2026-12-23  D.Candela  Il tesoriere registra le quote; degli iscritti vede solo nome e pagamenti (R-TES-5).
  * ============================================================================
  */
 
@@ -454,13 +455,17 @@ final class Scuola
     /** @return list<array<string,mixed>> */
     public static function iscritti(array $corso): array
     {
-        if (!self::puoSeguire($corso)) {
+        $segue = self::puoSeguire($corso);
+        if (!$segue && !Permessi::isContabile()) {
             return [];
         }
         $righe = Db::righe(self::SQL_ISCRITTI . ' WHERE i.id_corso = ? ORDER BY i.ritirato_il IS NOT NULL, nome', [$corso['id_corso']]);
         $svolte = self::lezioniSvolte($corso['id_corso']);
         foreach ($righe as &$r) {
             $r = self::completa($r, $corso, $svolte);
+            if (!$segue) {
+                $r = self::soloConti($r);
+            }
         }
         return $righe;
     }
@@ -474,11 +479,34 @@ final class Scuola
         }
         $corso = self::corso($r['id_corso']);
         $mio = $r['id_socio'] !== null && self::io() === (int) $r['id_socio'];
-        if ($corso === null || (!self::puoSeguire($corso) && !$mio)) {
+        if ($corso === null) {
+            return null;
+        }
+        $tutto = $mio || self::puoSeguire($corso);
+        if (!$tutto && !Permessi::isContabile()) {
             return null;
         }
         $r = self::completa($r, $corso, self::lezioniSvolte($corso['id_corso']));
+        if (!$tutto) {
+            $r = self::soloConti($r);
+        }
         $r['corso'] = $corso;
+        return $r;
+    }
+
+    /**
+     * R-TES-5: al tesoriere che non segue il corso servono nome, quota,
+     * genitore e codice fiscale (per intestare la ricevuta). Requisiti,
+     * recapiti, frequenza, esito e note non escono da qui.
+     */
+    private static function soloConti(array $r): array
+    {
+        foreach ([...array_keys(self::REQUISITI), 'data_nascita', 'email', 'telefono', 'genitore_telefono', 'note', 'esito', 'frequenza'] as $c) {
+            $r[$c] = null;
+        }
+        $r['mancanti'] = [];
+        $r['presenze'] = $r['svolte'] = 0;
+        $r['solo_conti'] = true;
         return $r;
     }
 
@@ -619,11 +647,11 @@ final class Scuola
     /**
      * R-SCU-7: il pagamento della quota è un'entrata in prima nota con la
      * sua ricevuta (tipo «corso»), intestata all'allievo o, per un minore,
-     * al genitore indicato. Solo admin, come tutta la prima nota.
+     * al genitore indicato. Admin e tesoriere, come tutta la prima nota.
      */
     public static function registraPagamento(array $i, array $d): string
     {
-        Permessi::esigiAdmin();
+        Permessi::esigiContabile();
         $intestatario = trim((string) ($d['intestatario'] ?? ''));
         if ($intestatario === '') {
             $intestatario = $i['minore'] && $i['genitore'] !== null ? (string) $i['genitore'] : (string) $i['nome'];

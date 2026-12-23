@@ -24,13 +24,14 @@ declare(strict_types=1);
  *                    R-RIC-5  il bollo e i dati dell'ente si fissano
  *                             all'emissione, secondo la Configurazione di
  *                             quel momento.
- *  Versione .....: 0.16.0
+ *  Versione .....: 0.24.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.10.0  2026-12-17  D.Candela  Prima stesura.
  *  0.16.0 2026-12-17  D.Candela  Chi non è admin vede solo le ricevute intestate a sé (elenco, scheda, stampa).
+ *  0.24.0 2026-12-23  D.Candela  Ricevute e loro impostazioni anche al tesoriere (R-TES-1).
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -66,7 +67,7 @@ final class Ricevute
      */
     public static function salvaImpostazioni(array $d): void
     {
-        Permessi::esigiAdmin();
+        Permessi::esigiContabile();
         $regime = (string) ($d['regime_bollo'] ?? '');
         if (!in_array($regime, ['esente', 'dovuto'], true)) {
             throw new RegolaEccezione('Scegli il regime del bollo.');
@@ -135,7 +136,7 @@ final class Ricevute
     {
         $dove = ['r.anno = ?'];
         $par = [$f['anno']];
-        if (!Permessi::isAdmin()) {
+        if (!Permessi::isContabile()) {
             // I soci vedono solo le ricevute intestate a sé.
             $dove[] = 'r.id_socio = ?';
             $par[] = self::mioSocio();
@@ -160,7 +161,7 @@ final class Ricevute
         $r = Db::riga('SELECT r.*, m.voce, m.id_conto, c.nome AS nome_conto FROM ricevute r
                          LEFT JOIN contabilita_movimenti m ON m.id_movimento = r.id_movimento
                          LEFT JOIN contabilita_conti c ON c.id_conto = m.id_conto WHERE r.id_ricevuta = ?', [$id]);
-        if ($r !== null && !Permessi::isAdmin() && (int) $r['id_socio'] !== self::mioSocio()) {
+        if ($r !== null && !Permessi::isContabile() && (int) $r['id_socio'] !== self::mioSocio()) {
             return null;
         }
         if ($r !== null) {
@@ -204,7 +205,7 @@ final class Ricevute
      */
     public static function emetti(array $d, ?string $idMovimento = null): string
     {
-        Permessi::esigiAdmin();
+        Permessi::esigiContabile();
         $tipo = (string) ($d['tipo'] ?? '');
         if (!isset(self::TIPI[$tipo])) {
             throw new RegolaEccezione('Scegli il tipo di ricevuta.');
@@ -288,7 +289,7 @@ final class Ricevute
     /** R-RIC-3. @throws RegolaEccezione */
     public static function annulla(string $id, mixed $motivo): void
     {
-        Permessi::esigiAdmin();
+        Permessi::esigiContabile();
         $motivo = Campi::testo($motivo, 255, 'Motivo') ?? throw new RegolaEccezione('Scrivi il motivo dell\'annullamento: resta sulla ricevuta.');
         $r = Db::riga('SELECT annullata FROM ricevute WHERE id_ricevuta = ?', [$id]) ?? throw new RegolaEccezione('Ricevuta non trovata.');
         if ((int) $r['annullata'] === 1) {

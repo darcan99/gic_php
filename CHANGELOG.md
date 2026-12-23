@@ -1,5 +1,26 @@
 # Cronologia
 
+## 0.24.0 — 2026-12-23
+
+**Il tesoriere.** Finora la contabilità la scriveva solo un admin. Dettagli
+in `docs/ANALISI.md` §30.
+
+- Chi ha **in corso la carica di Tesoriere** (Organi sociali) gestisce prima
+  nota, conti, ricevute e rimborsi senza essere admin. Il permesso comincia
+  e finisce con la carica. **Vale da subito** anche per chi risulta già
+  tesoriere quando si aggiorna.
+- In Organi, ruoli e regole la spunta «Contabilità» dà lo stesso permesso
+  anche ad altri ruoli, o lo toglie al Tesoriere.
+- **Rimborsi**: approva, respinge e paga tutte le note spese, anche le
+  proprie; resta scritto chi ha approvato.
+- **Impostazioni delle ricevute** in Contabilità → Impostazioni, oltre che
+  in Configurazione. Le autocertificazioni restano all'admin.
+- **Quote dei corsi**: registra i pagamenti; degli iscritti vede nome, quota
+  e genitore, non requisiti, recapiti, frequenza, esito e note.
+- **Magazzino**: vede e collega la spesa d'acquisto di un articolo.
+- Demo: nuova utenza `giulia@demo.it`, tesoriera.
+- Schema: `database/013_tesoriere.sql` (una colonna), si applica da sé.
+
 ## 0.23.0 — 2026-12-23
 
 **Chi può modificare.** Finora ogni utente poteva modificare ed eliminare le
