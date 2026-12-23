@@ -10,7 +10,7 @@ declare(strict_types=1);
  *
  *                  Ogni sezione ha il suo modulo e la sua «azione»; dopo il
  *                  salvataggio si torna alla stessa sezione (ancora #…).
- *  Versione .....: 0.22.0
+ *  Versione .....: 0.23.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -24,6 +24,7 @@ declare(strict_types=1);
  *  0.14.0 2026-12-17  D.Candela  Sezione Email: server di posta, prova di invio, ultimi invii.
  *  0.21.0 2026-12-17  D.Candela  Sezione Google Drive: credenziali del progetto, collegamento, stato dello specchio.
  *  0.22.0 2026-12-17  D.Candela  Sezione «Backup completo»: pacchetto unico, ripristino, ripristina.php.
+ *  0.23.0 2026-12-23  D.Candela  Interruttore «Ognuno modifica solo le proprie relazioni».
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -77,7 +78,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 Auth::messaggio('successo', $testo('tipo') === 'stampa' ? 'Le stampe useranno di nuovo il logo dell\'app.' : 'Logo predefinito ripristinato.');
                 break;
             case 'interruttore':
-                $sezione = 'soci';
+                $sezione = $testo('chiave') === 'relazioni_solo_proprie' ? 'relazioni' : 'soci';
                 Configurazione::impostaInterruttore($testo('chiave'), $testo('acceso') === '1');
                 Auth::messaggio('successo', 'Impostazione salvata.');
                 break;
@@ -244,6 +245,23 @@ $intestazione = static fn(string $icona, string $titolo, string $testo): string 
 </section>
 
 <p class="mb-4"><a class="btn btn-outline-secondary btn-sm" href="index.php?p=organi-configura" data-gic="organi-configura"><i class="bi bi-diagram-3" aria-hidden="true"></i> Organi sociali, ruoli e regole delle riunioni</a></p>
+
+<section id="relazioni" class="card card-body mb-4">
+  <?= $intestazione('bi-pencil-square', 'Chi può modificare attività, progetti e uscite', 'Tutti possono sempre leggerle, clonarle, registrarne di nuove e aggiungere uscite a qualunque progetto. La pianificazione resta modificabile da tutti.') ?>
+  <?= $avviso('relazioni') ?>
+  <?php foreach ([
+      'relazioni_solo_proprie' => ['Ognuno modifica solo le proprie', 'Se accesa, modifica ed elimina una relazione solo chi l\'ha compilata; le uscite anche chi ha compilato il progetto. Gli admin possono sempre tutto. Se spenta, ogni utente può modificare ed eliminare quelle di tutti.'],
+  ] as $chiave => [$nomeVoce, $testo]): $acceso = (bool) ($gruppo[$chiave] ?? true); ?>
+  <form method="post" action="index.php?p=configurazione" class="d-flex justify-content-between align-items-start gap-3 border-top pt-3 pb-2" data-interruttore="<?= $chiave ?>">
+    <?= Auth::campoToken() ?>
+    <input type="hidden" name="azione" value="interruttore"><input type="hidden" name="chiave" value="<?= $chiave ?>">
+    <input type="hidden" name="acceso" value="<?= $acceso ? '0' : '1' ?>">
+    <div><div class="fw-semibold"><?= $nomeVoce ?></div><p class="small text-secondary mb-0"><?= $testo ?></p></div>
+    <button type="submit" role="switch" aria-checked="<?= $acceso ? 'true' : 'false' ?>" aria-label="<?= $e($nomeVoce) ?>"
+      class="btn btn-sm text-nowrap <?= $acceso ? 'btn-success' : 'btn-outline-secondary' ?>"><?= $acceso ? 'Accesa' : 'Spenta' ?></button>
+  </form>
+  <?php endforeach; ?>
+</section>
 
 <section id="soci" class="card card-body mb-4">
   <?= $intestazione('bi-people', 'Visibilità dei soci per gli utenti semplici', 'Gli admin vedono sempre tutto. La data di nascita resta visibile solo all\'admin e al socio stesso.') ?>

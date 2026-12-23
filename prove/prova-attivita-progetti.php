@@ -12,12 +12,13 @@ declare(strict_types=1);
  *
  *                  Uso:
  *                    php prove/prova-attivita-progetti.php RADICE_WEB URL_RADICE DB_HOST DB_PORTA DB_UTENTE [DB_PASSWORD]
- *  Versione .....: 0.6.0
+ *  Versione .....: 0.23.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.6.0  2026-12-16  D.Candela  Prima stesura.
+ *  0.23.0 2026-12-23  D.Candela  Chi può modificare attività, progetti e uscite (R-REL-1).
  * ============================================================================
  */
 
@@ -303,6 +304,69 @@ try {
     verifica(str_contains($r['corpo'], 'href="index.php?p=attivita"') && str_contains($r['corpo'], 'href="index.php?p=progetti"'), 'Attività e Progetti nel menu', $esito);
     $r = $sara->get('index.php?p=socio&id=4');
     verifica(str_contains($r['corpo'], 'p=progetto&amp;id=' . $p1) && str_contains($r['corpo'], 'p=uscita&amp;id='), 'la scheda del socio porta a progetti e uscite', $esito);
+
+    // ------------------------------------------------------------------
+    echo "\n8. Chi può modificare (R-REL-1)\n";
+    $schedaP = 'index.php?p=progetto&id=' . $p1;
+    $conta = static fn(string $t, string $dove = '1'): int => (int) $uno("SELECT COUNT(*) FROM $t WHERE $dove");
+    verifica((int) $uno('SELECT relazioni_solo_proprie FROM configurazione_gruppo') === 1, 'di serie ognuno modifica solo le proprie', $esito);
+    $db->exec("INSERT INTO attivita (id_attivita, data_compilazione, data_attivita, tipo_attivita, topos_attivita, id_socio) VALUES
+        ('rel-mia', CURDATE(), '2026-03-01', 'Rilievo', 'Mia', 4), ('rel-altrui', CURDATE(), '2026-03-02', 'Rilievo', 'Altrui', 1), ('rel-orfana', CURDATE(), '2026-03-03', 'Rilievo', 'Orfana', NULL)");
+    $r = $sara->get('index.php?p=attivita-scheda&id=rel-altrui');
+    verifica($r['stato'] === 200 && !str_contains($r['corpo'], '> Modifica</a>') && !str_contains($r['corpo'], 'value="elimina"') && !str_contains($r['corpo'], 'data-gic="trasforma"') && str_contains($r['corpo'], '> Clona</a>'),
+        'attività di un altro: si legge e si clona, senza Modifica, Trasforma, Elimina', $esito);
+    verifica($sara->get('index.php?p=attivita-modulo&id=rel-altrui')['stato'] === 403, '...il modulo di modifica: 403', $esito);
+    verifica($sara->get('index.php?p=attivita-modulo&clona=rel-altrui')['stato'] === 200, '...il modulo per clonarla si apre', $esito);
+    verifica($sara->post('index.php?p=attivita-modulo&id=rel-altrui', ['topos_attivita' => 'Cambiata'] + $att)['stato'] === 403
+          && $uno("SELECT topos_attivita FROM attivita WHERE id_attivita = 'rel-altrui'") === 'Altrui', '...POST di modifica: 403, niente cambia', $esito);
+    verifica($sara->post('index.php?p=attivita-scheda&id=rel-altrui', ['azione' => 'elimina'])['stato'] === 403 && $conta('attivita', "id_attivita = 'rel-altrui'") === 1, '...POST di eliminazione: 403', $esito);
+    verifica($sara->post('index.php?p=attivita-scheda&id=rel-altrui', ['azione' => 'trasforma', 'verso' => 'nuovo', 'titolo' => 'Rubata'])['stato'] === 403
+          && $conta('attivita', "id_attivita = 'rel-altrui'") === 1 && $conta('progetti', "descrizione_progetto = 'Rubata'") === 0, '...POST di trasformazione: 403', $esito);
+    verifica($sara->post('index.php?p=attivita-scheda&id=rel-orfana', ['azione' => 'elimina'])['stato'] === 403, 'un\'attività senza compilatore è degli admin', $esito);
+    $r = $sara->get('index.php?p=attivita-scheda&id=rel-mia');
+    verifica(str_contains($r['corpo'], '> Modifica</a>') && str_contains($r['corpo'], 'value="elimina"'), 'la propria attività ha i pulsanti', $esito);
+    $r = $sara->post('index.php?p=attivita-modulo&id=rel-mia', ['topos_attivita' => 'Mia cambiata'] + $att);
+    verifica($r['stato'] === 302 && $uno("SELECT topos_attivita FROM attivita WHERE id_attivita = 'rel-mia'") === 'Mia cambiata', '...e si modifica', $esito);
+
+    $r = $sara->get($schedaP);
+    verifica(!str_contains($r['corpo'], '> Modifica</a>') && !str_contains($r['corpo'], 'value="elimina"') && str_contains($r['corpo'], 'Registra uscita'), 'progetto di un altro: si può solo registrare un\'uscita', $esito);
+    $titolo = $uno("SELECT descrizione_progetto FROM progetti WHERE id_progetto = '$p1'");
+    $db->exec("UPDATE progetti SET chiuso = 0 WHERE id_progetto = '$p1'");
+    verifica($sara->post('index.php?p=progetto-modulo&id=' . $p1, ['descrizione_progetto' => 'Cambiato', 'data_inizio_progetto' => '2026-01-01'])['stato'] === 403
+          && $uno("SELECT descrizione_progetto FROM progetti WHERE id_progetto = '$p1'") === $titolo, '...POST di modifica: 403', $esito);
+    verifica($sara->post($schedaP, ['azione' => 'chiudi'])['stato'] === 403 && (int) $uno("SELECT chiuso FROM progetti WHERE id_progetto = '$p1'") === 0, '...POST di chiusura: 403', $esito);
+    verifica($sara->post($schedaP, ['azione' => 'elimina'])['stato'] === 403, '...POST di eliminazione: 403', $esito);
+    $prima = $conta('partecipanti', "id_progetto = '$p1'");
+    $sara->post($schedaP, ['azione' => 'togli-partecipanti', 'chiavi' => ['s:1', 's:2', 's:3']]);
+    verifica($prima > 0 && $conta('partecipanti', "id_progetto = '$p1'") === $prima, '...non si tolgono partecipanti che non erano stati proposti', $esito);
+
+    $db->exec("INSERT INTO uscite_di_progetto (id_uscita, data_compilazione, progetto_padre, data_uscita, tipo_uscita, topos_uscita, id_socio) VALUES
+        ('relu-altrui', CURDATE(), '$p1', '2026-03-04', 'Rilievo', 'Altrui', 1)");
+    $uscita = ['data_uscita' => '2026-03-05', 'tipo_uscita' => 'Rilievo', 'topos_uscita' => 'Di Sara', 'descrizione_uscita' => '', 'organizzatore' => '', 'note' => '', 'link_allegati' => ''];
+    verifica($sara->get('index.php?p=uscita&id=relu-altrui')['stato'] === 200 && $sara->get('index.php?p=uscita&id=relu-altrui&modifica=1')['stato'] === 403
+          && $sara->post('index.php?p=uscita&id=relu-altrui&modifica=1', $uscita)['stato'] === 403
+          && $sara->post('index.php?p=uscita&id=relu-altrui', ['azione' => 'elimina'])['stato'] === 403 && $conta('uscite_di_progetto', "id_uscita = 'relu-altrui' AND topos_uscita = 'Altrui'") === 1,
+        'uscita di un altro: si legge, ma non si modifica né si elimina', $esito);
+    $sara->get('index.php?p=uscita&progetto=' . $p1 . '&modifica=1');
+    $r = $sara->post('index.php?p=uscita&progetto=' . $p1 . '&modifica=1', $uscita);
+    $us = (string) $uno("SELECT id_uscita FROM uscite_di_progetto WHERE topos_uscita = 'Di Sara'");
+    verifica($r['stato'] === 302 && $us !== '', 'in un progetto altrui si registra la propria uscita', $esito);
+    $r = $sara->post('index.php?p=uscita&id=' . $us . '&modifica=1', ['topos_uscita' => 'Di Sara 2'] + $uscita);
+    verifica($r['stato'] === 302 && $uno("SELECT topos_uscita FROM uscite_di_progetto WHERE id_uscita = '$us'") === 'Di Sara 2', '...e la si modifica', $esito);
+    $db->exec("UPDATE progetti SET id_socio = 4 WHERE id_progetto = '$p1'");
+    $r = $sara->post('index.php?p=uscita&id=relu-altrui&modifica=1', ['topos_uscita' => 'Corretta'] + $uscita);
+    verifica($r['stato'] === 302 && $uno("SELECT topos_uscita FROM uscite_di_progetto WHERE id_uscita = 'relu-altrui'") === 'Corretta', 'chi ha compilato il progetto modifica tutte le sue uscite', $esito);
+
+    $r = $admin->get('index.php?p=configurazione');
+    verifica(preg_match('/data-interruttore="relazioni_solo_proprie".*?aria-checked="true"/s', $r['corpo']) === 1, 'Configurazione: l\'interruttore, acceso', $esito);
+    verifica($admin->post('index.php?p=attivita-modulo&id=rel-altrui', ['topos_attivita' => 'Admin'] + $att)['stato'] === 302, 'l\'admin modifica tutto', $esito);
+    $sara->get('index.php?p=home');
+    verifica($sara->post('index.php?p=configurazione', ['azione' => 'interruttore', 'chiave' => 'relazioni_solo_proprie', 'acceso' => '0'])['stato'] === 403, 'un utente non cambia l\'interruttore', $esito);
+    $admin->get('index.php?p=configurazione');
+    $admin->post('index.php?p=configurazione', ['azione' => 'interruttore', 'chiave' => 'relazioni_solo_proprie', 'acceso' => '0']);
+    $r = $sara->post('index.php?p=attivita-modulo&id=rel-altrui', ['topos_attivita' => 'Di tutti'] + $att);
+    verifica($r['stato'] === 302 && $uno("SELECT topos_attivita FROM attivita WHERE id_attivita = 'rel-altrui'") === 'Di tutti' && $sara->post('index.php?p=attivita-scheda&id=rel-orfana', ['azione' => 'elimina'])['stato'] === 302,
+        'spento: tutti modificano tutto, come prima', $esito);
 } finally {
     $server->exec("DROP DATABASE IF EXISTS `$sigla`");
     elimina($cartella);

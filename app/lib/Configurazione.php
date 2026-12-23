@@ -15,7 +15,7 @@ declare(strict_types=1);
  *                  I loghi stanno su disco in dati/loghi/ (decisione D7),
  *                  fuori dal database; dati/ ha un .htaccess che nega
  *                  l'accesso diretto e li serve la pagina «logo».
- *  Versione .....: 0.7.0
+ *  Versione .....: 0.23.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -24,6 +24,7 @@ declare(strict_types=1);
  *  0.5.0  2026-12-16  D.Candela  Scrittura: gruppo, interruttori, livelli,
  *                                loghi.
  *  0.7.0  2026-12-16  D.Candela  cartellaDati(), usata anche dall'importazione.
+ *  0.23.0 2026-12-23  D.Candela  Interruttore relazioni_solo_proprie (R-REL-1).
  * ============================================================================
  */
 
@@ -37,8 +38,8 @@ final class Configurazione
         'colore_blu_sfondo'    => ['Blu di sfondo', 'Sfondi secondari', '#BBD6F2'],
     ];
 
-    /** Interruttori sì/no della visibilità dei soci. */
-    public const INTERRUTTORI = ['pagina_soci_utenti', 'contatti_soci_utenti'];
+    /** Interruttori sì/no: visibilità dei soci, modifica delle relazioni. */
+    public const INTERRUTTORI = ['pagina_soci_utenti', 'contatti_soci_utenti', 'relazioni_solo_proprie'];
 
     public const LIVELLI = [
         'admin'              => 'Solo admin',

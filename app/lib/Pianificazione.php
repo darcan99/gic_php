@@ -20,12 +20,13 @@ declare(strict_types=1);
  *                  Come per attività e progetti (punto aperto 1 di
  *                  docs/ANALISI.md §7), chiunque sia collegato può
  *                  modificare ed eliminare ogni voce.
- *  Versione .....: 0.9.0
+ *  Versione .....: 0.23.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.9.0  2026-12-16  D.Candela  Prima stesura.
+ *  0.23.0 2026-12-23  D.Candela  La trasformazione di una voce appena registrata non passa da R-REL-1.
  * ============================================================================
  */
 
@@ -404,7 +405,7 @@ final class Pianificazione
                     throw new RegolaEccezione('Il titolo del nuovo progetto è obbligatorio.');
                 }
                 $idAttivita = Attivita::salva(null, $campi('attivita'), $partecipanti);
-                $idProgetto = Attivita::trasformaInUscita($idAttivita, $esistente ? $trasf['progetto'] : null, $trasf['titolo'] ?? '', $trasf['tipo'] ?? '');
+                $idProgetto = Attivita::trasformaInUscita($idAttivita, $esistente ? $trasf['progetto'] : null, $trasf['titolo'] ?? '', $trasf['tipo'] ?? '', true);
                 $url = 'index.php?p=progetto&id=' . rawurlencode($idProgetto) . '&scheda=uscite';
                 $msg = 'Registrata come uscita di progetto.';
             } elseif ($dest === 'attivita') {

@@ -12,7 +12,7 @@ declare(strict_types=1);
  *                  Dalla 0.6.0 anche la sezione «Attività e progetti»:
  *                  dove è in giro l'articolo e tutti i suoi movimenti su
  *                  attività e progetti (MaterialeArticoloTab).
- *  Versione .....: 0.19.0
+ *  Versione .....: 0.23.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -22,6 +22,7 @@ declare(strict_types=1);
  *  0.11.0 2026-12-17  D.Candela  Per l'admin, le note spese con cui l'articolo è stato acquistato. Anno di acquisto e spesa d'acquisto. I carichi dei rimborsi rimandano alla nota.
  *  0.17.0 2026-12-17  D.Candela  Vita della tipologia, anno di scadenza e segno «scaduto/in scadenza»; motivo degli scarichi.
  *  0.19.0 2026-12-17  D.Candela  Riquadro «Documenti» collegati all'articolo (schede tecniche, DPI).
+ *  0.23.0 2026-12-23  D.Candela  Pulsanti «Rottama» e «Rimetti in uso» (R-MAG-6).
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -37,6 +38,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             Magazzino::eliminaArticolo($codice);
             Auth::messaggio('successo', "Articolo $codice eliminato.");
             header('Location: index.php?p=magazzino');
+            exit;
+        }
+        if ($azione === 'rottama') {
+            $t = static fn(string $k): string => is_string($_POST[$k] ?? null) ? $_POST[$k] : '';
+            $n = Magazzino::rottama($codice, $t('data'), $t('motivo'), $t('nota'));
+            Auth::messaggio('successo', 'Articolo rottamato.' . ($n > 0 ? " Scaricati i $n pezzi in giacenza." : ''));
+            header('Location: ' . $qui);
+            exit;
+        }
+        if ($azione === 'rimetti-in-uso') {
+            Magazzino::rimettiInUso($codice);
+            Auth::messaggio('successo', 'Articolo rimesso in uso. Se i pezzi ci sono ancora, registra un carico.');
+            header('Location: ' . $qui);
             exit;
         }
         if ($azione === 'elimina-movimento') {
@@ -76,6 +90,34 @@ $c = rawurlencode($codice);
     <?php endif; ?>
     <?php if ($puoArticoli): ?>
     <a class="btn btn-outline-primary btn-sm" href="index.php?p=articolo-modulo&amp;codice=<?= $e($c) ?>"><i class="bi bi-pencil" aria-hidden="true"></i> Modifica articolo</a>
+    <?php if ($a['rottamato']): ?>
+    <form method="post" action="<?= $e($qui) ?>" data-gic="rimetti-in-uso"><?= Auth::campoToken() ?>
+      <button class="btn btn-outline-secondary btn-sm" type="submit" name="azione" value="rimetti-in-uso"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Rimetti in uso</button></form>
+    <?php elseif ($a['giacenza'] <= 0 || $puoMovimenti): ?>
+    <details class="text-start">
+      <summary class="btn btn-outline-secondary btn-sm"><i class="bi bi-recycle" aria-hidden="true"></i> Rottama</summary>
+      <form method="post" action="<?= $e($qui) ?>" class="card card-body mt-2 position-absolute end-0 me-3 shadow-sm" style="width: 22rem; max-width: 95vw; z-index: 5" data-gic="rottama">
+        <?= Auth::campoToken() ?>
+        <input type="hidden" name="azione" value="rottama">
+        <?php if ($a['in_giro'] > 0): ?>
+        <p class="small mb-0">Ci sono <strong><?= (int) $a['in_giro'] ?> pezzi in giro</strong>: registra prima la riconsegna, poi potrai rottamare l'articolo.</p>
+        <?php else: ?>
+        <p class="small mb-2">L'articolo resta nell'archivio con la sua storia, ma non si può più consegnare.
+          <?php if ($a['giacenza'] > 0): ?>I <strong><?= (int) $a['giacenza'] ?> pezzi in giacenza</strong> si scaricano adesso.<?php endif; ?></p>
+        <?php if ($a['giacenza'] > 0): ?>
+        <label class="form-label small mb-1" for="rot_data">Data dello scarico</label>
+        <input class="form-control form-control-sm mb-2" type="date" id="rot_data" name="data" required value="<?= date('Y-m-d') ?>">
+        <label class="form-label small mb-1" for="rot_motivo">Motivo</label>
+        <select class="form-select form-select-sm mb-2" id="rot_motivo" name="motivo" required><option value="">—</option>
+          <?php foreach (Magazzino::MOTIVI as $k => $l): ?><option value="<?= $k ?>"><?= $e($l) ?></option><?php endforeach; ?></select>
+        <label class="form-label small mb-1" for="rot_nota">Nota</label>
+        <input class="form-control form-control-sm mb-2" id="rot_nota" name="nota" maxlength="255">
+        <?php endif; ?>
+        <button class="btn btn-warning btn-sm" type="submit">Rottama l'articolo</button>
+        <?php endif; ?>
+      </form>
+    </details>
+    <?php endif; ?>
     <details class="text-start">
       <summary class="btn btn-outline-danger btn-sm">Elimina articolo</summary>
       <form method="post" action="<?= $e($qui) ?>" class="card card-body mt-2 position-absolute end-0 me-3 shadow-sm" style="max-width: 22rem; z-index: 5">

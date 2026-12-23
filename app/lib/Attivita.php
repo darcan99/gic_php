@@ -12,12 +12,13 @@ declare(strict_types=1);
  *                  Policy 1: leggere e scrivere è per ogni utente collegato,
  *                  come nell'originale. R-COMP-1: il compilatore è il socio
  *                  di chi crea la scheda e non cambia più.
- *  Versione .....: 0.6.0
+ *  Versione .....: 0.23.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.6.0  2026-12-16  D.Candela  Prima stesura.
+ *  0.23.0 2026-12-23  D.Candela  Modifica, eliminazione e trasformazione solo a chi ha compilato l'attività e agli admin (R-REL-1).
  * ============================================================================
  */
 
@@ -130,11 +131,13 @@ final class Attivita
                                                   descrizione_attivita, organizzatore, note, link_allegati)
                             VALUES (?, CURDATE(), ?, ?, ?, ?, ?, ?, ?, ?)', [$id, Campi::compilatore(), ...array_values($v)]);
             } else {
-                $insieme = implode(', ', array_map(static fn(string $c): string => "$c = ?", array_keys($v)));
-                Db::esegui("UPDATE attivita SET $insieme WHERE id_attivita = ?", [...array_values($v), $id]);
-                if (Db::valore('SELECT 1 FROM attivita WHERE id_attivita = ?', [$id]) === null) {
+                $a = Db::riga('SELECT id_socio FROM attivita WHERE id_attivita = ? FOR UPDATE', [$id]);
+                if ($a === null) {
                     throw new RegolaEccezione('Attività non trovata: forse è stata eliminata o trasformata.');
                 }
+                Permessi::esigiModificaRelazione($a['id_socio']);
+                $insieme = implode(', ', array_map(static fn(string $c): string => "$c = ?", array_keys($v)));
+                Db::esegui("UPDATE attivita SET $insieme WHERE id_attivita = ?", [...array_values($v), $id]);
             }
             Partecipanti::salva('attivita', $id, $partecipanti);
             return $id;
@@ -145,6 +148,11 @@ final class Attivita
     public static function elimina(string $id): void
     {
         Permessi::esigiAccesso();
+        $a = Db::riga('SELECT id_socio FROM attivita WHERE id_attivita = ?', [$id]);
+        if ($a === null) {
+            return;
+        }
+        Permessi::esigiModificaRelazione($a['id_socio']);
         Db::esegui('DELETE FROM attivita WHERE id_attivita = ?', [$id]);
     }
 
@@ -154,15 +162,21 @@ final class Attivita
      * nuovo. L'uscita prende tutti i campi e il compilatore dell'attività; i
      * trasferimenti di materiale passano al progetto; l'attività si elimina.
      *
+     * @param bool $appenaCreata true solo dalla pianificazione, che trasforma
+     *        l'attività creata un attimo prima: anche chi non ha un socio
+     *        collegato (nessun compilatore) deve poterla registrare così
      * @return string l'id del progetto
      */
-    public static function trasformaInUscita(string $id, ?string $idProgetto, string $titolo, string $tipo): string
+    public static function trasformaInUscita(string $id, ?string $idProgetto, string $titolo, string $tipo, bool $appenaCreata = false): string
     {
         Permessi::esigiAccesso();
-        return Db::transazione(static function () use ($id, $idProgetto, $titolo, $tipo): string {
+        return Db::transazione(static function () use ($id, $idProgetto, $titolo, $tipo, $appenaCreata): string {
             $a = Db::riga('SELECT * FROM attivita WHERE id_attivita = ? FOR UPDATE', [$id]);
             if ($a === null) {
                 throw new RegolaEccezione('Attività non trovata (forse già trasformata o eliminata).');
+            }
+            if (!$appenaCreata) {
+                Permessi::esigiModificaRelazione($a['id_socio']);
             }
             $partecipanti = Partecipanti::leggi('attivita', $id);
             if ($idProgetto === null) {

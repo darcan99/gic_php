@@ -18,7 +18,7 @@ declare(strict_types=1);
  *                  stesso, con un avviso, come nell'originale: chi rottama
  *                  il materiale lo sta guardando, il conteggio può essere
  *                  quello sbagliato.
- *  Versione .....: 0.19.0
+ *  Versione .....: 0.23.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -28,6 +28,7 @@ declare(strict_types=1);
  *  0.11.0 2026-12-17  D.Candela  Carichi dei rimborsi protetti; un articolo in una nota spese non si elimina. Anno di acquisto e spesa d'acquisto dell'articolo.
  *  0.17.0 2026-12-17  D.Candela  Motivo degli scarichi (R-MAG-4) e scadenza degli articoli dalla vita della tipologia (R-MAG-5).
  *  0.19.0 2026-12-17  D.Candela  Un articolo con documenti in archivio non si elimina (R-ARCH-6).
+ *  0.23.0 2026-12-23  D.Candela  rottama() e rimettiInUso(): «rottamato» si imposta dalla scheda dell'articolo (R-MAG-6).
  * ============================================================================
  */
 
@@ -317,6 +318,46 @@ final class Magazzino
                            ORDER BY data DESC, creato_il DESC LIMIT 500", [$attuale ?? '']);
     }
 
+    /**
+     * R-MAG-6: l'articolo va fuori uso. Non dev'esserci niente in giro; i
+     * pezzi rimasti in giacenza si scaricano nella stessa operazione, con il
+     * motivo, così l'inventario non li conta più.
+     *
+     * @return int i pezzi scaricati
+     * @throws RegolaEccezione|AuthEccezione
+     */
+    public static function rottama(string $codice, string $data, string $motivo, string $nota): int
+    {
+        Permessi::esigi('articoli');
+        return Db::transazione(static function () use ($codice, $data, $motivo, $nota): int {
+            if (Db::valore('SELECT 1 FROM materiale WHERE codice_articolo = ? FOR UPDATE', [$codice]) === null) {
+                throw new RegolaEccezione('Articolo non trovato.');
+            }
+            $a = self::articolo($codice);
+            if ($a['rottamato']) {
+                throw new RegolaEccezione('L\'articolo è già rottamato.');
+            }
+            if ((int) $a['in_giro'] > 0) {
+                throw new RegolaEccezione('Ci sono ' . (int) $a['in_giro'] . ' pezzi in giro per attività o progetti: registra prima la riconsegna.');
+            }
+            $pezzi = max(0, (int) $a['giacenza']);
+            if ($pezzi > 0) {
+                self::registraMovimento(null, 'Scarico', $codice, (string) $pezzi, $data, $motivo, $nota);
+            }
+            Db::esegui('UPDATE materiale SET rottamato = 1 WHERE codice_articolo = ?', [$codice]);
+            return $pezzi;
+        });
+    }
+
+    /** Toglie il segno «rottamato». Gli scarichi fatti restano: i pezzi si ricaricano a parte. */
+    public static function rimettiInUso(string $codice): void
+    {
+        Permessi::esigi('articoli');
+        if (Db::esegui('UPDATE materiale SET rottamato = 0 WHERE codice_articolo = ? AND rottamato = 1', [$codice])->rowCount() === 0) {
+            throw new RegolaEccezione('L\'articolo non c\'è o non è rottamato.');
+        }
+    }
+
     /** @throws RegolaEccezione R-MAG-2 */
     public static function eliminaArticolo(string $codice): void
     {
@@ -466,8 +507,12 @@ final class Magazzino
         $motivo = $tipo === 'Scarico' ? $motivo : null;
         $nota = $tipo === 'Scarico' && $nota !== '' ? $nota : null;
         return Db::transazione(static function () use ($id, $tipo, $codice, $n, $data, $motivo, $nota): ?int {
-            if (Db::valore('SELECT 1 FROM materiale WHERE codice_articolo = ? FOR UPDATE', [$codice]) === null) {
+            $art = Db::riga('SELECT rottamato FROM materiale WHERE codice_articolo = ? FOR UPDATE', [$codice]);
+            if ($art === null) {
                 throw new RegolaEccezione('Articolo non trovato.');
+            }
+            if ($art['rottamato'] && $tipo === 'Carico' && $id === null) {
+                throw new RegolaEccezione('L\'articolo è rottamato: per caricarlo di nuovo rimettilo prima in uso dalla sua scheda.');
             }
             // La giacenza senza il movimento che si sta modificando.
             $giacenza = (int) Db::valore(

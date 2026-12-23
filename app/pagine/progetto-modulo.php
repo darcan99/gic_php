@@ -8,12 +8,13 @@ declare(strict_types=1);
  *  Descrizione ..: Nuovo progetto, modifica (?id=…) o clonazione
  *                  (?clona=…: titolo con « (copia)», inizio oggi, nessuna
  *                  fine, aperto; come nell'originale).
- *  Versione .....: 0.6.0
+ *  Versione .....: 0.23.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.6.0  2026-12-16  D.Candela  Prima stesura.
+ *  0.23.0 2026-12-23  D.Candela  Il modulo di modifica si apre solo a chi può (R-REL-1); clonare resta di tutti.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -35,6 +36,9 @@ if ($origine !== null) {
         http_response_code(404);
         echo '<div class="alert alert-warning">Progetto non trovato. <a href="index.php?p=progetti" class="alert-link">Torna ai progetti</a></div>';
         return;
+    }
+    if ($id !== null) {
+        Permessi::esigiModificaRelazione($p['id_socio']);
     }
     foreach ($chiavi as $k) {
         $v[$k] = (string) ($p[$k] ?? '');

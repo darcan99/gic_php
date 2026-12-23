@@ -13,12 +13,13 @@ declare(strict_types=1);
  *                  La scelta del progetto esistente è un elenco con i
  *                  gruppi «Aperti» e «Chiusi» al posto del filtro a tre
  *                  bottoni dell'originale.
- *  Versione .....: 0.6.0
+ *  Versione .....: 0.23.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.6.0  2026-12-16  D.Candela  Prima stesura.
+ *  0.23.0 2026-12-23  D.Candela  Modifica, Trasforma ed Elimina solo a chi può (R-REL-1).
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -59,6 +60,7 @@ if ($a === null) {
     return;
 }
 $movimenti = Attivita::contaMovimenti($id);
+$puoModificare = Permessi::puoModificareRelazione($a['id_socio']);
 $progetti = Progetti::perScelta();
 $e = [Viste::class, 'esc'];
 $c = $e(rawurlencode($id));
@@ -74,8 +76,9 @@ $titoloProposto = $a['topos_attivita'] ?: ($a['tipo_attivita'] ?: '');
 </div>
 
 <div class="d-flex flex-wrap align-items-start gap-2 mb-3">
-  <a class="btn btn-outline-primary btn-sm" href="index.php?p=attivita-modulo&amp;id=<?= $c ?>"><i class="bi bi-pencil" aria-hidden="true"></i> Modifica</a>
+  <?php if ($puoModificare): ?><a class="btn btn-outline-primary btn-sm" href="index.php?p=attivita-modulo&amp;id=<?= $c ?>"><i class="bi bi-pencil" aria-hidden="true"></i> Modifica</a><?php endif; ?>
   <a class="btn btn-outline-secondary btn-sm" href="index.php?p=attivita-modulo&amp;clona=<?= $c ?>"><i class="bi bi-copy" aria-hidden="true"></i> Clona</a>
+  <?php if ($puoModificare): ?>
   <details class="text-start">
     <summary class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-right-square" aria-hidden="true"></i> Trasforma in uscita di progetto</summary>
     <form method="post" action="<?= $e($qui) ?>" class="card card-body mt-2 shadow-sm position-absolute" style="max-width: 34rem; z-index: 5" data-gic="trasforma">
@@ -119,6 +122,7 @@ $titoloProposto = $a['topos_attivita'] ?: ($a['tipo_attivita'] ?: '');
       <button class="btn btn-danger btn-sm" type="submit">Elimina definitivamente</button>
     </form>
   </details>
+  <?php endif; ?>
 </div>
 
 <?php if ($errore !== ''): ?>

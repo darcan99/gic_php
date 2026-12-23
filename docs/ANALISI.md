@@ -272,11 +272,10 @@ pagina Configurazione dell'originale (il JSON di `crea_backup()`). Passi:
 
 ## 7. Punti aperti (da decidere, non cambiati)
 
-1. **Attività, progetti, uscite e pianificazione: chiunque è collegato può
-   modificare ed eliminare le schede di tutti** (policy 1–5, `USING (true)`).
-   Il compilatore è registrato ma non limita niente. Si mantiene così per
-   equivalenza; se si vuole limitare la modifica al compilatore e agli admin,
-   è una regola da aggiungere in `Permessi`.
+1. ~~Attività, progetti e uscite: chiunque è collegato può modificare ed
+   eliminare le schede di tutti~~ (policy 1–5, `USING (true)`). **Deciso
+   nella 0.23.0**: solo chi le ha compilate e gli admin, con un interruttore
+   (R-REL-1, §29). La pianificazione resta di tutti.
 2. **I loghi sono pubblici** anche senza login (servono alla pagina di
    accesso). Si mantiene.
 3. **`soci` leggibile a tutti gli utenti** anche quando la pagina Soci è
@@ -1399,3 +1398,31 @@ scrive `config.php` e cancella sé stesso e il pacchetto.
 
 `prove/prova-pacchetto.php` (45 verifiche): contenuto, cifratura,
 ripristino caricato e via FTP, rifiuti, server nuovo con ripristina.php.
+
+## 29. Chi può modificare, e la rottamazione (0.23.0)
+
+Risolve il punto 1 del §7. Nell'originale (e qui fino alla 0.22) il
+compilatore era registrato ma non limitava niente.
+
+- **R-REL-1** (`Permessi::puoModificareRelazione()`): attività, progetti e
+  uscite li modifica, elimina, trasforma o chiude chi li ha compilati
+  (`id_socio`); le uscite anche chi ha compilato il progetto. Gli admin
+  sempre. Senza compilatore: solo gli admin. Con
+  `configurazione_gruppo.relazioni_solo_proprie = 0` tutti modificano tutto.
+- Il controllo è nei metodi che scrivono (`Attivita`, `Progetti`), non solo
+  nei pulsanti; i moduli di modifica rispondono 403.
+- L'**organizzatore** non conta: è un testo libero, non un socio, e
+  confrontare i nomi darebbe permessi a un omonimo.
+- Registrare un'uscita in un progetto altrui ne aggiorna comunque i
+  partecipanti (R-USC-1). La rimozione proposta da R-USC-2 vale solo per le
+  persone proposte, che stanno in sessione.
+- La pianificazione resta di tutti: è un programma comune. Registrare una
+  voce come uscita di progetto non passa da R-REL-1.
+- Il materiale consegnato segue il permesso «movimentazione», come prima.
+- **R-MAG-6** (`Magazzino::rottama()`): rifiutata con pezzi in giro; la
+  giacenza si scarica nella stessa transazione, con motivo (R-MAG-4), e
+  serve quindi anche il permesso di carico e scarico. Un rottamato non si
+  consegna né si carica; `rimettiInUso()` toglie il segno e non tocca gli
+  scarichi.
+
+Prove: `prova-attivita-progetti.php` (parte 8), `prova-magazzino.php` (parte 9).

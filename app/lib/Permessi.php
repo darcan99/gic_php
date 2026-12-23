@@ -13,12 +13,13 @@ declare(strict_types=1);
  *                  esegue la query, e non solo nella pagina che mostra il
  *                  pulsante: una regola RLS valeva qualunque fosse la strada
  *                  per arrivare al dato, e qui deve valere lo stesso.
- *  Versione .....: 0.2.0
+ *  Versione .....: 0.23.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.2.0  2026-12-16  D.Candela  Prima stesura.
+ *  0.23.0 2026-12-23  D.Candela  puoModificareRelazione(): attività, progetti e uscite li modifica chi li ha compilati (R-REL-1).
  * ============================================================================
  */
 
@@ -129,6 +130,43 @@ final class Permessi
     {
         if (!self::ha($chiave)) {
             throw new AuthEccezione('Non hai il permesso di ' . mb_strtolower(self::CHIAVI[$chiave] ?? $chiave, 'UTF-8') . '.');
+        }
+    }
+
+    /**
+     * R-REL-1: chi può modificare ed eliminare attività, progetti e uscite.
+     * Gli admin sempre; gli altri tutto, se Configurazione lo consente
+     * (relazioni_solo_proprie spento), altrimenti solo quello che hanno
+     * compilato. Una relazione senza compilatore è degli admin.
+     *
+     * @param int|string|null ...$compilatori id_socio di chi ha titolo: il
+     *        compilatore e, per un'uscita, anche quello del suo progetto
+     */
+    public static function puoModificareRelazione(int|string|null ...$compilatori): bool
+    {
+        $u = Auth::utente();
+        if ($u === null) {
+            return false;
+        }
+        if (self::isAdmin() || !(Configurazione::gruppo()['relazioni_solo_proprie'] ?? true)) {
+            return true;
+        }
+        if ($u['id_socio'] === null) {
+            return false;
+        }
+        foreach ($compilatori as $c) {
+            if ($c !== null && (int) $c === $u['id_socio']) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** @throws AuthEccezione */
+    public static function esigiModificaRelazione(int|string|null ...$compilatori): void
+    {
+        if (!self::puoModificareRelazione(...$compilatori)) {
+            throw new AuthEccezione('Puoi modificare solo le attività, i progetti e le uscite che hai compilato tu. Per le altre chiedi a chi le ha compilate o a un amministratore.');
         }
     }
 

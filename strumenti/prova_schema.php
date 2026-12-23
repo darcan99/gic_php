@@ -13,7 +13,7 @@ declare(strict_types=1);
  *                  Uso (mai su un database di produzione):
  *                    php strumenti/prova_schema.php HOST PORTA UTENTE [PASSWORD]
  *                  L'utente deve poter creare ed eliminare database.
- *  Versione .....: 0.21.0
+ *  Versione .....: 0.23.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -28,6 +28,7 @@ declare(strict_types=1);
  *  0.19.0 2026-12-17  D.Candela  Vincoli di 009_archivio.sql; cronologia rimessa al suo posto.
  *  0.20.0 2026-12-17  D.Candela  Vincoli di 010_scuola.sql.
  *  0.21.0 2026-12-17  D.Candela  Vincoli di 011_drive.sql.
+ *  0.23.0 2026-12-23  D.Candela  012_relazioni.sql.
  * ============================================================================
  */
 
@@ -411,6 +412,12 @@ try {
     deve_fallire($pdo, 'lo stesso file di Drive per due documenti', "INSERT INTO drive_file VALUES ('d2', 'f1', 'x1', 'Altro.pdf', REPEAT('b', 64), NOW())", $esito);
     deve_riuscire($pdo, 'in coda', "INSERT INTO drive_coda (id_documento, prossimo, accodato_il) VALUES ('d1', NOW(), NOW(6))", $esito);
     deve_fallire($pdo, 'byte inviati negativi', "UPDATE drive_coda SET inviati = -1", $esito);
+    echo "\nChi modifica le relazioni (012_relazioni.sql)\n";
+    $sql = preg_replace('/^\s*--.*$/m', '', file_get_contents(__DIR__ . '/../database/012_relazioni.sql'));
+    foreach (array_filter(array_map('trim', preg_split('/;\s*\R/', $sql))) as $istruzione) {
+        $pdo->query($istruzione)->fetchAll();
+    }
+    deve_valere($pdo, 'di serie ognuno modifica solo le proprie', 'SELECT relazioni_solo_proprie FROM configurazione_gruppo', '1', $esito);
 } finally {
     $pdo->exec("DROP DATABASE IF EXISTS `$nomeDb`");
 }

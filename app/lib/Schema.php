@@ -9,7 +9,7 @@ declare(strict_types=1);
  *                  aggiorna quelli già installati. La usa l'installazione dal
  *                  browser, per chi non ha accesso a phpMyAdmin o alla riga
  *                  di comando, e index.php a ogni richiesta (aggiorna()).
- *  Versione .....: 0.21.0
+ *  Versione .....: 0.23.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -26,6 +26,7 @@ declare(strict_types=1);
  *  0.19.0 2026-12-17  D.Candela  009_archivio.sql: 43 tabelle.
  *  0.20.0 2026-12-17  D.Candela  010_scuola.sql: 52 tabelle.
  *  0.21.0 2026-12-17  D.Candela  011_drive.sql: 56 tabelle.
+ *  0.23.0 2026-12-23  D.Candela  012_relazioni.sql: chi può modificare le relazioni.
  * ============================================================================
  */
 
@@ -50,6 +51,7 @@ final class Schema
         '009_archivio.sql'    => 'documenti',
         '010_scuola.sql'      => 'corsi_pagamenti',
         '011_drive.sql'       => 'drive_coda',
+        '012_relazioni.sql'   => 'configurazione_gruppo.relazioni_solo_proprie',
     ];
 
     /** Quante tabelle ha già il database collegato. */

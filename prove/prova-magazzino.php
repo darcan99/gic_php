@@ -13,13 +13,14 @@ declare(strict_types=1);
  *
  *                  Uso:
  *                    php prove/prova-magazzino.php RADICE_WEB URL_RADICE DB_HOST DB_PORTA DB_UTENTE [DB_PASSWORD]
- *  Versione .....: 0.17.0
+ *  Versione .....: 0.23.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.4.0  2026-12-16  D.Candela  Prima stesura.
  *  0.17.0 2026-12-17  D.Candela  Motivo degli scarichi (R-MAG-4) e scadenza degli articoli (R-MAG-5).
+ *  0.23.0 2026-12-23  D.Candela  Rottamazione di un articolo (R-MAG-6).
  * ============================================================================
  */
 
@@ -366,6 +367,49 @@ try {
     $db->exec("UPDATE configurazione_permessi SET livello = 'tutti' WHERE chiave = 'tipi_articolo'");
     $r = $anna->get('index.php?p=tipologie');
     verifica($r['stato'] === 200 && preg_match('/aria-current="page"\s+href="index\.php\?p=tipologie"/', $r['corpo']) === 1, 'livello «tutti»: la pagina Tipologie si apre ed entra nel menu', $esito);
+
+    // ------------------------------------------------------------------
+    echo "\n9. Rottamazione (R-MAG-6)\n";
+    $db->exec("INSERT INTO materiale (codice_articolo, codice_tipologia, marca, anno_fabbricazione)
+               SELECT 'ROT-1', codice_tipologia, 'Prova', 2010 FROM tipologia_materiale LIMIT 1");
+    $rot = static fn(): int => (int) $uno("SELECT rottamato FROM materiale WHERE codice_articolo = 'ROT-1'");
+    $giac = static fn(): int => (int) $uno("SELECT COALESCE(SUM(numero_per_giacenza), 0) FROM carico_scarico_magazzino WHERE codice_articolo = 'ROT-1'");
+    $url = 'index.php?p=articolo&codice=ROT-1';
+    $carico = ['codice_articolo' => 'ROT-1', 'pezzi' => '5'] + $mov;
+    $admin->post('index.php?p=movimento', $carico);
+    verifica($giac() === 5, 'articolo di prova con 5 pezzi', $esito);
+    $db->exec("INSERT INTO trasferimento_materiale_progetto (id_trasferimento_materiale_progetto, id_progetto, id_socio)
+               SELECT 'rot-t', id_progetto, 1 FROM progetti LIMIT 1");
+    if ((int) $uno("SELECT COUNT(*) FROM trasferimento_materiale_progetto WHERE id_trasferimento_materiale_progetto = 'rot-t'") === 0) {
+        $db->exec("INSERT INTO progetti (id_progetto, data_compilazione, descrizione_progetto, data_inizio_progetto) VALUES ('rot-p', CURDATE(), 'Rot', CURDATE())");
+        $db->exec("INSERT INTO trasferimento_materiale_progetto (id_trasferimento_materiale_progetto, id_progetto, id_socio) VALUES ('rot-t', 'rot-p', 1)");
+    }
+    $db->exec("INSERT INTO dettaglio_trasferimento_progetti (id_dettaglio_progetto, id_trasferimento_materiale_progetto, data_trasferimento_materiale, ingresso_uscita, codice_articolo, pezzi_consegnati)
+               SELECT 'rot-d', 'rot-t', CURDATE(), 'consegna', 'ROT-1', 2");
+    $dati = ['azione' => 'rottama', 'data' => date('Y-m-d'), 'motivo' => 'scaduto', 'nota' => ''];
+    $r = $admin->post($url, $dati);
+    verifica(str_contains(testo($r), '2 pezzi in giro') && $rot() === 0 && $giac() === 5, 'con pezzi in giro non si rottama', $esito);
+    $db->exec("DELETE FROM dettaglio_trasferimento_progetti WHERE id_dettaglio_progetto = 'rot-d'");
+    $r = $admin->post($url, ['motivo' => ''] + $dati);
+    verifica(str_contains(testo($r), 'Indica il motivo dello scarico') && $rot() === 0 && $giac() === 5, 'senza motivo: niente scarico e niente segno', $esito);
+    $r = $admin->post($url, $dati);
+    verifica($r['stato'] === 302 && $rot() === 1 && $giac() === 0
+          && $uno("SELECT motivo_scarico FROM carico_scarico_magazzino WHERE codice_articolo = 'ROT-1' AND carico_scarico = 'Scarico'") === 'scaduto', 'rottamato, con lo scarico dei 5 pezzi', $esito);
+    $r = $admin->get($url);
+    verifica(str_contains($r['corpo'], '>Rottamato</span>') && str_contains($r['corpo'], 'data-gic="rimetti-in-uso"') && !str_contains($r['corpo'], 'data-gic="rottama"'), 'la scheda lo mostra e propone di rimetterlo in uso', $esito);
+    $r = $admin->get('index.php?p=magazzino&rottamato=rottamati');
+    verifica(str_contains($r['corpo'], 'data-articolo="ROT-1"') && substr_count($r['corpo'], 'data-articolo=') === (int) $uno('SELECT COUNT(*) FROM materiale WHERE rottamato = 1'), 'il filtro «Solo rottamati» lo trova', $esito);
+    $r = $admin->post('index.php?p=movimento', $carico);
+    verifica(str_contains(testo($r), 'rimettilo prima in uso') && $giac() === 0, 'un rottamato non si ricarica', $esito);
+    $r = $admin->post($url, $dati);
+    verifica(str_contains(testo($r), 'già rottamato'), 'rottamare due volte: rifiutato', $esito);
+    $db->exec("UPDATE configurazione_permessi SET livello = 'admin' WHERE chiave = 'articoli'");
+    $anna->get('index.php?p=magazzino');
+    verifica($anna->post($url, ['azione' => 'rimetti-in-uso'])['stato'] === 403 && $rot() === 1, 'chi non gestisce gli articoli: 403', $esito);
+    $r = $admin->post($url, ['azione' => 'rimetti-in-uso']);
+    verifica($r['stato'] === 302 && $rot() === 0 && $giac() === 0, 'rimesso in uso; lo scarico resta', $esito);
+    $r = $admin->post($url, ['azione' => 'rottama']);
+    verifica($r['stato'] === 302 && $rot() === 1, 'senza giacenza si rottama senza motivo', $esito);
 } finally {
     $server->exec("DROP DATABASE IF EXISTS `$sigla`");
     elimina($cartella);

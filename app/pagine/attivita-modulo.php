@@ -8,12 +8,13 @@ declare(strict_types=1);
  *  Descrizione ..: Nuova attività, modifica (?id=…) o clonazione
  *                  (?clona=…: stessi dati con la data di oggi, il link
  *                  vuoto e chi clona come compilatore, come nell'originale).
- *  Versione .....: 0.6.0
+ *  Versione .....: 0.23.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.6.0  2026-12-16  D.Candela  Prima stesura.
+ *  0.23.0 2026-12-23  D.Candela  Il modulo di modifica si apre solo a chi può (R-REL-1); clonare resta di tutti.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -34,6 +35,9 @@ if ($origine !== null) {
         http_response_code(404);
         echo '<div class="alert alert-warning">Attività non trovata. <a href="index.php?p=attivita" class="alert-link">Torna alle attività</a></div>';
         return;
+    }
+    if ($id !== null) {
+        Permessi::esigiModificaRelazione($a['id_socio']);
     }
     foreach ($chiavi as $k) {
         $v[$k] = (string) ($a[$k] ?? '');

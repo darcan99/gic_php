@@ -32,19 +32,19 @@ con ripristino (anche su un server nuovo).
 
 | Parte | Stato |
 | --- | --- |
-| Schema MySQL (`database/001_installazione.sql`, `002_contabilita.sql`, `003_rimborsi.sql`, `004_autocertificazioni.sql`, `005_organi.sql`, `006_email.sql`, `007_anagrafica.sql`, `008_magazzino.sql`, `009_archivio.sql`, `010_scuola.sql`, `011_drive.sql`) | fatto, 183 prove |
+| Schema MySQL (`database/001_installazione.sql`, `002_contabilita.sql`, `003_rimborsi.sql`, `004_autocertificazioni.sql`, `005_organi.sql`, `006_email.sql`, `007_anagrafica.sql`, `008_magazzino.sql`, `009_archivio.sql`, `010_scuola.sql`, `011_drive.sql`, `012_relazioni.sql`) | fatto, 184 prove |
 | Mappa delle regole dell'originale (`docs/ANALISI.md`) | fatta |
 | Installazione dal browser | fatta |
 | Accesso, utenze e permessi | fatto, 70 prove via HTTP |
 | Soci e periodi di attività | fatto, 85 prove via HTTP |
-| Attività, progetti e uscite, con i partecipanti | fatto, 73 prove via HTTP (con la movimentazione) |
+| Attività, progetti e uscite, con i partecipanti | fatto, 96 prove via HTTP (con la movimentazione e chi può modificare) |
 | Pianificazione delle uscite | fatta, 59 prove via HTTP |
 | Tesserino del socio, singolo o in blocco | fatto, nella prova dell'anagrafica |
 | Archivio documenti in locale: cartelle per argomento e anno, documenti collegati a soci, articoli e riunioni, collegamenti esterni, ZIP | fatto, 45 prove via HTTP |
 | Backup completo in un file unico (database con password, file, applicativo), cifratura facoltativa, ripristino da Configurazione o con `ripristina.php` su un server nuovo | fatto, 45 prove via HTTP; non c'è nell'originale |
 | Specchio dell'archivio su Google Drive (a senso unico, cartella dei riservati a parte, coda senza cron) | fatto, 36 prove via HTTP con un Drive finto; non c'è nell'originale |
 | Scuola di speleologia: corsi con direttore e istruttori, allievi soci o esterni, calendario e presenze, requisiti, quote con ricevuta, esito e attestati, qualifiche con scadenze | fatta, 61 prove via HTTP; non c'è nell'originale |
-| Magazzino: articoli, carichi e scarichi con il motivo, tipologie con la vita e scadenza degli articoli, magazzinieri | fatto, 100 prove via HTTP |
+| Magazzino: articoli, carichi e scarichi con il motivo, tipologie con la vita e scadenza degli articoli, rottamazione, magazzinieri | fatto, 111 prove via HTTP |
 | Movimentazione del materiale su attività e progetti | fatta |
 | Configurazione del gruppo (nome, colori, loghi, permessi) e copie di sicurezza | fatto, 56 prove via HTTP |
 | Avvio guidato del primo accesso | fatto, 36 prove via HTTP |
@@ -69,7 +69,8 @@ anagrafica, codice socio e tesseramenti, `database/007_anagrafica.sql`; la
 0.17.0 motivo degli scarichi e vita delle tipologie, `database/008_magazzino.sql`;
 la 0.19.0 l'archivio documenti, `database/009_archivio.sql`; la 0.20.0 la
 scuola di speleologia, `database/010_scuola.sql`; la 0.21.0 lo specchio su
-Google Drive, `database/011_drive.sql`): non
+Google Drive, `database/011_drive.sql`; la 0.23.0 chi può modificare le
+relazioni, `database/012_relazioni.sql`): non
 serve phpMyAdmin. Prima di aggiornare conviene scaricare una copia di
 sicurezza da Configurazione. Le foto dei soci (`dati/foto`) non sono nella
 copia di sicurezza: si salvano copiando la cartella `dati/`.

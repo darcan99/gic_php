@@ -16,12 +16,13 @@ declare(strict_types=1);
  *                  perde l'uscita eliminata) e non compare in nessun'altra
  *                  uscita del progetto si PROPONE per la rimozione dal
  *                  progetto; la decisione resta a chi usa la pagina.
- *  Versione .....: 0.6.0
+ *  Versione .....: 0.23.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.6.0  2026-12-16  D.Candela  Prima stesura.
+ *  0.23.0 2026-12-23  D.Candela  Progetti e uscite li modifica chi li ha compilati, e le uscite anche chi ha compilato il progetto (R-REL-1).
  * ============================================================================
  */
 
@@ -133,9 +134,7 @@ final class Progetti
                                                   organizzatore, data_inizio_progetto, data_fine_progetto, chiuso, note)
                             VALUES (?, CURDATE(), ?, ?, ?, ?, ?, ?, ?, ?, ?)', [$id, Campi::compilatore(), ...array_values($v)]);
             } else {
-                if (Db::valore('SELECT 1 FROM progetti WHERE id_progetto = ?', [$id]) === null) {
-                    throw new RegolaEccezione('Progetto non trovato: forse è stato eliminato.');
-                }
+                self::esigiModifica($id);
                 $insieme = implode(', ', array_map(static fn(string $c): string => "$c = ?", array_keys($v)));
                 Db::esegui("UPDATE progetti SET $insieme WHERE id_progetto = ?", [...array_values($v), $id]);
             }
@@ -151,6 +150,7 @@ final class Progetti
     public static function elimina(string $id): void
     {
         Permessi::esigiAccesso();
+        self::esigiModifica($id);
         $uscite = (int) Db::valore('SELECT COUNT(*) FROM uscite_di_progetto WHERE progetto_padre = ?', [$id]);
         $trasf = (int) Db::valore('SELECT COUNT(*) FROM trasferimento_materiale_progetto WHERE id_progetto = ?', [$id]);
         if ($uscite + $trasf > 0) {
@@ -164,7 +164,18 @@ final class Progetti
     public static function segnaChiuso(string $id): void
     {
         Permessi::esigiAccesso();
+        self::esigiModifica($id);
         Db::esegui('UPDATE progetti SET chiuso = 1 WHERE id_progetto = ?', [$id]);
+    }
+
+    /** @throws RegolaEccezione|AuthEccezione il progetto non c'è, o non è di chi è collegato (R-REL-1) */
+    private static function esigiModifica(string $id): void
+    {
+        $p = Db::riga('SELECT id_socio FROM progetti WHERE id_progetto = ?', [$id]);
+        if ($p === null) {
+            throw new RegolaEccezione('Progetto non trovato: forse è stato eliminato.');
+        }
+        Permessi::esigiModificaRelazione($p['id_socio']);
     }
 
     // ------------------------------------------------------------------ uscite
@@ -218,7 +229,8 @@ final class Progetti
             'link_allegati'      => Campi::link($d['link_allegati'] ?? ''),
         ];
         return Db::transazione(static function () use ($idProgetto, $id, $v, $partecipanti): array {
-            if (Db::valore('SELECT 1 FROM progetti WHERE id_progetto = ? FOR UPDATE', [$idProgetto]) === null) {
+            $progetto = Db::riga('SELECT id_socio FROM progetti WHERE id_progetto = ? FOR UPDATE', [$idProgetto]);
+            if ($progetto === null) {
                 throw new RegolaEccezione('Progetto non trovato.');
             }
             $prima = [];
@@ -228,9 +240,11 @@ final class Progetti
                                                             topos_uscita, descrizione_uscita, organizzatore, note, link_allegati)
                             VALUES (?, CURDATE(), ?, ?, ?, ?, ?, ?, ?, ?, ?)', [$id, Campi::compilatore(), $idProgetto, ...array_values($v)]);
             } else {
-                if (Db::valore('SELECT 1 FROM uscite_di_progetto WHERE id_uscita = ? AND progetto_padre = ?', [$id, $idProgetto]) === null) {
+                $u = Db::riga('SELECT id_socio FROM uscite_di_progetto WHERE id_uscita = ? AND progetto_padre = ?', [$id, $idProgetto]);
+                if ($u === null) {
                     throw new RegolaEccezione('Uscita non trovata in questo progetto.');
                 }
+                Permessi::esigiModificaRelazione($u['id_socio'], $progetto['id_socio']);
                 $prima = Partecipanti::leggi('uscita', $id);
                 $insieme = implode(', ', array_map(static fn(string $c): string => "$c = ?", array_keys($v)));
                 Db::esegui("UPDATE uscite_di_progetto SET $insieme WHERE id_uscita = ?", [...array_values($v), $id]);
@@ -253,21 +267,30 @@ final class Progetti
     {
         Permessi::esigiAccesso();
         return Db::transazione(static function () use ($id): array {
-            $u = Db::riga('SELECT progetto_padre FROM uscite_di_progetto WHERE id_uscita = ? FOR UPDATE', [$id]);
+            $u = Db::riga('SELECT u.id_socio, u.progetto_padre, p.id_socio AS id_socio_progetto
+                             FROM uscite_di_progetto u LEFT JOIN progetti p ON p.id_progetto = u.progetto_padre
+                            WHERE u.id_uscita = ? FOR UPDATE', [$id]);
             if ($u === null) {
                 return [];
             }
+            Permessi::esigiModificaRelazione($u['id_socio'], $u['id_socio_progetto']);
             $partecipanti = Partecipanti::leggi('uscita', $id);
             Db::esegui('DELETE FROM uscite_di_progetto WHERE id_uscita = ?', [$id]);
             return $u['progetto_padre'] === null ? [] : self::proposteRimozione((string) $u['progetto_padre'], $partecipanti, $id);
         });
     }
 
-    /** Conferma della proposta R-USC-2: toglie dal progetto i partecipanti scelti. */
-    public static function togliPartecipanti(string $idProgetto, array $chiavi): void
+    /**
+     * Conferma della proposta R-USC-2: toglie dal progetto i partecipanti
+     * scelti. Può farlo anche chi ha modificato solo la propria uscita in un
+     * progetto altrui, ma non oltre le persone che gli erano state proposte.
+     *
+     * @param list<string> $proposte le chiavi proposte da salvaUscita() o eliminaUscita()
+     */
+    public static function togliPartecipanti(string $idProgetto, array $chiavi, array $proposte): void
     {
         Permessi::esigiAccesso();
-        $chiavi = array_values(array_filter($chiavi, static fn($c): bool => is_string($c) && preg_match('/^(s:\d+|o:.+)$/su', $c) === 1));
+        $chiavi = array_values(array_filter($chiavi, static fn($c): bool => is_string($c) && in_array($c, $proposte, true)));
         Db::transazione(static fn() => Partecipanti::togli('progetto', $idProgetto, $chiavi));
     }
 

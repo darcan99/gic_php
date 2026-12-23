@@ -1,5 +1,25 @@
 # Cronologia
 
+## 0.23.0 — 2026-12-23
+
+**Chi può modificare.** Finora ogni utente poteva modificare ed eliminare le
+attività, i progetti e le uscite di tutti. Dettagli in `docs/ANALISI.md` §29.
+
+- **Cambia il comportamento di serie**: una relazione la modifica, la
+  elimina o la trasforma solo chi l'ha compilata; le uscite anche chi ha
+  compilato il progetto. Gli admin possono sempre tutto, e a loro restano le
+  relazioni senza compilatore.
+- Per tornare a prima: Configurazione → «Chi può modificare attività,
+  progetti e uscite» → «Ognuno modifica solo le proprie» spento.
+- Restano di tutti: leggere, clonare, registrare relazioni nuove, aggiungere
+  uscite a qualunque progetto, la pianificazione.
+- **Rottamazione** dalla scheda dell'articolo: «Rottama» scarica i pezzi in
+  giacenza con il motivo e segna l'articolo, che non si può più consegnare
+  né caricare; si rifiuta se ci sono pezzi in giro. «Rimetti in uso» toglie
+  il segno. Prima il filtro «rottamati» c'era, ma nessuna pagina lo
+  impostava.
+- Schema: `database/012_relazioni.sql` (una colonna), si applica da sé.
+
 ## 0.22.1 — 2026-12-17
 
 - **Cartella `demo/`** con un installatore dal browser: aperto
