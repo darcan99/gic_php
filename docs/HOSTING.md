@@ -43,6 +43,10 @@ pagamento. I nomi delle voci nel pannello possono cambiare.
    cartella, in particolare `index.php` e `.htaccess` del sito.
 5. Apri `https://www.dominio-del-gruppo.it/gestionale/installa.php`.
 
+I promemoria via email partono con la prima pagina aperta nella giornata. Per
+non dipendere da chi entra, un'attività pianificata del pannello, se c'è, può
+aprire ogni mattina `https://www.dominio-del-gruppo.it/gestionale/index.php?p=login`.
+
 Se il gestionale mostra la pagina «non trovata» del sito, sono le regole del
 `.htaccess` del sito: segnalalo prima di modificarlo. Per toglierlo del tutto
 basta cancellare la cartella `gestionale` e svuotare il suo database.

@@ -1,5 +1,13 @@
 # Cronologia
 
+## 0.38.0 — 2026-12-28
+
+- **Promemoria automatici via email**: quota non pagata, tessera da
+  rinnovare, certificato medico e qualifiche in scadenza, riunione vicina. Si
+  accendono in Configurazione, dove si vede chi li riceverà. Nascono spenti e
+  partono dal giorno dopo; non serve programmare niente sull'hosting.
+- Database: `database/017_promemoria.sql`, si applica da sé.
+
 ## 0.37.0 — 2026-12-28
 
 - **Scheda di sicurezza** dell'uscita, da stampare e lasciare a chi aspetta

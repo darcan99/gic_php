@@ -34,7 +34,7 @@ declare(strict_types=1);
  *                             riunioni convocate, agli aventi diritto con
  *                             l'indirizzo; di norma solo a chi non l'ha
  *                             ancora ricevuta.
- *  Versione .....: 0.28.0
+ *  Versione .....: 0.38.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -43,6 +43,7 @@ declare(strict_types=1);
  *  0.14.0 2026-12-17  D.Candela  Invio della convocazione per email ai soci con l'indirizzo (R-RIU-7).
  *  0.19.0 2026-12-17  D.Candela  Una riunione con documenti in archivio non si elimina (R-ARCH-6).
  *  0.28.0 2026-12-23  D.Candela  Diritto di voto: conta l'anno della quota, e vota anche chi non deve versarla.
+ *  0.38.0 2026-12-28  D.Candela  Un promemoria non vale come convocazione ricevuta.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -569,7 +570,7 @@ final class Riunioni
         $id = array_map(static fn(array $a): int => (int) $a['id_socio'], $aventi);
         $segnaposti = implode(',', array_fill(0, count($id), '?'));
         $email = array_column(Db::righe("SELECT id_socio, email FROM soci_riservati WHERE id_socio IN ($segnaposti)", $id), 'email', 'id_socio');
-        $ricevute = array_flip(array_map('intval', array_column(Db::righe("SELECT DISTINCT id_socio FROM email_invii WHERE id_riunione = ? AND esito = 'inviata' AND id_socio IS NOT NULL", [$r['id_riunione']]), 'id_socio')));
+        $ricevute = array_flip(array_map('intval', array_column(Db::righe("SELECT DISTINCT id_socio FROM email_invii WHERE id_riunione = ? AND tipo = 'convocazione' AND esito = 'inviata' AND id_socio IS NOT NULL", [$r['id_riunione']]), 'id_socio')));
         return array_map(static fn(array $a): array => ['id_socio' => (int) $a['id_socio'], 'nome' => $a['nome'],
             'email' => trim((string) ($email[$a['id_socio']] ?? '')), 'ricevuta' => isset($ricevute[(int) $a['id_socio']])], $aventi);
     }

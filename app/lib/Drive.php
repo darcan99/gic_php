@@ -19,13 +19,14 @@ declare(strict_types=1);
  *                  Permesso OAuth «drive.file»: GIC vede solo i file che ha
  *                  creato lui, e Google non chiede la verifica dell'app.
  *                  Solo HTTP con curl, nessuna libreria.
- *  Versione .....: 0.35.0
+ *  Versione .....: 0.38.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.21.0 2026-12-17  D.Candela  Prima stesura.
  *  0.35.0 2026-12-23  D.Candela  Riconoscimento di https in un punto solo.
+ *  0.38.0 2026-12-28  D.Candela  chiudiRisposta() serve anche ai promemoria.
  * ============================================================================
  */
 
@@ -266,7 +267,7 @@ final class Drive
     }
 
     /** Manda al browser la pagina già pronta e chiude la connessione, poi si continua a lavorare. */
-    private static function chiudiRisposta(): void
+    public static function chiudiRisposta(): void
     {
         if (function_exists('fastcgi_finish_request')) {
             fastcgi_finish_request();

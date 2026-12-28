@@ -32,7 +32,7 @@ con ripristino (anche su un server nuovo).
 
 | Parte | Stato |
 | --- | --- |
-| Schema MySQL (`database/001_installazione.sql`, `002_contabilita.sql`, `003_rimborsi.sql`, `004_autocertificazioni.sql`, `005_organi.sql`, `006_email.sql`, `007_anagrafica.sql`, `008_magazzino.sql`, `009_archivio.sql`, `010_scuola.sql`, `011_drive.sql`, `012_relazioni.sql`, `013_tesoriere.sql`, `014_associazione.sql`, `015_adesioni.sql`, `016_sicurezza.sql`) | fatto, 198 prove |
+| Schema MySQL (`database/001_installazione.sql`, `002_contabilita.sql`, `003_rimborsi.sql`, `004_autocertificazioni.sql`, `005_organi.sql`, `006_email.sql`, `007_anagrafica.sql`, `008_magazzino.sql`, `009_archivio.sql`, `010_scuola.sql`, `011_drive.sql`, `012_relazioni.sql`, `013_tesoriere.sql`, `014_associazione.sql`, `015_adesioni.sql`, `016_sicurezza.sql`, `017_promemoria.sql`) | fatto, 201 prove |
 | Mappa delle regole dell'originale (`docs/ANALISI.md`) | fatta |
 | Installazione dal browser | fatta |
 | Accesso, utenze e permessi | fatto, 70 prove via HTTP |
@@ -58,6 +58,7 @@ con ripristino (anche su un server nuovo).
 | Organi sociali e cariche; assemblee e riunioni con convocazione, presenze e deleghe, numero legale, verbale, delibere ed elezioni | fatti, 67 prove via HTTP; non c'è nell'originale |
 | «Partecipo» alle uscite pianificate, con posti, note e appuntamento in calendario via email | fatto, 54 prove via HTTP con un server SMTP finto; non c'è nell'originale |
 | Scheda di sicurezza dell'uscita, con i contatti di emergenza dei soci | fatto, provata insieme a «Partecipo»; non c'è nell'originale |
+| Promemoria automatici via email: quote, tessere, scadenze, riunioni | fatto, 31 prove via HTTP con un server SMTP finto; non c'è nell'originale |
 | Convocazioni per email (SMTP o posta dell'hosting) con registro degli invii | fatte, 35 prove via HTTP con un server SMTP finto; non c'è nell'originale |
 | Codice socio, anagrafica con codice fiscale controllato, foto; tesseramenti SSI, CAI e altri enti | fatti, 82 prove via HTTP; non c'è nell'originale |
 
@@ -79,7 +80,8 @@ relazioni, `database/012_relazioni.sql`; la 0.24.0 il tesoriere,
 `database/013_tesoriere.sql`; la 0.28.0 tipologie di socio, affiliazioni e
 materiale previsto, `database/014_associazione.sql`; la 0.36.0 le iscrizioni alle uscite,
 `database/015_adesioni.sql`; la 0.37.0 la scheda di sicurezza,
-`database/016_sicurezza.sql`): non
+`database/016_sicurezza.sql`; la 0.38.0 i promemoria,
+`database/017_promemoria.sql`): non
 serve phpMyAdmin. Prima di aggiornare conviene scaricare una copia di
 sicurezza da Configurazione. Le foto dei soci (`dati/foto`) non sono nella
 copia di sicurezza: si salvano copiando la cartella `dati/`.

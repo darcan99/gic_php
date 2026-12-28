@@ -20,13 +20,14 @@ declare(strict_types=1);
  *                    R-MAIL-3  ogni messaggio, riuscito o no, finisce nel
  *                              registro; un destinatario rifiutato non ferma
  *                              gli altri.
- *  Versione .....: 0.36.0
+ *  Versione .....: 0.38.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.14.0 2026-12-17  D.Candela  Prima stesura.
  *  0.36.0 2026-12-28  D.Candela  Inviti per il calendario.
+ *  0.38.0 2026-12-28  D.Candela  Promemoria automatici nel registro.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -153,7 +154,7 @@ final class Posta
      * Invia una serie di messaggi, tutti con una connessione, e li scrive nel
      * registro (R-MAIL-3).
      *
-     * @param list<array{a:string,nome:?string,oggetto:string,testo:string,id_socio?:?int,calendario?:array{metodo:string,ics:string}}> $messaggi
+     * @param list<array{a:string,nome:?string,oggetto:string,testo:string,id_socio?:?int,id_riunione?:?string,chiave?:string,calendario?:array{metodo:string,ics:string}}> $messaggi
      * @param array{tipo:string,id_riunione?:?string} $registro
      * @return array{inviate:int,errori:list<string>}
      * @throws RegolaEccezione se l'invio è spento o il server non risponde
@@ -167,7 +168,8 @@ final class Posta
         @set_time_limit(300);
         $posta = new self($imp);
         $esito = ['inviate' => 0, 'errori' => []];
-        $chi = Auth::utente()['email'] ?? null;
+        // I promemoria partono da soli: chi ha aperto la pagina non c'entra.
+        $chi = $registro['tipo'] === 'promemoria' ? 'automatico' : (Auth::utente()['email'] ?? null);
         try {
             foreach ($messaggi as $m) {
                 $errore = null;
@@ -182,10 +184,10 @@ final class Posta
                         $posta->connetti();
                     }
                 } finally {
-                    Db::esegui('INSERT INTO email_invii (id_invio, tipo, id_riunione, id_socio, nome, destinatario, oggetto, esito, errore, inviata_il, inviata_da)
-                                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP(), ?)',
-                        [Testo::uuid(), $registro['tipo'], $registro['id_riunione'] ?? null, $m['id_socio'] ?? null, $m['nome'] ?? null, mb_substr($m['a'], 0, 254),
-                         mb_substr($m['oggetto'], 0, 255), $errore === null ? 'inviata' : 'errore', $errore === null ? null : mb_substr($errore, 0, 500), $chi]);
+                    Db::esegui('INSERT INTO email_invii (id_invio, tipo, id_riunione, id_socio, nome, destinatario, oggetto, esito, errore, inviata_il, inviata_da, chiave)
+                                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP(), ?, ?)',
+                        [Testo::uuid(), $registro['tipo'], $m['id_riunione'] ?? $registro['id_riunione'] ?? null, $m['id_socio'] ?? null, $m['nome'] ?? null, mb_substr($m['a'], 0, 254),
+                         mb_substr($m['oggetto'], 0, 255), $errore === null ? 'inviata' : 'errore', $errore === null ? null : mb_substr($errore, 0, 500), $chi, $m['chiave'] ?? null]);
                 }
             }
         } finally {

@@ -8,7 +8,7 @@ declare(strict_types=1);
  *  Descrizione ..: Quello che si vede nella pagina iniziale: cose da fare,
  *                  prossimi appuntamenti, situazione in breve, situazione e
  *                  materiale di chi è collegato, ultime attività (R-HOME-1…3).
- *  Versione .....: 0.36.0
+ *  Versione .....: 0.38.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -16,6 +16,7 @@ declare(strict_types=1);
  *  0.29.0 2026-12-23  D.Candela  Prima stesura.
  *  0.32.0 2026-12-23  D.Candela  Tra le cose da fare, gli esiti dei corsi finiti.
  *  0.36.0 2026-12-28  D.Candela  Ora del ritrovo e «partecipi» tra gli appuntamenti.
+ *  0.38.0 2026-12-28  D.Candela  Promemoria non partiti tra le cose da fare.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -79,6 +80,10 @@ final class Home
             $metti('verbali', (int) Db::valore("SELECT COUNT(*) FROM riunioni WHERE stato <> 'annullata' AND verbale_chiuso_il IS NULL AND COALESCE(seconda_convocazione, prima_convocazione) < CURDATE()"),
                 'verbale da completare', 'verbali da completare', 'index.php?p=riunioni', 'bi-calendar-event');
             $metti('avviso-qualifiche', Scuola::qualificheDaRinnovare(), 'qualifica di istruttore scaduta o in scadenza', 'qualifiche di istruttori scadute o in scadenza', 'index.php?p=istruttori', 'bi-person-check');
+            $posta = Posta::impostazioni();
+            if (Promemoria::fermi($posta) || (Promemoria::accesi($posta) && $posta['pro_esito'] !== null)) {
+                $cose[] = ['chiave' => 'promemoria', 'testo' => 'Promemoria via email da controllare', 'url' => 'index.php?p=configurazione#promemoria', 'icona' => 'bi-envelope-exclamation'];
+            }
             $giorni = Backup::giorniDallUltima();
             if ($giorni === null || $giorni > self::GIORNI_BACKUP) {
                 $cose[] = ['chiave' => 'backup', 'testo' => $giorni === null ? 'Fare la prima copia di sicurezza' : "Copia di sicurezza: l'ultima è di $giorni giorni fa", 'url' => 'index.php?p=configurazione#backup', 'icona' => 'bi-shield-check'];

@@ -10,7 +10,7 @@ declare(strict_types=1);
  *
  *                  Ogni sezione ha il suo modulo e la sua «azione»; dopo il
  *                  salvataggio si torna alla stessa sezione (ancora #…).
- *  Versione .....: 0.35.0
+ *  Versione .....: 0.38.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -28,6 +28,7 @@ declare(strict_types=1);
  *  0.24.0 2026-12-23  D.Candela  Il modulo delle ricevute sta in app/view/impostazioni-ricevute.php, in comune con la contabilità.
  *  0.28.0 2026-12-23  D.Candela  I dati dell'associazione hanno la loro pagina.
  *  0.35.0 2026-12-23  D.Candela  Collegamento al controllo del server.
+ *  0.38.0 2026-12-28  D.Candela  Promemoria automatici.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -102,6 +103,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $bozzaEmail = $_POST;
                 Posta::salvaImpostazioni($_POST);
                 Auth::messaggio('successo', 'Impostazioni della posta salvate.');
+                break;
+            case 'promemoria':
+                $sezione = 'promemoria';
+                $bozzaPro = $_POST;
+                Promemoria::salva($_POST);
+                Auth::messaggio('successo', Promemoria::accesi(Posta::impostazioni()) ? 'Promemoria salvati: partono da domani. Guarda l\'elenco qui sotto.' : 'Promemoria spenti.');
                 break;
             case 'email-prova':
                 $sezione = 'email';
@@ -388,6 +395,45 @@ $invii = Posta::registro(10);
       <?php endforeach; ?>
     </ul>
   </details>
+  <?php endif; ?>
+</section>
+
+<?php
+$pro = Posta::impostazioni();
+$proAccesi = Promemoria::accesi($pro);
+$proFermi = Promemoria::fermi($pro);
+$proGiorno = ($pro['pro_ultimo'] ?? '') >= date('Y-m-d') ? date('Y-m-d', strtotime('+1 day')) : date('Y-m-d');
+$proElenco = $proAccesi && !$proFermi && Posta::attiva() ? Promemoria::daMandare($proGiorno) : null;
+if (isset($bozzaPro)) {
+    $pro = array_merge($pro, array_fill_keys(array_keys(Promemoria::TIPI), 0), array_map(static fn($v) => is_string($v) ? $v : '', array_intersect_key($bozzaPro, $pro)));
+}
+$mesi = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
+?>
+<section id="promemoria" class="card card-body mb-4" data-gic="promemoria">
+  <?= $intestazione('bi-bell', 'Promemoria automatici', 'Email che partono da sole, una volta al giorno tra le 8 e le 20, quando qualcuno apre il gestionale. Se in un giorno non lo apre nessuno, partono il giorno dopo.') ?>
+  <?= $avviso('promemoria') ?>
+  <?php if ($proFermi): ?><div class="alert alert-warning" data-gic="promemoria-fermi">Sono fermi, perché questa installazione è una copia o è stata spostata. Se è quella vera, premi «Salva».</div>
+  <?php elseif ($proAccesi && $pro['pro_esito'] !== null): ?><div class="alert alert-warning" data-gic="promemoria-esito">Ultimo giro, <?= Viste::data($pro['pro_ultimo']) ?>: <?= $e($pro['pro_esito']) ?></div><?php endif; ?>
+  <form method="post" action="index.php?p=configurazione#promemoria">
+    <?= Auth::campoToken() ?>
+    <?php foreach (Promemoria::TIPI as $k => [$nomeP, $testoP]): ?>
+    <div class="form-check mb-2"><input class="form-check-input" type="checkbox" id="<?= $k ?>" name="<?= $k ?>" value="1"<?= (int) $pro[$k] === 1 ? ' checked' : '' ?>>
+      <label class="form-check-label" for="<?= $k ?>"><?= $e($nomeP) ?></label><div class="form-text mt-0"><?= $e($testoP) ?></div></div>
+    <?php endforeach; ?>
+    <div class="d-flex flex-wrap align-items-center gap-2 mt-3"><label for="pro_giorno">Quote e tessere dal</label>
+      <input class="form-control" style="width: 5rem" type="number" min="1" max="31" id="pro_giorno" name="pro_giorno" value="<?= $e((string) $pro['pro_giorno']) ?>">
+      <select class="form-select" style="width: auto" name="pro_mese" aria-label="Mese"><?php foreach ($mesi as $i => $m): ?><option value="<?= $i + 1 ?>"<?= (int) $pro['pro_mese'] === $i + 1 ? ' selected' : '' ?>><?= $m ?></option><?php endforeach; ?></select></div>
+    <button class="btn btn-primary mt-3" type="submit" name="azione" value="promemoria">Salva</button>
+  </form>
+  <?php if ($proElenco !== null): $quanti = count($proElenco['messaggi']); ?>
+  <div class="border-top mt-3 pt-3 small" data-gic="promemoria-elenco">
+    <?php if ($quanti === 0): ?><p class="mb-1">Per il <?= Viste::data($proGiorno) ?> non c'è niente da mandare.</p>
+    <?php else: ?>
+    <details><summary>Il <?= Viste::data($proGiorno) ?> <?= $quanti === 1 ? 'parte 1 promemoria' : 'partono ' . min($quanti, Promemoria::AL_GIORNO) . ' promemoria' ?><?= $quanti > Promemoria::AL_GIORNO ? ', gli altri ' . ($quanti - Promemoria::AL_GIORNO) . ' nei giorni dopo' : '' ?></summary>
+      <ul class="mt-2 mb-1"><?php foreach ($proElenco['messaggi'] as $m): ?><li><?= $e($m['nome']) ?>: <?= $e($m['oggetto']) ?></li><?php endforeach; ?></ul></details>
+    <?php endif; ?>
+    <?php if ($proElenco['senza'] !== []): ?><p class="mb-0 text-body-secondary">Senza email, quindi da avvisare a voce: <?= $e(implode('; ', $proElenco['senza'])) ?>.</p><?php endif; ?>
+  </div>
   <?php endif; ?>
 </section>
 

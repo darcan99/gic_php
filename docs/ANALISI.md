@@ -1622,3 +1622,14 @@ Prove: `prova-tesoriere.php` (36 verifiche).
 - **Limite noto**: chi preme «Partecipo» vede i numeri degli altri
   partecipanti, perché l'iscrizione vale subito.
 - Il programma non dà l'allarme: lo dà la persona che ha la scheda.
+
+## 43. Promemoria automatici (0.38.0)
+
+- Regole **R-PRO-1…6** in `Promemoria.php`. Il primo che apre una pagina
+  nella giornata li fa partire, dopo la risposta: la data scritta con una
+  sola UPDATE evita che due visite insieme li mandino due volte.
+- `email_invii.chiave` dice di che cosa parla ogni promemoria: è quella a
+  impedire le ripetizioni, anche se un giro si interrompe a metà.
+- Una copia ripristinata in un'altra cartella resta muta: manderebbe email
+  vere ai soci veri.
+- Il certificato medico si conosce solo per chi ha fatto un corso.

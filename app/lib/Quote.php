@@ -9,12 +9,13 @@ declare(strict_types=1);
  *                  l'incasso di più quote in una volta, ognuna con la sua
  *                  ricevuta (R-QUO-2…4). Pagata = c'è una ricevuta valida di
  *                  tipo «quota» per quell'anno: non si tiene un secondo registro.
- *  Versione .....: 0.28.0
+ *  Versione .....: 0.38.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.28.0 2026-12-23  D.Candela  Prima stesura.
+ *  0.38.0 2026-12-28  D.Candela  daSollecitare(), per i promemoria.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -59,6 +60,18 @@ final class Quote
     {
         $io = Auth::utente()['id_socio'] ?? null;
         return $io === null ? null : (self::situazioni($anno, (int) $io)[0] ?? null);
+    }
+
+    /**
+     * Chi non è in regola, per i promemoria automatici. Senza controllo dei
+     * permessi, perché partono da soli: non va mai mostrato in una pagina
+     * che non sia riservata.
+     *
+     * @return list<array<string,mixed>>
+     */
+    public static function daSollecitare(int $anno): array
+    {
+        return array_values(array_filter(self::situazioni($anno), static fn(array $s): bool => $s['stato'] === 'da_pagare'));
     }
 
     /** @return list<array<string,mixed>> */
