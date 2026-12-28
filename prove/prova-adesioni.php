@@ -6,12 +6,13 @@ declare(strict_types=1);
  * ============================================================================
  *  File .........: prove/prova-adesioni.php
  *  Descrizione ..: «Partecipo», inviti in calendario via email (server SMTP finto), file .ics.
- *  Versione .....: 0.36.0
+ *  Versione .....: 0.37.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.36.0 2026-12-28  D.Candela  Prima stesura.
+ *  0.37.0 2026-12-28  D.Candela  Scheda di sicurezza.
  * ============================================================================
  */
 
@@ -252,6 +253,43 @@ try {
     $db->exec("UPDATE utenti SET id_socio = 2 WHERE id_utente = 'u-anna'");
     $r = $anna->get("index.php?p=pianificazione-registra&id=$u");
     verifica(preg_match('/name="partecipanti\[\]" value="2"[^>]* checked/', $r['corpo']) === 1, '«Registra come…»: chi si è iscritto è già tra i partecipanti', $esito);
+
+    echo "\n6. Scheda di sicurezza\n";
+    $db->exec("UPDATE pianificazione SET ora_fine = '22:30', data_inizio = '" . $fra(5) . "', data_fine = NULL, allarme_ore = NULL WHERE id_pianificazione = '$u'");
+    $sic = "index.php?p=pianificazione-sicurezza&id=$u";
+    $dati = ['data_inizio' => $fra(5), 'iscrizioni_entro' => '', 'ora_fine' => '22:30', 'partecipanti' => ['2'], 'ospiti' => 'Ospite <Uno>', 'inviti' => ''] + $dati;
+    $salva = static function (array $d) use ($admin, $modulo, $u, $dati): array { $admin->get("$modulo&id=$u"); return $admin->post("$modulo&id=$u", $d + $dati); };
+    foreach ([[['allarme_ore' => '0'], 'da 1 a 72'], [['allarme_ore' => '100'], 'da 1 a 72'], [['allarme_ore' => '3', 'ora_fine' => ''], 'rientro previsto']] as [$x, $cosa]) {
+        verifica(str_contains(errore($r = $salva($x)), $cosa), "respinto: $cosa", $esito, errore($r));
+    }
+    $r = $anna->get($scheda);
+    verifica(str_contains($r['corpo'], 'data-gic="manca-emergenza"') && str_contains($r['corpo'], 'data-gic="sicurezza"'), 'chi partecipa: pulsante della scheda, e avviso che manca il suo contatto', $esito);
+    $r = $anna->get($sic);
+    verifica($r['stato'] === 200 && substr_count($r['corpo'], 'a-penna') >= 5 && str_contains(testo($r), 'Senza contatto di emergenza: Bianchi, Anna'), 'quel che manca resta da scrivere a penna, e si dice di chi', $esito);
+    $miei = ['azione' => 'riservati', 'email' => 'anna@prova.it', 'numero_telefono' => '333 111', 'data_di_nascita' => '', 'sesso' => '', 'luogo_nascita' => '', 'provincia_nascita' => '', 'codice_fiscale' => '', 'indirizzo' => '', 'cap' => '', 'comune' => '', 'provincia' => ''];
+    $r = $anna->post('index.php?p=socio&id=2', ['emergenza_nome' => 'Maria', 'emergenza_telefono' => ''] + $miei);
+    verifica(str_contains(errore($r), 'serve anche il telefono'), 'contatto senza telefono: respinto', $esito, errore($r));
+    $r = $anna->post('index.php?p=socio&id=2', ['emergenza_nome' => 'Maria <madre>', 'emergenza_telefono' => '333 999'] + $miei);
+    verifica($r['stato'] === 302 && str_contains($anna->get('index.php?p=socio&id=2')['corpo'], 'Maria &lt;madre&gt; 333 999') && !str_contains($anna->get($scheda)['corpo'], 'manca-emergenza'), 'lo scrive da sé nella propria scheda, e l\'avviso sparisce', $esito, errore($r));
+    $r = $salva(['allarme_ore' => '3', 'referente' => 'Elena, 333 777']);
+    $r = $anna->get($sic);
+    $t = testo($r);
+    verifica(str_contains($t, 'ore 01:30 del') && str_contains($t, date('d/m/Y', strtotime($fra(6)))) && str_contains($t, 'Elena, 333 777'), 'rientro alle 22:30 più 3 ore: allarme all\'1:30 del giorno dopo', $esito, $t);
+    verifica(str_contains($t, '333 111') && str_contains($t, '333 999') && str_contains($r['corpo'], 'Ospite &lt;Uno&gt;') && str_contains($t, '(ospite)') && str_contains($t, '42.1234'), 'telefoni, contatti, ospiti e coordinate', $esito, $t);
+    // Un altro socio, con i contatti condivisi tra soci: il caso più largo.
+    $db->exec("UPDATE configurazione_gruppo SET contatti_soci_utenti = 1");
+    $db->exec("UPDATE utenti SET id_socio = 5 WHERE id_utente = 'u-anna'");
+    $r = $anna->get($sic);
+    verifica($r['stato'] === 403 && !str_contains($r['corpo'], '333 999') && !str_contains($anna->get($scheda)['corpo'], 'data-gic="sicurezza"'), 'chi non partecipa: 403 anche con l\'indirizzo diretto, e niente pulsante', $esito, (string) $r['stato']);
+    $r = $anna->get('index.php?p=socio&id=2');
+    verifica(str_contains($r['corpo'], '333 111') && !str_contains($r['corpo'], '333 999') && !str_contains($r['corpo'], 'Maria'), 'contatti condivisi: il telefono sì, il contatto di emergenza no', $esito);
+    $db->exec("UPDATE utenti SET id_socio = NULL WHERE id_utente = 'u-anna'");
+    verifica($anna->get($sic)['stato'] === 403, 'accesso senza socio: 403', $esito);
+    $db->exec("UPDATE utenti SET id_socio = 2 WHERE id_utente = 'u-anna'");
+    verifica($admin->get($sic)['stato'] === 200 && !str_contains($chi($u), '1'), 'amministratore: la vede anche senza partecipare', $esito);
+    $db->exec("DELETE FROM partecipanti WHERE id_socio = 2");
+    verifica($anna->get($sic)['stato'] === 403, 'chi si toglie non la vede più', $esito);
+    verifica(!str_contains($admin->get('index.php?p=soci-csv')['corpo'], '333 999') && !str_contains($anna->get("index.php?p=pianificazione-ics&id=$u")['corpo'], '333 777'), 'i contatti non finiscono né nel CSV dei soci né nel calendario', $esito);
 } finally {
     @file_put_contents("$posta/ferma", '1');
     proc_close($smtp);

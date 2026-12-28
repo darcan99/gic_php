@@ -9,7 +9,7 @@ declare(strict_types=1);
  *                  aggiorna quelli già installati. La usa l'installazione dal
  *                  browser, per chi non ha accesso a phpMyAdmin o alla riga
  *                  di comando, e index.php a ogni richiesta (aggiorna()).
- *  Versione .....: 0.36.0
+ *  Versione .....: 0.37.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -31,6 +31,7 @@ declare(strict_types=1);
  *  0.28.0 2026-12-23  D.Candela  014_associazione.sql: tipologie di socio, affiliazioni, materiale previsto. 60 tabelle.
  *  0.35.0 2026-12-23  D.Candela  Un database troppo vecchio si rifiuta prima di creare tabelle.
  *  0.36.0 2026-12-28  D.Candela  015_adesioni.sql: iscrizioni alle uscite e inviti.
+ *  0.37.0 2026-12-28  D.Candela  016_sicurezza.sql: scheda di sicurezza.
  * ============================================================================
  */
 
@@ -59,6 +60,7 @@ final class Schema
         '013_tesoriere.sql'   => 'organi_ruoli.contabilita',
         '014_associazione.sql' => 'materiale_previsto',
         '015_adesioni.sql'    => 'pianificazione.invito_rev',
+        '016_sicurezza.sql'   => 'pianificazione.allarme_ore',
     ];
 
     /** Quante tabelle ha già il database collegato. */

@@ -17,7 +17,7 @@ declare(strict_types=1);
  *                  Niente finestre modali: i piccoli moduli si aprono con
  *                  <details>, che funziona senza JavaScript e con la CSP
  *                  che vieta gli script nella pagina.
- *  Versione .....: 0.28.0
+ *  Versione .....: 0.37.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -30,6 +30,7 @@ declare(strict_types=1);
  *  0.19.0 2026-12-17  D.Candela  Riquadro «Documenti» collegati al socio (archivio).
  *  0.25.0 2026-12-23  D.Candela  Frecce al socio precedente e successivo; CSV di attività e uscite.
  *  0.28.0 2026-12-23  D.Candela  Tipologia di socio.
+ *  0.37.0 2026-12-28  D.Candela  Contatto di emergenza.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -214,6 +215,7 @@ $e = static fn($v): string => Testo::esc($v === null ? null : (string) $v);
           <?php if ($ris['livello'] === 'tutto'):
               $nascita = trim(Csv::data($ris['data_di_nascita']) . ($ris['luogo_nascita'] !== null ? ' a ' . $ris['luogo_nascita'] . ($ris['provincia_nascita'] !== null ? ' (' . $ris['provincia_nascita'] . ')' : '') : ''));
               $residenza = trim(implode(', ', array_filter([$ris['indirizzo'], trim(($ris['cap'] ?? '') . ' ' . ($ris['comune'] ?? '') . ($ris['provincia'] !== null ? ' (' . $ris['provincia'] . ')' : ''))]))); ?>
+          <dt class="col-5">Emergenza</dt><dd class="col-7" data-gic="emergenza"><?= $e(trim($ris['emergenza_nome'] . ' ' . $ris['emergenza_telefono'])) ?: '—' ?></dd>
           <dt class="col-5">Nascita</dt><dd class="col-7"><?= $e($nascita) ?: '—' ?><?= $ris['sesso'] !== null ? ' <span class="text-body-secondary">· ' . $e($ris['sesso']) . '</span>' : '' ?></dd>
           <dt class="col-5">Codice fiscale</dt><dd class="col-7 font-monospace" data-gic="cf"><?= $e($ris['codice_fiscale']) ?: '—' ?>
             <?php if ((int) $ris['cf_forzato'] === 1): ?><span class="badge text-bg-warning" title="Non torna con i dati anagrafici o è provvisorio: accettato da un amministratore">accettato</span><?php endif; ?></dd>

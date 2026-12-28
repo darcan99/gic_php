@@ -20,7 +20,7 @@ declare(strict_types=1);
  *                  Come per attività e progetti (punto aperto 1 di
  *                  docs/ANALISI.md §7), chiunque sia collegato può
  *                  modificare ed eliminare ogni voce.
- *  Versione .....: 0.36.0
+ *  Versione .....: 0.37.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -29,6 +29,7 @@ declare(strict_types=1);
  *  0.23.0 2026-12-23  D.Candela  La trasformazione di una voce appena registrata non passa da R-REL-1.
  *  0.28.0 2026-12-23  D.Candela  «Registra come…» conserva l'elenco del materiale (R-MOV-6).
  *  0.36.0 2026-12-28  D.Candela  Orari, ritrovo, posti e chiusura delle iscrizioni.
+ *  0.37.0 2026-12-28  D.Candela  Chi aspetta notizie e ore di margine prima dell'allarme.
  * ============================================================================
  */
 
@@ -62,6 +63,7 @@ final class Pianificazione
         'data_inizio', 'data_fine', 'tipo', 'topos', 'descrizione', 'organizzatore', 'note', 'stato', 'priorita', 'numero_catasto',
         'tipo_coordinate', 'coordinate', 'perche_interessante', 'segnalata_da', 'link_allegati', 'id_progetto', 'materiale_extra',
         'ora_inizio', 'ora_fine', 'ritrovo', 'posti_max', 'iscrizioni_entro',
+        'referente', 'allarme_ore',
     ];
 
     private const GIORNI = ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'];
@@ -297,6 +299,15 @@ final class Pianificazione
             throw new RegolaEccezione('I posti sono un numero intero da 1 in su; vuoto = senza limite.');
         }
         $v['posti_max'] = $posti === '' ? null : (int) $posti;
+        $v['referente'] = $t('referente', 255, 'Chi aspetta notizie');
+        $margine = trim((string) ($d['allarme_ore'] ?? ''));
+        if ($margine !== '' && (!ctype_digit($margine) || (int) $margine < 1 || (int) $margine > 72)) {
+            throw new RegolaEccezione('Le ore di margine prima dell\'allarme vanno da 1 a 72.');
+        }
+        if ($margine !== '' && ($v['ora_fine'] === null || $inizio === null)) {
+            throw new RegolaEccezione('Per sapere quando dare l\'allarme servono la data e l\'ora del rientro previsto.');
+        }
+        $v['allarme_ore'] = $margine === '' ? null : (int) $margine;
         $v['iscrizioni_entro'] = Campi::data($d['iscrizioni_entro'] ?? '', 'Data di chiusura delle iscrizioni non valida.', false);
         if ($v['iscrizioni_entro'] !== null && $inizio !== null && $v['iscrizioni_entro'] > $inizio) {
             throw new RegolaEccezione('Le iscrizioni si chiudono al più tardi il giorno dell\'uscita.');

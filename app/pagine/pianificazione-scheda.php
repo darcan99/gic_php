@@ -11,13 +11,14 @@ declare(strict_types=1);
  *                  Annulla uscita / Riporta in programma, Elimina.
  *                  Precedente e successiva seguono l'elenco con i filtri
  *                  arrivati nell'indirizzo.
- *  Versione .....: 0.36.0
+ *  Versione .....: 0.37.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.9.0  2026-12-16  D.Candela  Prima stesura.
  *  0.36.0 2026-12-28  D.Candela  «Partecipo», chi viene, inviti e calendario.
+ *  0.37.0 2026-12-28  D.Candela  Scheda di sicurezza.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -118,6 +119,9 @@ $testo = static fn(?string $s): string => $s === null || $s === '' ? '' : nl2br(
   <a class="btn btn-primary btn-sm" href="index.php?p=pianificazione-registra&amp;id=<?= $c ?>"><i class="bi bi-clipboard-check" aria-hidden="true"></i> Registra come…</a>
   <a class="btn btn-outline-primary btn-sm" href="index.php?p=pianificazione-modulo&amp;id=<?= $c ?>"><i class="bi bi-pencil" aria-hidden="true"></i> Modifica</a>
   <a class="btn btn-outline-secondary btn-sm" href="index.php?p=pianificazione-stampa&amp;id=<?= $c ?>" target="_blank"><i class="bi bi-printer" aria-hidden="true"></i> Stampa scheda</a>
+  <?php if (Sicurezza::puoVedere($id)): ?>
+  <a class="btn btn-outline-danger btn-sm" href="index.php?p=pianificazione-sicurezza&amp;id=<?= $c ?>" target="_blank" data-gic="sicurezza"><i class="bi bi-shield-check" aria-hidden="true"></i> Scheda di sicurezza</a>
+  <?php endif; ?>
   <form method="post" action="<?= $e($qui) ?>">
     <?= Auth::campoToken() ?>
     <?php if ($v['stato'] !== 'annullata'): ?>
@@ -166,6 +170,9 @@ $testo = static fn(?string $s): string => $s === null || $s === '' ? '' : nl2br(
   </form>
   <?php if ($mia === null && $v['iscrizioni_entro'] !== null): ?><p class="small text-body-secondary mt-2 mb-0">Iscrizioni entro il <?= Viste::data($v['iscrizioni_entro']) ?>.</p><?php endif; ?>
   <?php endif; ?>
+  <?php if ($mia !== null && Adesioni::attuale($v) && Sicurezza::mancaIlMio()): ?>
+  <p class="small mt-2 mb-0" data-gic="manca-emergenza"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Per la scheda di sicurezza manca chi avvisare in caso di emergenza: <a href="index.php?p=socio&amp;id=<?= $io ?>">scrivilo nella tua scheda</a>, vale per tutte le uscite.</p>
+  <?php endif; ?>
   <?php if (Adesioni::attuale($v)): ?>
   <div class="d-flex flex-wrap align-items-center gap-3 border-top mt-3 pt-2 small" data-gic="calendario">
     <a href="<?= $e(Calendario::linkGoogle($v)) ?>" target="_blank" rel="noopener noreferrer"><i class="bi bi-calendar-plus" aria-hidden="true"></i> Aggiungi a Google Calendar</a>
@@ -181,6 +188,7 @@ $testo = static fn(?string $s): string => $s === null || $s === '' ? '' : nl2br(
 <dl class="row mb-4" style="max-width: 56rem">
   <?= $riga('Ritrovo', $e(trim(($v['ora_inizio'] !== null ? 'ore ' . substr($v['ora_inizio'], 0, 5) : '') . ($v['ora_inizio'] !== null && $v['ritrovo'] !== null ? ', ' : '') . $v['ritrovo']))) ?>
   <?= $riga('Rientro previsto', $v['ora_fine'] !== null ? 'ore ' . $e(substr($v['ora_fine'], 0, 5)) . ($v['data_fine'] !== null && $v['data_fine'] !== $v['data_inizio'] ? ' del ' . Viste::data($v['data_fine']) : '') : '') ?>
+  <?= $riga('Chi aspetta notizie', $e($v['referente'])) ?>
   <?= $riga('Descrizione', $testo($v['descrizione'])) ?>
   <?= $riga('Organizzatore', $e($v['organizzatore'])) ?>
   <?= $riga('Progetto', $v['id_progetto'] !== null ? '<a href="index.php?p=progetto&amp;id=' . $e(rawurlencode($v['id_progetto'])) . '">' . $e($v['label_progetto']) . '</a>' : '') ?>

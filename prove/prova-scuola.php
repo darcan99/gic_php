@@ -11,7 +11,7 @@ declare(strict_types=1);
  *                  gli istruttori segnano le presenze, l'admin registra le
  *                  quote con ricevuta; requisiti, esito, attestato,
  *                  qualifiche, allievo che diventa socio, copia e ripristino.
- *  Versione .....: 0.34.0
+ *  Versione .....: 0.37.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -19,6 +19,7 @@ declare(strict_types=1);
  *  0.20.0 2026-12-17  D.Candela  Prima stesura.
  *  0.32.0 2026-12-23  D.Candela  Esiti di fine corso in blocco (R-SCU-12).
  *  0.34.0 2026-12-23  D.Candela  Attività creata dalla lezione (R-SCU-13).
+ *  0.37.0 2026-12-28  D.Candela  Il genitore dell'allievo come contatto di emergenza.
  * ============================================================================
  *
  *  Uso: php prove/prova-scuola.php RADICE_WEB URL_RADICE DB_HOST DB_PORTA DB_UTENTE [DB_PASSWORD]
@@ -268,6 +269,17 @@ try {
           && $uno("SELECT data_di_nascita FROM soci_riservati WHERE id_socio = $nuovo") === '1995-02-03', 'Elena diventa socia con il codice successivo e i suoi dati', $esito, errore($r));
     $r = $admin->get('index.php?p=allievi');
     verifica(str_contains($r['corpo'], 'data-gic="diventato-socio"'), '...e la scheda di allieva resta, con il legame', $esito);
+    $emergenza = static fn(string $chi): string => (string) $uno("SELECT CONCAT_WS('|', r.emergenza_nome, r.emergenza_telefono) FROM soci_riservati r JOIN soci s USING (id_socio) WHERE s.id_socio = $chi");
+    $db->exec("INSERT INTO allievi (id_allievo, nome, cognome, genitore, genitore_telefono) VALUES ('al-min', 'Pia', 'Prova', 'Rosa Prova', '333 555'), ('al-sen', 'Ugo', 'Prova', 'Rosa Prova', NULL)");
+    foreach (['al-min' => 'Rosa Prova|333 555', 'al-sen' => ''] as $al => $atteso) {
+        $admin->get("index.php?p=allievo&id=$al");
+        $r = $admin->post("index.php?p=allievo&id=$al", ['azione' => 'socio']);
+        $idS = (string) $uno("SELECT id_socio FROM allievi WHERE id_allievo = '$al'");
+        verifica($idS !== '' && $emergenza($idS) === $atteso, $atteso !== '' ? 'il genitore diventa il contatto di emergenza' : '...ma senza il suo telefono si diventa soci lo stesso', $esito, errore($r));
+        $db->exec("UPDATE allievi SET id_socio = NULL WHERE id_allievo = '$al'");
+        $db->exec("DELETE FROM allievi WHERE id_allievo = '$al'");
+        $idS !== '' && $db->exec("DELETE FROM soci WHERE id_socio = $idS");
+    }
     $admin->get('index.php?p=corso&id=' . $c);
     verifica(str_contains(errore($admin->post('index.php?p=allievo&id=' . $a2, ['azione' => 'socio'])), 'già socio'), 'non due volte', $esito);
     $admin->get('index.php?p=socio&id=3');

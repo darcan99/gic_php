@@ -11,7 +11,7 @@ declare(strict_types=1);
  *
  *                  Pagine via querystring e non URL riscritti: niente
  *                  mod_rewrite, quindi funziona su qualunque hosting.
- *  Versione .....: 0.36.0
+ *  Versione .....: 0.37.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -40,6 +40,7 @@ declare(strict_types=1);
  *  0.28.0 2026-12-23  D.Candela  Rotte quote, associazione, associazione-modulo e affiliazione.
  *  0.35.0 2026-12-23  D.Candela  Rotta del controllo del server.
  *  0.36.0 2026-12-28  D.Candela  Rotta pianificazione-ics.
+ *  0.37.0 2026-12-28  D.Candela  Rotta pianificazione-sicurezza.
  * ============================================================================
  */
 
@@ -100,6 +101,7 @@ $pagine = [
     'pianificazione-registra' => ['file' => 'pianificazione-registra.php', 'accesso' => 'utente', 'titolo' => 'Registra come…', 'menu' => 'pianificazione'],
     'pianificazione-csv'      => ['file' => 'pianificazione-csv.php',      'accesso' => 'utente', 'titolo' => 'Pianificazione', 'grezza' => true],
     'pianificazione-ics'      => ['file' => 'pianificazione-ics.php',      'accesso' => 'utente', 'titolo' => 'Pianificazione', 'grezza' => true],
+    'pianificazione-sicurezza' => ['file' => 'pianificazione-sicurezza.php', 'accesso' => 'utente', 'titolo' => 'Pianificazione', 'grezza' => true],
     'pianificazione-stampa'   => ['file' => 'pianificazione-stampa.php',   'accesso' => 'utente', 'titolo' => 'Pianificazione', 'grezza' => true],
     'rendiconto'      => ['file' => 'rendiconto.php',      'accesso' => 'utente', 'titolo' => 'Rendiconto'],
     'rendiconto-csv'  => ['file' => 'rendiconto-csv.php',  'accesso' => 'utente', 'titolo' => 'Rendiconto', 'grezza' => true],

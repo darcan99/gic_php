@@ -3,7 +3,7 @@
  *  File .........: assets/css/stampa.css
  *  Descrizione ..: Pagine da stampare (giacenza): A4 orizzontale, righe
  *                  sottili, intestazione della tabella ripetuta su ogni foglio.
- *  Versione .....: 0.20.0
+ *  Versione .....: 0.37.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ============================================================================ */
@@ -104,3 +104,8 @@ body.attestati { page: attestati; font-size: 12pt; }
 .a-firme .riga-firma { height: 14mm; }
 table.registro th, table.registro td.num { text-align: center; }
 table.registro th { font-size: 7pt; color: #555; }
+/* 0.37.0 — scheda di sicurezza: riquadro dell'allarme e righe da riempire a penna. */
+.allarme { border: 2px solid #b00020; border-radius: 4px; padding: 6px 12px; margin-bottom: 1rem; font-size: 11pt; }
+.allarme p { margin: .3rem 0; }
+.allarme ol { margin: .3rem 0; padding-left: 1.4rem; }
+.a-penna { display: inline-block; min-width: 7rem; width: 80%; height: 1em; border-bottom: 1px dotted #666; }

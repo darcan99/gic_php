@@ -1,5 +1,15 @@
 # Cronologia
 
+## 0.37.0 — 2026-12-28
+
+- **Scheda di sicurezza** dell'uscita, da stampare e lasciare a chi aspetta
+  notizie: dove siete, quando rientrate, dopo quanto dare l'allarme e come,
+  telefoni e contatti di emergenza. Quel che manca resta da scrivere a penna.
+- Ogni socio ha un **contatto di emergenza**, scritto una volta sola nella
+  sua scheda. Lo vedono lui, gli amministratori e chi partecipa alla stessa
+  uscita. Per un allievo che diventa socio si riprende il genitore.
+- Database: `database/016_sicurezza.sql`, si applica da sé.
+
 ## 0.36.0 — 2026-12-28
 
 - **«Partecipo»**: i soci si iscrivono da soli alle uscite pianificate, con

@@ -17,7 +17,7 @@ declare(strict_types=1);
  *                  nell'originale le teneva insieme il trigger, qui la
  *                  transazione, così un errore a metà non lascia un socio
  *                  attivo senza periodo aperto.
- *  Versione .....: 0.28.0
+ *  Versione .....: 0.37.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -30,6 +30,7 @@ declare(strict_types=1);
  *  0.20.0 2026-12-17  D.Candela  Un socio con un ruolo o un'iscrizione nella scuola non si elimina.
  *  0.25.0 2026-12-23  D.Candela  vicini() per le frecce della scheda, storico() con i filtri in comune fra scheda e CSV.
  *  0.28.0 2026-12-23  D.Candela  Tipologia di socio.
+ *  0.37.0 2026-12-28  D.Candela  Contatto di emergenza tra i dati riservati.
  * ============================================================================
  */
 
@@ -40,7 +41,7 @@ final class Soci
 
     /** I dati riservati che si scrivono dal modulo (cf_forzato e foto a parte). */
     public const CAMPI_RISERVATI = ['email', 'numero_telefono', 'data_di_nascita', 'sesso', 'luogo_nascita', 'provincia_nascita',
-                                    'codice_fiscale', 'indirizzo', 'cap', 'comune', 'provincia'];
+                                    'codice_fiscale', 'indirizzo', 'cap', 'comune', 'provincia', 'emergenza_nome', 'emergenza_telefono'];
     public const FOTO_MAX_BYTE = 8 * 1024 * 1024;
 
     // ------------------------------------------------------------ lettura
@@ -624,6 +625,12 @@ final class Soci
         }
         if (mb_strlen($r['numero_telefono']) > 40) {
             throw new RegolaEccezione('Il numero di telefono è troppo lungo.');
+        }
+        if (mb_strlen($r['emergenza_nome']) > 120 || mb_strlen($r['emergenza_telefono']) > 40) {
+            throw new RegolaEccezione('Il contatto di emergenza è troppo lungo: 120 caratteri per il nome, 40 per il telefono.');
+        }
+        if ($r['emergenza_nome'] !== '' && $r['emergenza_telefono'] === '') {
+            throw new RegolaEccezione('Del contatto di emergenza serve anche il telefono.');
         }
         if ($r['data_di_nascita'] !== '') {
             $d = DateTimeImmutable::createFromFormat('!Y-m-d', $r['data_di_nascita']);

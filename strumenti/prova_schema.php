@@ -13,7 +13,7 @@ declare(strict_types=1);
  *                  Uso (mai su un database di produzione):
  *                    php strumenti/prova_schema.php HOST PORTA UTENTE [PASSWORD]
  *                  L'utente deve poter creare ed eliminare database.
- *  Versione .....: 0.36.0
+ *  Versione .....: 0.37.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -32,6 +32,7 @@ declare(strict_types=1);
  *  0.24.0 2026-12-23  D.Candela  013_tesoriere.sql.
  *  0.28.0 2026-12-23  D.Candela  014_associazione.sql.
  *  0.36.0 2026-12-28  D.Candela  015_adesioni.sql.
+ *  0.37.0 2026-12-28  D.Candela  016_sicurezza.sql.
  * ============================================================================
  */
 
@@ -448,6 +449,14 @@ try {
     deve_riuscire($pdo, 'uscita con posti', "INSERT INTO pianificazione (id_pianificazione, topos, stato, posti_max) VALUES ('ade-1', 'X', 'da_pianificare', 5)", $esito);
     deve_fallire($pdo, 'zero posti', "UPDATE pianificazione SET posti_max = 0 WHERE id_pianificazione = 'ade-1'", $esito);
     deve_riuscire($pdo, 'un invito nel registro', "INSERT INTO email_invii (id_invio, tipo, destinatario, oggetto, esito, inviata_il) VALUES ('ade-i', 'invito', 'a@b.it', 'X', 'inviata', NOW())", $esito);
+    echo "\nScheda di sicurezza (016_sicurezza.sql)\n";
+    $sql = preg_replace('/^\s*--.*$/m', '', file_get_contents(__DIR__ . '/../database/016_sicurezza.sql'));
+    foreach (array_filter(array_map('trim', preg_split('/;\s*\R/', $sql))) as $istruzione) {
+        $pdo->query($istruzione)->fetchAll();
+    }
+    deve_valere($pdo, 'ancora 60 tabelle', 'SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()', '60', $esito);
+    deve_riuscire($pdo, 'tre ore di margine', "UPDATE pianificazione SET allarme_ore = 3 WHERE id_pianificazione = 'ade-1'", $esito);
+    deve_fallire($pdo, 'zero ore di margine', "UPDATE pianificazione SET allarme_ore = 0 WHERE id_pianificazione = 'ade-1'", $esito);
 } finally {
     $pdo->exec("DROP DATABASE IF EXISTS `$nomeDb`");
 }

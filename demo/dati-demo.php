@@ -17,7 +17,7 @@ declare(strict_types=1);
  *                    $db     PDO sul database del sito
  *                  I dati passano dall'applicazione (via HTTP) dove contano
  *                  le regole: ricevute, rimborsi, iscrizioni, documenti.
- *  Versione .....: 0.36.0
+ *  Versione .....: 0.37.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -27,6 +27,7 @@ declare(strict_types=1);
  *  0.28.0 2026-12-23  D.Candela  Dati dell'associazione, tipologie di socio e affiliazioni.
  *  0.29.0 2026-12-23  D.Candela  Tipologia a tutti i soci; una quota ancora da incassare.
  *  0.36.0 2026-12-28  D.Candela  Un'uscita con orari, posti e iscritti.
+ *  0.37.0 2026-12-28  D.Candela  Contatto di emergenza e scheda di sicurezza.
  * ============================================================================
  */
 defined('GIC_DEMO') or exit;
@@ -132,8 +133,9 @@ $db->exec("INSERT INTO pianificazione (id_pianificazione, data_compilazione, id_
   ('dpi-1', CURDATE(), 3, DATE_ADD(CURDATE(), INTERVAL 10 DAY), 'Esplorazione/scavo', 'Abisso della Faggeta', 'Armo del pozzo nuovo', 'programmata', 'alta', 'Forte corrente d''aria oltre la strettoia', 'dp-1'),
   ('dpi-2', CURDATE(), 2, DATE_ADD(CURDATE(), INTERVAL 40 DAY), 'Corso', 'Grotta Scuola', 'Uscita del corso di secondo livello', 'programmata', 'media', NULL, NULL),
   ('dpi-3', CURDATE(), 1, NULL, 'Ricerca', 'Valle dei Lupi', 'Battuta in superficie', 'da_pianificare', 'bassa', 'Segnalazione di un pastore', NULL)");
-$db->exec("UPDATE pianificazione SET ora_inizio = '08:00', ora_fine = '19:30', ritrovo = 'Parcheggio della sede', posti_max = 6, organizzatore = 'Verdi, Luca' WHERE id_pianificazione = 'dpi-1'");
+$db->exec("UPDATE pianificazione SET ora_inizio = '08:00', ora_fine = '19:30', ritrovo = 'Parcheggio della sede', posti_max = 6, referente = 'Elena Moretti, 333 0000007', allarme_ore = 3, organizzatore = 'Verdi, Luca' WHERE id_pianificazione = 'dpi-1'");
 $db->exec("INSERT INTO partecipanti (id_pianificazione, posizione, id_socio, nota) VALUES ('dpi-1', 0, 3, 'Ho 3 posti in auto'), ('dpi-1', 1, 5, NULL)");
+$db->exec("UPDATE soci_riservati SET emergenza_nome = 'Marta, sorella', emergenza_telefono = '333 0000013' WHERE id_socio = 3");
 $db->exec("INSERT INTO pianificazione_materiale VALUES ('dpm-1', 'dpi-1', 'CRDSTT0602022', 2), ('dpm-2', 'dpi-1', 'NCRALLVRL2020', 12)");
 
 // ------------------------------------------------------------ contabilità

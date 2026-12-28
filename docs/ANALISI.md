@@ -1612,3 +1612,13 @@ Prove: `prova-tesoriere.php` (36 verifiche).
 - Le **coordinate** non vanno nell'evento: finirebbe in calendari esterni.
 - Tra gli invitati c'è solo chi riceve: gli indirizzi degli altri non girano.
 - L'email parte dopo il salvataggio: se fallisce, l'iscrizione resta.
+
+## 42. Scheda di sicurezza (0.37.0)
+
+- Regole **R-SIC-1…3** in `Sicurezza.php`: il permesso si controlla dove si
+  leggono i numeri, non nel pulsante.
+- I contatti di emergenza sono dati di altre persone: non seguono la
+  condivisione dei contatti tra soci e non vanno nel CSV né in calendario.
+- **Limite noto**: chi preme «Partecipo» vede i numeri degli altri
+  partecipanti, perché l'iscrizione vale subito.
+- Il programma non dà l'allarme: lo dà la persona che ha la scheda.

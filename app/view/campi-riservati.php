@@ -9,12 +9,13 @@ declare(strict_types=1);
  *                  codice fiscale, residenza), uguali nel modulo dell'admin
  *                  e in «Modifica i miei dati». Si include con
  *                  $valori (campo => testo) e $prefisso (per gli id).
- *  Versione .....: 0.15.0
+ *  Versione .....: 0.37.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.15.0 2026-12-17  D.Candela  Prima stesura.
+ *  0.37.0 2026-12-28  D.Candela  Contatto di emergenza.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -29,6 +30,11 @@ $cvId = static fn(string $c): string => $prefisso . '-' . $c;
     <input class="form-control" type="email" id="<?= $cvId('email') ?>" name="email" value="<?= $cvValore('email') ?>"></div>
   <div class="col-sm-6"><label class="form-label" for="<?= $cvId('tel') ?>">Numero di telefono</label>
     <input class="form-control" type="tel" id="<?= $cvId('tel') ?>" name="numero_telefono" maxlength="40" value="<?= $cvValore('numero_telefono') ?>"></div>
+  <div class="col-sm-6"><label class="form-label" for="<?= $cvId('emn') ?>">In caso di emergenza avvisare</label>
+    <input class="form-control" id="<?= $cvId('emn') ?>" name="emergenza_nome" maxlength="120" placeholder="Es. Maria, madre" value="<?= $cvValore('emergenza_nome') ?>"></div>
+  <div class="col-sm-6"><label class="form-label" for="<?= $cvId('emt') ?>">Telefono per l'emergenza</label>
+    <input class="form-control" type="tel" id="<?= $cvId('emt') ?>" name="emergenza_telefono" maxlength="40" value="<?= $cvValore('emergenza_telefono') ?>"></div>
+  <div class="form-text mt-1">Il contatto di emergenza e il telefono vanno sulla scheda di sicurezza delle uscite: li vede anche chi partecipa alla stessa uscita. Avvisa la persona che indichi.</div>
   <div class="col-sm-7"><label class="form-label" for="<?= $cvId('cf') ?>">Codice fiscale</label>
     <input class="form-control text-uppercase font-monospace" id="<?= $cvId('cf') ?>" name="codice_fiscale" maxlength="16" autocomplete="off" value="<?= $cvValore('codice_fiscale') ?>">
     <div class="form-text">Data di nascita e sesso, se mancano, si prendono dal codice.</div></div>

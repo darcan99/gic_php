@@ -11,7 +11,7 @@ declare(strict_types=1);
  *
  *                  Dopo un nuovo socio si propone di creargli l'utenza,
  *                  come faceva l'originale; la si crea dalla pagina Utenze.
- *  Versione .....: 0.33.0
+ *  Versione .....: 0.37.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -20,6 +20,7 @@ declare(strict_types=1);
  *  0.15.0 2026-12-17  D.Candela  Codice socio, nascita, codice fiscale, residenza.
  *  0.28.0 2026-12-23  D.Candela  Tipologia di socio.
  *  0.33.0 2026-12-23  D.Candela  Accesso creato insieme al socio; anno di associazione già compilato.
+ *  0.37.0 2026-12-28  D.Candela  Contatto di emergenza.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -132,7 +133,7 @@ if ($creato !== null): ?>
     </div>
   </div>
   <hr>
-  <p class="small text-body-secondary mb-2"><i class="bi bi-lock" aria-hidden="true"></i> Dati riservati: li vedono solo il socio e gli amministratori.</p>
+  <p class="small text-body-secondary mb-2"><i class="bi bi-lock" aria-hidden="true"></i> Dati riservati: li vedono solo il socio e gli amministratori, salvo dove è scritto.</p>
   <?php $valori = $campi; $prefisso = 'm'; require GIC_ROOT . '/app/view/campi-riservati.php'; ?>
   <?php if ($id === null): ?>
   <hr>

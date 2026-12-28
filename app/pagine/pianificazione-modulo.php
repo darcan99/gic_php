@@ -10,13 +10,14 @@ declare(strict_types=1);
  *                  scelte (con «togli») e tre righe vuote; per aggiungerne
  *                  altre c'è «Salva e aggiungi altro materiale», che salva e
  *                  riapre il modulo. Senza JavaScript.
- *  Versione .....: 0.36.0
+ *  Versione .....: 0.37.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.9.0  2026-12-16  D.Candela  Prima stesura.
  *  0.36.0 2026-12-28  D.Candela  Orari, ritrovo, posti, chiusura delle iscrizioni e inviti in calendario.
+ *  0.37.0 2026-12-28  D.Candela  Chi aspetta notizie e quando dà l'allarme.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -205,6 +206,14 @@ foreach ($articoli as $a) {
       <input class="form-control" id="link_allegati" name="link_allegati" maxlength="2000" placeholder="https://…" value="<?= $c('link_allegati') ?>"></div>
   </div>
 
+  <h2 class="h6">Sicurezza</h2>
+  <div class="row g-3 mb-3">
+    <div class="col-sm-7"><label class="form-label" for="referente">Chi aspetta vostre notizie</label>
+      <input class="form-control" id="referente" name="referente" maxlength="255" placeholder="Nome e telefono di chi resta fuori" value="<?= $c('referente') ?>"></div>
+    <div class="col-sm-5"><label class="form-label" for="allarme_ore">Allarme dopo (ore)</label>
+      <input class="form-control" type="number" min="1" max="72" step="1" id="allarme_ore" name="allarme_ore" value="<?= $c('allarme_ore') ?>">
+      <div class="form-text">Ore di ritardo sul rientro previsto.</div></div>
+  </div>
   <?php if (Posta::attiva()): ?>
   <div class="form-check mb-3"><input class="form-check-input" type="checkbox" id="inviti" name="inviti" value="1"<?= $_SERVER['REQUEST_METHOD'] !== 'POST' || !empty($_POST['inviti']) ? ' checked' : '' ?>>
     <label class="form-check-label" for="inviti">Manda ai soci l'appuntamento per il calendario</label>

@@ -14,7 +14,7 @@ declare(strict_types=1);
  *                  corso gestisce il suo corso; gli istruttori del corso lo
  *                  vedono per intero e segnano le presenze; gli altri soci
  *                  vedono i corsi e il calendario, non gli allievi.
- *  Versione .....: 0.34.0
+ *  Versione .....: 0.37.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -23,6 +23,7 @@ declare(strict_types=1);
  *  0.24.0 2026-12-23  D.Candela  Il tesoriere registra le quote; degli iscritti vede solo nome e pagamenti (R-TES-5).
  *  0.32.0 2026-12-23  D.Candela  Esiti di fine corso in blocco (R-SCU-12).
  *  0.34.0 2026-12-23  D.Candela  Attività creata dalla lezione (R-SCU-13).
+ *  0.37.0 2026-12-28  D.Candela  Il genitore dell'allievo diventa il contatto di emergenza del socio.
  * ============================================================================
  */
 
@@ -436,6 +437,8 @@ final class Scuola
                 'email' => $a['email'] ?? '', 'numero_telefono' => $a['telefono'] ?? '', 'data_di_nascita' => $a['data_nascita'] ?? '', 'sesso' => $a['sesso'] ?? '',
                 'luogo_nascita' => $a['luogo_nascita'] ?? '', 'provincia_nascita' => '', 'codice_fiscale' => $a['codice_fiscale'] ?? '',
                 'indirizzo' => $a['indirizzo'] ?? '', 'cap' => $a['cap'] ?? '', 'comune' => $a['comune'] ?? '', 'provincia' => $a['provincia'] ?? '',
+                // Il genitore già scritto nella scheda dell'allievo è il suo contatto di emergenza.
+                'emergenza_nome' => ($a['genitore_telefono'] ?? '') !== '' ? $a['genitore'] ?? '' : '', 'emergenza_telefono' => $a['genitore_telefono'] ?? '',
             ]);
             Db::esegui('UPDATE allievi SET id_socio = ? WHERE id_allievo = ?', [$socio, $id]);
             return $socio;
