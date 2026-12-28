@@ -11,12 +11,13 @@ declare(strict_types=1);
  *                  Annulla uscita / Riporta in programma, Elimina.
  *                  Precedente e successiva seguono l'elenco con i filtri
  *                  arrivati nell'indirizzo.
- *  Versione .....: 0.9.0
+ *  Versione .....: 0.36.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.9.0  2026-12-16  D.Candela  Prima stesura.
+ *  0.36.0 2026-12-28  D.Candela  «Partecipo», chi viene, inviti e calendario.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -29,18 +30,33 @@ $errore = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
+        $prima = Adesioni::foto($id);
+        $inviti = static fn(bool $tutti = false): string => ' ' . Adesioni::avvisa($prima, Adesioni::foto($id), $tutti);
         switch ($_POST['azione'] ?? '') {
+            case 'partecipo':
+                $nuova = Adesioni::partecipa($id, $_POST['nota'] ?? '');
+                Auth::messaggio('successo', $nuova ? trim('Ci sei: iscrizione registrata.' . $inviti()) : 'Nota salvata.');
+                break;
+            case 'non-vengo':
+                Auth::messaggio('successo', Adesioni::rinuncia($id) ? trim('Non sei più tra i partecipanti.' . $inviti()) : 'Non eri tra i partecipanti.');
+                break;
+            case 'invita':
+                if (!Permessi::isAdmin() && ($prima['v']['id_socio'] === null || (int) $prima['v']['id_socio'] !== Adesioni::io())) {
+                    throw new AuthEccezione('L\'invito lo rimanda chi ha inserito l\'uscita, o un amministratore.');
+                }
+                Auth::messaggio('successo', trim($inviti(true)) ?: 'Nessun socio a cui mandarlo.');
+                break;
             case 'annulla':
                 Pianificazione::cambiaStato($id, 'annullata');
-                Auth::messaggio('successo', 'Uscita annullata: resta in elenco con lo stato «annullata».');
+                Auth::messaggio('successo', trim('Uscita annullata: resta in elenco con lo stato «annullata».' . $inviti()));
                 break;
             case 'riprogramma':
                 Pianificazione::cambiaStato($id, 'programmata');
-                Auth::messaggio('successo', 'Voce riportata in programma.');
+                Auth::messaggio('successo', trim('Voce riportata in programma.' . $inviti()));
                 break;
             case 'elimina':
                 Pianificazione::elimina($id);
-                Auth::messaggio('successo', 'Voce eliminata.');
+                Auth::messaggio('successo', trim('Voce eliminata.' . $inviti()));
                 header('Location: index.php?p=pianificazione' . ($qf !== '' ? '&' . $qf : ''));
                 exit;
             default:
@@ -60,6 +76,11 @@ if ($v === null) {
     return;
 }
 $materiale = Pianificazione::materiale($id);
+$iscritti = Adesioni::elenco($id);
+$chiusa = Adesioni::chiusa($v, count($iscritti));
+$io = Adesioni::io();
+$mia = array_values(array_filter($iscritti, static fn(array $i): bool => $io !== null && $i['id_socio'] === $io))[0] ?? null;
+$note = array_filter($iscritti, static fn(array $i): bool => $i['nota'] !== null);
 [$prima, $dopo] = Pianificazione::vicine($id, $f);
 $mappa = Pianificazione::linkMappa($v['tipo_coordinate'], $v['coordinate']);
 $e = [Viste::class, 'esc'];
@@ -120,10 +141,48 @@ $testo = static fn(?string $s): string => $s === null || $s === '' ? '' : nl2br(
 <div class="alert alert-danger" role="alert" data-gic="errore"><?= $e($errore) ?></div>
 <?php endif; ?>
 
+<section class="card card-body mb-4" style="max-width: 56rem" data-gic="chi-viene">
+  <h2 class="h5"><i class="bi bi-people me-1" aria-hidden="true"></i>Chi viene
+    <span class="badge text-bg-light border" data-gic="conto"><?= count($iscritti) ?><?= $v['posti_max'] !== null ? ' su ' . (int) $v['posti_max'] : '' ?></span></h2>
+  <p class="mb-2"><?= $iscritti === [] ? '<span class="text-body-secondary">Ancora nessuno.</span>' : '<span data-gic="partecipanti">' . Viste::elencoPartecipanti('pianificazione', $id) . '</span>' ?></p>
+  <?php if ($note !== []): ?>
+  <ul class="small mb-2" data-gic="note-iscritti"><?php foreach ($note as $n): ?><li><?= $e($n['nome']) ?>: <?= $e($n['nota']) ?></li><?php endforeach; ?></ul>
+  <?php endif; ?>
+  <?php if ($io === null): ?>
+  <p class="small text-body-secondary mb-0">Il tuo accesso non è collegato a un socio, quindi non puoi iscriverti.</p>
+  <?php elseif ($mia === null && $chiusa !== ''): ?>
+  <p class="small text-body-secondary mb-0" data-gic="iscrizioni-chiuse"><?= $e($chiusa) ?></p>
+  <?php elseif ($mia === null || Adesioni::attuale($v)): ?>
+  <form method="post" action="<?= $e($qui) ?>" class="d-flex flex-wrap align-items-end gap-2">
+    <?= Auth::campoToken() ?>
+    <div class="flex-grow-1" style="min-width: 14rem"><label class="form-label small mb-1" for="nota">Una nota per gli altri <span class="text-body-secondary">(facoltativa)</span></label>
+      <input class="form-control" id="nota" name="nota" maxlength="200" placeholder="Es. ho 3 posti in auto; mi serve l'imbrago" value="<?= $e($mia['nota'] ?? '') ?>"></div>
+    <?php if ($mia === null): ?>
+    <button class="btn btn-success" type="submit" name="azione" value="partecipo"><i class="bi bi-check-lg" aria-hidden="true"></i> Partecipo</button>
+    <?php else: ?>
+    <button class="btn btn-outline-primary" type="submit" name="azione" value="partecipo">Salva la nota</button>
+    <button class="btn btn-outline-danger" type="submit" name="azione" value="non-vengo">Non vengo più</button>
+    <?php endif; ?>
+  </form>
+  <?php if ($mia === null && $v['iscrizioni_entro'] !== null): ?><p class="small text-body-secondary mt-2 mb-0">Iscrizioni entro il <?= Viste::data($v['iscrizioni_entro']) ?>.</p><?php endif; ?>
+  <?php endif; ?>
+  <?php if (Adesioni::attuale($v)): ?>
+  <div class="d-flex flex-wrap align-items-center gap-3 border-top mt-3 pt-2 small" data-gic="calendario">
+    <a href="<?= $e(Calendario::linkGoogle($v)) ?>" target="_blank" rel="noopener noreferrer"><i class="bi bi-calendar-plus" aria-hidden="true"></i> Aggiungi a Google Calendar</a>
+    <a href="index.php?p=pianificazione-ics&amp;id=<?= $c ?>"><i class="bi bi-download" aria-hidden="true"></i> File per altri calendari</a>
+    <?php if (Posta::attiva() && $iscritti !== [] && (Permessi::isAdmin() || ($io !== null && (int) $v['id_socio'] === $io))): ?>
+    <form method="post" action="<?= $e($qui) ?>" class="ms-auto"><?= Auth::campoToken() ?>
+      <button class="btn btn-link btn-sm p-0" type="submit" name="azione" value="invita">Rimanda l'invito a tutti</button></form>
+    <?php endif; ?>
+  </div>
+  <?php endif; ?>
+</section>
+
 <dl class="row mb-4" style="max-width: 56rem">
+  <?= $riga('Ritrovo', $e(trim(($v['ora_inizio'] !== null ? 'ore ' . substr($v['ora_inizio'], 0, 5) : '') . ($v['ora_inizio'] !== null && $v['ritrovo'] !== null ? ', ' : '') . $v['ritrovo']))) ?>
+  <?= $riga('Rientro previsto', $v['ora_fine'] !== null ? 'ore ' . $e(substr($v['ora_fine'], 0, 5)) . ($v['data_fine'] !== null && $v['data_fine'] !== $v['data_inizio'] ? ' del ' . Viste::data($v['data_fine']) : '') : '') ?>
   <?= $riga('Descrizione', $testo($v['descrizione'])) ?>
   <?= $riga('Organizzatore', $e($v['organizzatore'])) ?>
-  <?= $riga('Partecipanti previsti', $v['nomi_partecipanti'] !== null ? '<span data-gic="partecipanti">' . Viste::elencoPartecipanti('pianificazione', $id) . '</span>' : '') ?>
   <?= $riga('Progetto', $v['id_progetto'] !== null ? '<a href="index.php?p=progetto&amp;id=' . $e(rawurlencode($v['id_progetto'])) . '">' . $e($v['label_progetto']) . '</a>' : '') ?>
   <?= $riga('Perché è interessante', $testo($v['perche_interessante'])) ?>
   <?= $riga('Note pratiche', $testo($v['note'])) ?>

@@ -13,7 +13,7 @@ declare(strict_types=1);
  *                  Uso (mai su un database di produzione):
  *                    php strumenti/prova_schema.php HOST PORTA UTENTE [PASSWORD]
  *                  L'utente deve poter creare ed eliminare database.
- *  Versione .....: 0.28.0
+ *  Versione .....: 0.36.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -31,6 +31,7 @@ declare(strict_types=1);
  *  0.23.0 2026-12-23  D.Candela  012_relazioni.sql.
  *  0.24.0 2026-12-23  D.Candela  013_tesoriere.sql.
  *  0.28.0 2026-12-23  D.Candela  014_associazione.sql.
+ *  0.36.0 2026-12-28  D.Candela  015_adesioni.sql.
  * ============================================================================
  */
 
@@ -438,6 +439,15 @@ try {
     deve_fallire($pdo, 'quota negativa', "INSERT INTO tipologie_socio (nome, quota) VALUES ('X', -1)", $esito);
     deve_fallire($pdo, 'una tipologia con dei soci non si cancella', 'DELETE FROM tipologie_socio WHERE id_tipologia = 1', $esito);
     deve_fallire($pdo, 'due affiliazioni allo stesso ente', "INSERT INTO affiliazioni (sigla, nome) VALUES ('SSI', 'A'), ('SSI', 'B')", $esito);
+    echo "\nAdesioni (015_adesioni.sql)\n";
+    $sql = preg_replace('/^\s*--.*$/m', '', file_get_contents(__DIR__ . '/../database/015_adesioni.sql'));
+    foreach (array_filter(array_map('trim', preg_split('/;\s*\R/', $sql))) as $istruzione) {
+        $pdo->query($istruzione)->fetchAll();
+    }
+    deve_valere($pdo, 'ancora 60 tabelle', 'SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()', '60', $esito);
+    deve_riuscire($pdo, 'uscita con posti', "INSERT INTO pianificazione (id_pianificazione, topos, stato, posti_max) VALUES ('ade-1', 'X', 'da_pianificare', 5)", $esito);
+    deve_fallire($pdo, 'zero posti', "UPDATE pianificazione SET posti_max = 0 WHERE id_pianificazione = 'ade-1'", $esito);
+    deve_riuscire($pdo, 'un invito nel registro', "INSERT INTO email_invii (id_invio, tipo, destinatario, oggetto, esito, inviata_il) VALUES ('ade-i', 'invito', 'a@b.it', 'X', 'inviata', NOW())", $esito);
 } finally {
     $pdo->exec("DROP DATABASE IF EXISTS `$nomeDb`");
 }

@@ -11,12 +11,13 @@ declare(strict_types=1);
  *                        periodo, A4 orizzontale;
  *                    ?id=  scheda di un'uscita, A4 verticale, con le caselle
  *                        da spuntare a mano per preparare il materiale.
- *  Versione .....: 0.9.0
+ *  Versione .....: 0.36.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.9.0  2026-12-16  D.Candela  Prima stesura.
+ *  0.36.0 2026-12-28  D.Candela  Ritrovo e rientro previsto.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -85,7 +86,9 @@ if ($id !== null) {
 <?php else: ?>
 <dl class="campi" data-gic="scheda">
   <?php foreach ([
-      'Tipo' => $v['tipo'], 'Descrizione' => $v['descrizione'], 'Organizzatore' => $v['organizzatore'],
+      'Tipo' => $v['tipo'],
+      'Ritrovo' => trim(($v['ora_inizio'] !== null ? 'ore ' . substr($v['ora_inizio'], 0, 5) : '') . ($v['ora_inizio'] !== null && $v['ritrovo'] !== null ? ', ' : '') . $v['ritrovo']),
+      'Rientro previsto' => $v['ora_fine'] !== null ? 'ore ' . substr($v['ora_fine'], 0, 5) : null, 'Descrizione' => $v['descrizione'], 'Organizzatore' => $v['organizzatore'],
       'Partecipanti previsti' => $v['nomi_partecipanti'], 'Progetto collegato' => $v['label_progetto'],
       'Priorità' => $v['priorita'] !== null ? Pianificazione::PRIORITA[$v['priorita']] : null, 'N. catasto' => $v['numero_catasto'],
       'Coordinate' => $v['coordinate'] !== null ? $v['coordinate'] . ($v['tipo_coordinate'] ? ' (' . $v['tipo_coordinate'] . ')' : '') : null,

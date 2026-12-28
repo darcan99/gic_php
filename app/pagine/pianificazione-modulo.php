@@ -10,12 +10,13 @@ declare(strict_types=1);
  *                  scelte (con «togli») e tre righe vuote; per aggiungerne
  *                  altre c'è «Salva e aggiungi altro materiale», che salva e
  *                  riapre il modulo. Senza JavaScript.
- *  Versione .....: 0.9.0
+ *  Versione .....: 0.36.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.9.0  2026-12-16  D.Candela  Prima stesura.
+ *  0.36.0 2026-12-28  D.Candela  Orari, ritrovo, posti, chiusura delle iscrizioni e inviti in calendario.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -42,6 +43,8 @@ if ($id !== null) {
         $v[$k] = (string) ($p[$k] ?? '');
     }
     $v['tipo_coordinate'] = $v['tipo_coordinate'] ?: Pianificazione::TIPI_COORDINATE[0];
+    $v['ora_inizio'] = substr($v['ora_inizio'], 0, 5);
+    $v['ora_fine'] = substr($v['ora_fine'], 0, 5);
     $partecipanti = Viste::partecipantiDa('pianificazione', $id);
     $righe = array_map(static fn(array $r): array => ['codice_articolo' => $r['codice_articolo'], 'quantita' => (string) $r['necessario']], Pianificazione::materiale($id));
     $compilatore = (string) ($p['label_socio'] ?? '');
@@ -59,8 +62,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
     try {
+        $prima = $id !== null ? Adesioni::foto($id) : null;
         $nuovo = Pianificazione::salva($id, $v, $partecipanti, $righe);
-        Auth::messaggio('successo', $id === null ? 'Voce aggiunta alla pianificazione.' : 'Voce salvata.');
+        $inviti = !empty($_POST['inviti']) ? Adesioni::avvisa($prima, Adesioni::foto($nuovo)) : '';
+        Auth::messaggio('successo', trim(($id === null ? 'Voce aggiunta alla pianificazione.' : 'Voce salvata.') . ' ' . $inviti));
         header('Location: index.php?p=' . (($_POST['dopo'] ?? '') === 'altro' ? 'pianificazione-modulo' : 'pianificazione-scheda') . '&id=' . rawurlencode($nuovo)
             . (($_POST['dopo'] ?? '') === 'altro' ? '#materiale' : ''));
         exit;
@@ -119,6 +124,13 @@ foreach ($articoli as $a) {
     <div class="col-12"><label class="form-label" for="topos">Luogo</label>
       <input class="form-control" id="topos" name="topos" maxlength="255" value="<?= $c('topos') ?>">
       <div class="form-text">Nome della grotta, palestra o zona; dopo un trattino il Comune o la montagna. Serve il luogo o la descrizione.</div></div>
+    <div class="col-6 col-sm-3"><label class="form-label" for="ora_inizio">Ora del ritrovo</label>
+      <input class="form-control" type="time" id="ora_inizio" name="ora_inizio" value="<?= $c('ora_inizio') ?>"></div>
+    <div class="col-6 col-sm-3"><label class="form-label" for="ora_fine">Rientro previsto</label>
+      <input class="form-control" type="time" id="ora_fine" name="ora_fine" value="<?= $c('ora_fine') ?>"></div>
+    <div class="col-sm-6"><label class="form-label" for="ritrovo">Luogo del ritrovo</label>
+      <input class="form-control" id="ritrovo" name="ritrovo" maxlength="255" placeholder="Es. parcheggio del casello di Carsoli" value="<?= $c('ritrovo') ?>"></div>
+    <div class="form-text mt-1">Con tutti e due gli orari l'appuntamento in calendario ha inizio e fine; altrimenti è di tutto il giorno.</div>
     <div class="col-12"><label class="form-label" for="descrizione">Descrizione</label>
       <textarea class="form-control" id="descrizione" name="descrizione" rows="2"><?= $c('descrizione') ?></textarea></div>
     <div class="col-sm-6"><?= Viste::persona('organizzatore', 'Organizzatore', $v['organizzatore']) ?></div>
@@ -126,6 +138,15 @@ foreach ($articoli as $a) {
   </div>
 
   <div class="mt-3"><?= str_replace('>Partecipanti</legend>', '>Partecipanti previsti</legend>', Viste::partecipanti($partecipanti)) ?></div>
+  <p class="form-text mt-0">I soci possono anche iscriversi da soli dalla scheda dell'uscita, quando ha una data.</p>
+  <div class="row g-3 mb-3">
+    <div class="col-6"><label class="form-label" for="posti_max">Posti</label>
+      <input class="form-control" type="number" min="1" step="1" id="posti_max" name="posti_max" value="<?= $c('posti_max') ?>">
+      <div class="form-text">Vuoto = senza limite. Contano anche gli ospiti.</div></div>
+    <div class="col-6"><label class="form-label" for="iscrizioni_entro">Iscrizioni entro il</label>
+      <input class="form-control" type="date" id="iscrizioni_entro" name="iscrizioni_entro" value="<?= $c('iscrizioni_entro') ?>">
+      <div class="form-text">Vuota = fino al giorno dell'uscita.</div></div>
+  </div>
 
   <div class="mb-3"><label class="form-label" for="id_progetto">Progetto collegato</label>
     <select class="form-select" id="id_progetto" name="id_progetto"><option value="">— nessuno —</option>
@@ -184,6 +205,11 @@ foreach ($articoli as $a) {
       <input class="form-control" id="link_allegati" name="link_allegati" maxlength="2000" placeholder="https://…" value="<?= $c('link_allegati') ?>"></div>
   </div>
 
+  <?php if (Posta::attiva()): ?>
+  <div class="form-check mb-3"><input class="form-check-input" type="checkbox" id="inviti" name="inviti" value="1"<?= $_SERVER['REQUEST_METHOD'] !== 'POST' || !empty($_POST['inviti']) ? ' checked' : '' ?>>
+    <label class="form-check-label" for="inviti">Manda ai soci l'appuntamento per il calendario</label>
+    <div class="form-text">Va a chi aggiungi e a chi togli. Se cambi giorno, orari, luogo o ritrovo va a tutti, aggiornato.</div></div>
+  <?php endif; ?>
   <div class="d-flex gap-2">
     <button class="btn btn-primary" type="submit">Salva</button>
     <a class="btn btn-link" href="<?= $annulla ?>">Annulla</a>

@@ -20,12 +20,13 @@ declare(strict_types=1);
  *                    R-MAIL-3  ogni messaggio, riuscito o no, finisce nel
  *                              registro; un destinatario rifiutato non ferma
  *                              gli altri.
- *  Versione .....: 0.14.0
+ *  Versione .....: 0.36.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.14.0 2026-12-17  D.Candela  Prima stesura.
+ *  0.36.0 2026-12-28  D.Candela  Inviti per il calendario.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -152,7 +153,7 @@ final class Posta
      * Invia una serie di messaggi, tutti con una connessione, e li scrive nel
      * registro (R-MAIL-3).
      *
-     * @param list<array{a:string,nome:?string,oggetto:string,testo:string,id_socio?:?int}> $messaggi
+     * @param list<array{a:string,nome:?string,oggetto:string,testo:string,id_socio?:?int,calendario?:array{metodo:string,ics:string}}> $messaggi
      * @param array{tipo:string,id_riunione?:?string} $registro
      * @return array{inviate:int,errori:list<string>}
      * @throws RegolaEccezione se l'invio è spento o il server non risponde
@@ -244,7 +245,17 @@ final class Posta
         if (!empty($this->imp['rispondi_a'])) {
             $intestazioni[] = 'Reply-To: ' . $this->imp['rispondi_a'];
         }
-        $corpo = rtrim(chunk_split(base64_encode(str_replace("\n", "\r\n", str_replace("\r\n", "\n", $m['testo']))), 76, "\r\n"));
+        $base64 = static fn(string $s): string => rtrim(chunk_split(base64_encode(str_replace("\n", "\r\n", str_replace("\r\n", "\n", $s))), 76, "\r\n"));
+        $corpo = $base64($m['testo']);
+        if (isset($m['calendario'])) {
+            // Testo e invito sono due forme dello stesso messaggio: così i programmi di posta riconoscono l'appuntamento.
+            $confine = 'gic-' . bin2hex(random_bytes(12));
+            $parte = static fn(string $tipo, string $testo): string => "--$confine\r\nContent-Type: $tipo\r\nContent-Transfer-Encoding: base64\r\n\r\n$testo\r\n";
+            $corpo = $parte('text/plain; charset=UTF-8', $corpo)
+                . $parte('text/calendar; charset=UTF-8; method=' . $m['calendario']['metodo'], $base64($m['calendario']['ics'])) . "--$confine--";
+            $intestazioni = array_values(array_filter($intestazioni, static fn(string $h): bool => !str_starts_with($h, 'Content-')));
+            $intestazioni[] = "Content-Type: multipart/alternative; boundary=\"$confine\"";
+        }
         if ($this->imp['modo'] === 'mail') {
             // mail() vuole destinatario e oggetto a parte.
             $altre = array_values(array_filter($intestazioni, static fn(string $h): bool => !str_starts_with($h, 'To: ') && !str_starts_with($h, 'Subject: ')));
@@ -261,7 +272,7 @@ final class Posta
             throw $ex;
         }
         $this->comando('DATA', [354]);
-        // Il corpo è in base64: nessuna riga comincia con un punto.
+        // Il corpo è in base64 (e i confini cominciano con --): nessuna riga comincia con un punto.
         $this->comando(implode("\r\n", $intestazioni) . "\r\n\r\n" . $corpo . "\r\n.", [250]);
     }
 

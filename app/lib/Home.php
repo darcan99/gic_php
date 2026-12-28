@@ -8,13 +8,14 @@ declare(strict_types=1);
  *  Descrizione ..: Quello che si vede nella pagina iniziale: cose da fare,
  *                  prossimi appuntamenti, situazione in breve, situazione e
  *                  materiale di chi è collegato, ultime attività (R-HOME-1…3).
- *  Versione .....: 0.32.0
+ *  Versione .....: 0.36.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.29.0 2026-12-23  D.Candela  Prima stesura.
  *  0.32.0 2026-12-23  D.Candela  Tra le cose da fare, gli esiti dei corsi finiti.
+ *  0.36.0 2026-12-28  D.Candela  Ora del ritrovo e «partecipi» tra gli appuntamenti.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -99,10 +100,11 @@ final class Home
         $admin = Permessi::isAdmin();
         $io = self::io();
         $tutti = [];
-        foreach (Db::righe("SELECT id_pianificazione, data_inizio, data_fine, tipo, topos, descrizione FROM pianificazione
-                             WHERE stato = 'programmata' AND COALESCE(data_fine, data_inizio) >= CURDATE() ORDER BY data_inizio LIMIT " . $quanti) as $p) {
-            $tutti[] = ['data' => $p['data_inizio'], 'ora' => '', 'testo' => (string) ($p['topos'] ?: ($p['descrizione'] ?: 'Uscita')),
-                        'dettaglio' => trim(($p['tipo'] ?? 'Uscita') . ($p['data_fine'] !== null && $p['data_fine'] !== $p['data_inizio'] ? ' · fino al ' . Viste::data($p['data_fine']) : '')),
+        foreach (Db::righe("SELECT id_pianificazione, data_inizio, data_fine, ora_inizio, tipo, topos, descrizione,
+                                    EXISTS (SELECT 1 FROM partecipanti x WHERE x.id_pianificazione = pianificazione.id_pianificazione AND x.id_socio = ?) AS ci_sono
+                              FROM pianificazione WHERE stato = 'programmata' AND COALESCE(data_fine, data_inizio) >= CURDATE() ORDER BY data_inizio LIMIT " . $quanti, [$io ?? 0]) as $p) {
+            $tutti[] = ['data' => $p['data_inizio'], 'ora' => substr((string) $p['ora_inizio'], 0, 5), 'testo' => (string) ($p['topos'] ?: ($p['descrizione'] ?: 'Uscita')),
+                        'dettaglio' => trim(($p['tipo'] ?? 'Uscita') . ($p['data_fine'] !== null && $p['data_fine'] !== $p['data_inizio'] ? ' · fino al ' . Viste::data($p['data_fine']) : '') . ($p['ci_sono'] ? ' · partecipi' : '')),
                         'url' => 'index.php?p=pianificazione-scheda&id=' . rawurlencode($p['id_pianificazione']), 'icona' => 'bi-signpost-2'];
         }
         foreach (Riunioni::prossime() as $r) {

@@ -1599,3 +1599,16 @@ Prove: `prova-tesoriere.php` (36 verifiche).
   errore che la `@` non nasconde. `bootstrap.php` le ridefinisce come «no».
 - La protezione delle cartelle la verifica il browser dell'admin: il server
   che chiama sé stesso spesso non può, e non vede il sito da fuori.
+
+## 41. «Partecipo» e inviti in calendario (0.36.0)
+
+- Regole **R-ADE-1…4** in `Adesioni.php`. L'iscrizione è una riga di
+  `partecipanti`, la stessa che scrive chi organizza: quando l'uscita si
+  registra, i partecipanti ci sono già.
+- L'invito è un'email con una parte `text/calendar` (iTIP REQUEST e CANCEL).
+  Stesso UID e `SEQUENCE` che cresce: il calendario aggiorna l'evento.
+- La risposta data dal calendario non torna al gestionale: l'email dice di
+  usare «Non vengo più».
+- Le **coordinate** non vanno nell'evento: finirebbe in calendari esterni.
+- Tra gli invitati c'è solo chi riceve: gli indirizzi degli altri non girano.
+- L'email parte dopo il salvataggio: se fallisce, l'iscrizione resta.

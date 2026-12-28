@@ -32,7 +32,7 @@ con ripristino (anche su un server nuovo).
 
 | Parte | Stato |
 | --- | --- |
-| Schema MySQL (`database/001_installazione.sql`, `002_contabilita.sql`, `003_rimborsi.sql`, `004_autocertificazioni.sql`, `005_organi.sql`, `006_email.sql`, `007_anagrafica.sql`, `008_magazzino.sql`, `009_archivio.sql`, `010_scuola.sql`, `011_drive.sql`, `012_relazioni.sql`, `013_tesoriere.sql`, `014_associazione.sql`) | fatto, 191 prove |
+| Schema MySQL (`database/001_installazione.sql`, `002_contabilita.sql`, `003_rimborsi.sql`, `004_autocertificazioni.sql`, `005_organi.sql`, `006_email.sql`, `007_anagrafica.sql`, `008_magazzino.sql`, `009_archivio.sql`, `010_scuola.sql`, `011_drive.sql`, `012_relazioni.sql`, `013_tesoriere.sql`, `014_associazione.sql`, `015_adesioni.sql`) | fatto, 195 prove |
 | Mappa delle regole dell'originale (`docs/ANALISI.md`) | fatta |
 | Installazione dal browser | fatta |
 | Accesso, utenze e permessi | fatto, 70 prove via HTTP |
@@ -56,6 +56,7 @@ con ripristino (anche su un server nuovo).
 | Contabilità per cassa dell'APS (prima nota, conti, Modello D) e ricevute; consultazione in lettura per i soci | fatta, 82 prove via HTTP; non c'è nell'originale |
 | Rimborsi spese ai soci (anche senza scontrino, art. 17 CTS), anno e spesa d'acquisto del materiale | fatti, 86 prove via HTTP; non c'è nell'originale |
 | Organi sociali e cariche; assemblee e riunioni con convocazione, presenze e deleghe, numero legale, verbale, delibere ed elezioni | fatti, 67 prove via HTTP; non c'è nell'originale |
+| «Partecipo» alle uscite pianificate, con posti, note e appuntamento in calendario via email | fatto, 39 prove via HTTP con un server SMTP finto; non c'è nell'originale |
 | Convocazioni per email (SMTP o posta dell'hosting) con registro degli invii | fatte, 35 prove via HTTP con un server SMTP finto; non c'è nell'originale |
 | Codice socio, anagrafica con codice fiscale controllato, foto; tesseramenti SSI, CAI e altri enti | fatti, 82 prove via HTTP; non c'è nell'originale |
 
@@ -75,7 +76,8 @@ scuola di speleologia, `database/010_scuola.sql`; la 0.21.0 lo specchio su
 Google Drive, `database/011_drive.sql`; la 0.23.0 chi può modificare le
 relazioni, `database/012_relazioni.sql`; la 0.24.0 il tesoriere,
 `database/013_tesoriere.sql`; la 0.28.0 tipologie di socio, affiliazioni e
-materiale previsto, `database/014_associazione.sql`): non
+materiale previsto, `database/014_associazione.sql`; la 0.36.0 le iscrizioni alle uscite,
+`database/015_adesioni.sql`): non
 serve phpMyAdmin. Prima di aggiornare conviene scaricare una copia di
 sicurezza da Configurazione. Le foto dei soci (`dati/foto`) non sono nella
 copia di sicurezza: si salvano copiando la cartella `dati/`.

@@ -1,5 +1,16 @@
 # Cronologia
 
+## 0.36.0 — 2026-12-28
+
+- **«Partecipo»**: i soci si iscrivono da soli alle uscite pianificate, con
+  una nota («ho 3 posti in auto»), e si tolgono con «Non vengo più». Chi
+  organizza può fissare i posti e la chiusura delle iscrizioni.
+- Ora e luogo del ritrovo, rientro previsto.
+- **Appuntamento in calendario** via email: arriva a chi si iscrive, si
+  aggiorna se cambiano giorno, orari o ritrovo, si cancella se l'uscita
+  salta. Senza email: «Aggiungi a Google Calendar» o il file .ics.
+- Database: `database/015_adesioni.sql`, si applica da sé.
+
 ## 0.35.1 — 2026-12-23
 
 - Corretto: sugli hosting che non ammettono `Options` nei file `.htaccess`

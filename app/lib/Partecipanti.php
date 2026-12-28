@@ -18,7 +18,7 @@ declare(strict_types=1);
  *                  Un partecipante si identifica con una «chiave»: «s:ID»
  *                  per un socio, «o:nome in minuscolo» per un ospite. Serve
  *                  a confrontare gli elenchi di uscita e progetto.
- *  Versione .....: 0.9.0
+ *  Versione .....: 0.36.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -26,6 +26,7 @@ declare(strict_types=1);
  *  0.6.0  2026-12-16  D.Candela  Prima stesura.
  *  0.7.0  2026-12-16  D.Candela  Anche la pianificazione (per l'importazione).
  *  0.9.0  2026-12-16  D.Candela  Alias di sqlNomi() che non si scontrano con quelli di chi la usa.
+ *  0.36.0 2026-12-28  D.Candela  Le note di chi si è iscritto restano quando si salva la scheda.
  * ============================================================================
  */
 
@@ -109,10 +110,12 @@ final class Partecipanti
     {
         $col = self::colonna($tipo);
         $finali = self::risolvi($elenco);
+        // La nota l'ha scritta il socio iscrivendosi: chi modifica la scheda non la cancella.
+        $note = array_column(Db::righe("SELECT id_socio, nota FROM partecipanti WHERE $col = ? AND nota IS NOT NULL", [$id]), 'nota', 'id_socio');
         Db::esegui("DELETE FROM partecipanti WHERE $col = ?", [$id]);
         $pos = 0;
         foreach ($finali['soci'] as $idSocio) {
-            Db::esegui("INSERT INTO partecipanti ($col, posizione, id_socio) VALUES (?, ?, ?)", [$id, $pos++, $idSocio]);
+            Db::esegui("INSERT INTO partecipanti ($col, posizione, id_socio, nota) VALUES (?, ?, ?, ?)", [$id, $pos++, $idSocio, $note[$idSocio] ?? null]);
         }
         foreach ($finali['ospiti'] as $nome) {
             Db::esegui("INSERT INTO partecipanti ($col, posizione, nome_ospite) VALUES (?, ?, ?)", [$id, $pos++, $nome]);

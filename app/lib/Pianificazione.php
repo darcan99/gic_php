@@ -20,7 +20,7 @@ declare(strict_types=1);
  *                  Come per attività e progetti (punto aperto 1 di
  *                  docs/ANALISI.md §7), chiunque sia collegato può
  *                  modificare ed eliminare ogni voce.
- *  Versione .....: 0.28.0
+ *  Versione .....: 0.36.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -28,6 +28,7 @@ declare(strict_types=1);
  *  0.9.0  2026-12-16  D.Candela  Prima stesura.
  *  0.23.0 2026-12-23  D.Candela  La trasformazione di una voce appena registrata non passa da R-REL-1.
  *  0.28.0 2026-12-23  D.Candela  «Registra come…» conserva l'elenco del materiale (R-MOV-6).
+ *  0.36.0 2026-12-28  D.Candela  Orari, ritrovo, posti e chiusura delle iscrizioni.
  * ============================================================================
  */
 
@@ -60,6 +61,7 @@ final class Pianificazione
     public const CAMPI = [
         'data_inizio', 'data_fine', 'tipo', 'topos', 'descrizione', 'organizzatore', 'note', 'stato', 'priorita', 'numero_catasto',
         'tipo_coordinate', 'coordinate', 'perche_interessante', 'segnalata_da', 'link_allegati', 'id_progetto', 'materiale_extra',
+        'ora_inizio', 'ora_fine', 'ritrovo', 'posti_max', 'iscrizioni_entro',
     ];
 
     private const GIORNI = ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'];
@@ -279,6 +281,26 @@ final class Pianificazione
             'segnalata_da' => $t('segnalata_da', 255, 'Segnalata da'), 'link_allegati' => Campi::link($d['link_allegati'] ?? ''),
             'id_progetto' => $t('id_progetto', 36, 'Progetto'), 'materiale_extra' => $t('materiale_extra', 65000, 'Materiale non a magazzino'),
         ];
+        $ora = static function (string $k, string $nome) use ($d): ?string {
+            $o = trim((string) ($d[$k] ?? ''));
+            if ($o !== '' && !preg_match('/^([01]\d|2[0-3]):[0-5]\d(:\d\d)?$/', $o)) {
+                throw new RegolaEccezione("$nome va scritta come 08:30.");
+            }
+            return $o === '' ? null : substr($o, 0, 5) . ':00';
+        };
+        $v += ['ora_inizio' => $ora('ora_inizio', 'L\'ora del ritrovo'), 'ora_fine' => $ora('ora_fine', 'L\'ora del rientro'), 'ritrovo' => $t('ritrovo', 255, 'Ritrovo')];
+        if ($v['ora_inizio'] !== null && $v['ora_fine'] !== null && ($fine === null || $fine === $inizio) && $v['ora_fine'] <= $v['ora_inizio']) {
+            throw new RegolaEccezione('Il rientro previsto viene prima del ritrovo. Se rientrate dopo mezzanotte, metti come data di fine il giorno dopo.');
+        }
+        $posti = trim((string) ($d['posti_max'] ?? ''));
+        if ($posti !== '' && (!ctype_digit($posti) || (int) $posti < 1 || (int) $posti > 1000)) {
+            throw new RegolaEccezione('I posti sono un numero intero da 1 in su; vuoto = senza limite.');
+        }
+        $v['posti_max'] = $posti === '' ? null : (int) $posti;
+        $v['iscrizioni_entro'] = Campi::data($d['iscrizioni_entro'] ?? '', 'Data di chiusura delle iscrizioni non valida.', false);
+        if ($v['iscrizioni_entro'] !== null && $inizio !== null && $v['iscrizioni_entro'] > $inizio) {
+            throw new RegolaEccezione('Le iscrizioni si chiudono al più tardi il giorno dell\'uscita.');
+        }
         if ($v['topos'] === null && $v['descrizione'] === null) {
             throw new RegolaEccezione('Indica almeno il luogo o la descrizione.');
         }
