@@ -14,7 +14,7 @@ declare(strict_types=1);
  *                  corso gestisce il suo corso; gli istruttori del corso lo
  *                  vedono per intero e segnano le presenze; gli altri soci
  *                  vedono i corsi e il calendario, non gli allievi.
- *  Versione .....: 0.39.0
+ *  Versione .....: 0.40.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -25,6 +25,7 @@ declare(strict_types=1);
  *  0.34.0 2026-12-23  D.Candela  Attività creata dalla lezione (R-SCU-13).
  *  0.37.0 2026-12-28  D.Candela  Il genitore dell'allievo diventa il contatto di emergenza del socio.
  *  0.39.0 2026-12-28  D.Candela  Il certificato medico del socio è quello della sua scheda.
+ *  0.40.0 2026-12-28  D.Candela  Chi diventa socio ha la data di ammissione, non solo l'anno.
  * ============================================================================
  */
 
@@ -434,7 +435,7 @@ final class Scuola
         }
         return Db::transazione(static function () use ($a, $id): int {
             $socio = Soci::salva(null, [
-                'nome' => $a['nome'], 'cognome' => $a['cognome'], 'anno_di_associazione' => date('Y'), 'attivo' => '1', 'codice_socio' => Soci::prossimoCodice(),
+                'nome' => $a['nome'], 'cognome' => $a['cognome'], 'anno_di_associazione' => date('d/m/Y'), 'attivo' => '1', 'codice_socio' => Soci::prossimoCodice(),
                 'email' => $a['email'] ?? '', 'numero_telefono' => $a['telefono'] ?? '', 'data_di_nascita' => $a['data_nascita'] ?? '', 'sesso' => $a['sesso'] ?? '',
                 'luogo_nascita' => $a['luogo_nascita'] ?? '', 'provincia_nascita' => '', 'codice_fiscale' => $a['codice_fiscale'] ?? '',
                 'indirizzo' => $a['indirizzo'] ?? '', 'cap' => $a['cap'] ?? '', 'comune' => $a['comune'] ?? '', 'provincia' => $a['provincia'] ?? '',

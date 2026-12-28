@@ -6,12 +6,13 @@ declare(strict_types=1);
  * ============================================================================
  *  File .........: app/pagine/socio-stampa.php
  *  Descrizione ..: Scheda del socio da stampare (admin e il socio stesso).
- *  Versione .....: 0.39.0
+ *  Versione .....: 0.40.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.39.0 2026-12-28  D.Candela  Prima stesura.
+ *  0.40.0 2026-12-28  D.Candela  Date precise dei periodi.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -32,8 +33,8 @@ Stampa::apri('Scheda del socio', ['sotto' => [$s['cognome'] . ' ' . $s['nome']],
 if ($foto !== null) {
     echo '<img src="' . Viste::esc($foto) . '" alt="Foto" class="foto-socio">';
 }
-echo '<h2>Dati associativi</h2>', Stampa::campi(['Codice socio' => $s['codice_socio'], 'Categoria' => $s['tipologia'], 'Anno di associazione' => $s['anno_di_associazione'], 'Stato' => $s['attivo'] ? 'attivo' : 'non attivo',
-    'Periodi di attività' => implode(', ', array_map(static fn(array $p): string => $p['anno_inizio'] . '–' . ($p['anno_fine'] ?? 'oggi'), array_reverse(Soci::periodi($id))))]);
+echo '<h2>Dati associativi</h2>', Stampa::campi(['Codice socio' => $s['codice_socio'], 'Categoria' => $s['tipologia'], 'Associato dal' => Soci::quando($s['data_associazione'], $s['anno_di_associazione']), 'Stato' => $s['attivo'] ? 'attivo' : 'non attivo',
+    'Periodi di attività' => implode(', ', array_map(static fn(array $p): string => Soci::quando($p['data_inizio'], $p['anno_inizio']) . ' – ' . (Soci::quando($p['data_fine'], $p['anno_fine']) ?: 'oggi'), array_reverse(Soci::periodi($id))))]);
 echo '<h2>Dati personali</h2>', Stampa::campi(['Nascita' => Soci::nascita($r), 'Codice fiscale' => $r['codice_fiscale'], 'Residenza' => Soci::residenza($r), 'Telefono' => $r['numero_telefono'], 'Email' => $r['email'],
     'In caso di emergenza' => trim($r['emergenza_nome'] . ' ' . $r['emergenza_telefono']), 'Certificato medico' => $r['certificato_scadenza'] !== null ? 'valido fino al ' . Viste::data($r['certificato_scadenza']) : ''], 'personali');
 $tessere = Tesseramenti::diSocio($id);

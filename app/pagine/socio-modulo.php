@@ -11,7 +11,7 @@ declare(strict_types=1);
  *
  *                  Dopo un nuovo socio si propone di creargli l'utenza,
  *                  come faceva l'originale; la si crea dalla pagina Utenze.
- *  Versione .....: 0.37.0
+ *  Versione .....: 0.40.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -21,12 +21,13 @@ declare(strict_types=1);
  *  0.28.0 2026-12-23  D.Candela  Tipologia di socio.
  *  0.33.0 2026-12-23  D.Candela  Accesso creato insieme al socio; anno di associazione già compilato.
  *  0.37.0 2026-12-28  D.Candela  Contatto di emergenza.
+ *  0.40.0 2026-12-28  D.Candela  Data di ammissione e di cessazione, o solo l'anno.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
 
 $id = isset($_GET['id']) && ctype_digit((string) $_GET['id']) ? (int) $_GET['id'] : null;
-$campi = ['codice_socio' => '', 'nome' => '', 'cognome' => '', 'anno_di_associazione' => '', 'attivo' => '1', 'id_tipologia' => '', 'forza_cf' => '']
+$campi = ['codice_socio' => '', 'nome' => '', 'cognome' => '', 'anno_di_associazione' => '', 'attivo' => '1', 'cessato_il' => '', 'id_tipologia' => '', 'forza_cf' => '']
        + array_fill_keys(Soci::CAMPI_RISERVATI, '');
 $errore = '';
 
@@ -42,10 +43,15 @@ if ($id !== null) {
         $campi[$c] = (string) ($socio[$c] ?? $ris[$c] ?? '');
     }
     $campi['forza_cf'] = '';
+    $campi['anno_di_associazione'] = Soci::quando($socio['data_associazione'], $socio['anno_di_associazione']);
+    if (!$socio['attivo']) {
+        $ultimo = array_slice(Soci::periodi($id), -1)[0] ?? null;
+        $campi['cessato_il'] = Soci::quando($ultimo['data_fine'] ?? null, $ultimo['anno_fine'] ?? null);
+    }
 } else {
     $campi['codice_socio'] = Soci::prossimoCodice();
     $campi['id_tipologia'] = (string) Associazione::tipologiaDiSerie();
-    $campi['anno_di_associazione'] = date('Y');
+    $campi['anno_di_associazione'] = date('d/m/Y');
     $campi += ['accesso' => '', 'ruolo' => 'utente'];
 }
 $creato = null;   // socio con accesso appena creati: la password si mostra qui, una volta sola
@@ -114,10 +120,10 @@ if ($creato !== null): ?>
       <select class="form-select" id="id_tipologia" name="id_tipologia">
         <?php foreach (Associazione::tipologie() as $t): ?><option value="<?= (int) $t['id_tipologia'] ?>"<?= (string) $t['id_tipologia'] === $campi['id_tipologia'] ? ' selected' : '' ?>><?= Testo::esc($t['nome']) ?></option><?php endforeach; ?>
       </select><div class="form-text">Decide la quota annuale.</div></div>
-    <div class="col-sm-3"><label class="form-label" for="anno">Anno di associazione</label>
-      <input class="form-control" id="anno" name="anno_di_associazione" inputmode="numeric" placeholder="Es. 2015"
-             value="<?= $v('anno_di_associazione') ?>"></div>
-    <div class="col-sm-6">
+    <div class="col-sm-3"><label class="form-label" for="anno">Associato dal</label>
+      <input class="form-control" id="anno" name="anno_di_associazione" maxlength="10" placeholder="12/03/2015"
+             value="<?= $v('anno_di_associazione') ?>"><div class="form-text">Se il giorno non si sa, basta l'anno.</div></div>
+    <div class="<?= $id === null ? 'col-sm-6' : 'col-sm-3' ?>">
       <span class="form-label d-block">Attivo</span>
       <div class="btn-group" role="group" aria-label="Attivo">
         <input type="radio" class="btn-check" name="attivo" id="attivo-si" value="1"<?= $campi['attivo'] !== '' && $campi['attivo'] !== '0' ? ' checked' : '' ?>>
@@ -126,11 +132,16 @@ if ($creato !== null): ?>
         <label class="btn btn-outline-secondary" for="attivo-no">No</label>
       </div>
       <?php if ($id === null): ?>
-      <div class="form-text">Senza anno di associazione il socio viene creato non attivo e senza periodo di attività.</div>
+      <div class="form-text">Senza data o anno di associazione il socio viene creato non attivo e senza periodo di attività.</div>
       <?php else: ?>
-      <div class="form-text">Cambiare «Attivo» apre o chiude da sé il periodo di attività di quest'anno.</div>
+      <div class="form-text">Apre o chiude da sé il periodo di attività.</div>
       <?php endif; ?>
     </div>
+    <?php if ($id !== null): ?>
+    <div class="col-sm-3"><label class="form-label" for="cessato">Cessato il</label>
+      <input class="form-control" id="cessato" name="cessato_il" maxlength="10" placeholder="12/03/2015" value="<?= $v('cessato_il') ?>">
+      <div class="form-text">Solo con «Attivo» su No. Vuoto = oggi.</div></div>
+    <?php endif; ?>
   </div>
   <hr>
   <p class="small text-body-secondary mb-2"><i class="bi bi-lock" aria-hidden="true"></i> Dati riservati: li vedono solo il socio e gli amministratori, salvo dove è scritto.</p>

@@ -17,7 +17,7 @@ declare(strict_types=1);
  *                    $db     PDO sul database del sito
  *                  I dati passano dall'applicazione (via HTTP) dove contano
  *                  le regole: ricevute, rimborsi, iscrizioni, documenti.
- *  Versione .....: 0.37.0
+ *  Versione .....: 0.40.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -28,6 +28,7 @@ declare(strict_types=1);
  *  0.29.0 2026-12-23  D.Candela  Tipologia a tutti i soci; una quota ancora da incassare.
  *  0.36.0 2026-12-28  D.Candela  Un'uscita con orari, posti e iscritti.
  *  0.37.0 2026-12-28  D.Candela  Contatto di emergenza e scheda di sicurezza.
+ *  0.40.0 2026-12-28  D.Candela  Date di ammissione e cessazione, con i periodi di attività.
  * ============================================================================
  */
 defined('GIC_DEMO') or exit;
@@ -42,6 +43,10 @@ $db->exec("INSERT INTO soci (id_socio, nome, cognome, anno_di_associazione, atti
   (1, 'Marco', 'Ferri', 1998, 1), (2, 'Anna', 'Bianchi', 2010, 1), (3, 'Luca', 'Verdi', 2015, 1),
   (4, 'Giulia', 'Neri', 2019, 1), (5, 'Paolo', 'Galli', 2005, 1), (6, 'Sara', 'Conti', 2022, 1),
   (7, 'Elena', 'Moretti', 2024, 1), (8, 'Franco', 'Rinaldi', 1985, 0)");
+foreach ([1 => '1998-02-14', 2 => '2010-04-09', 3 => '2015-11-20', 4 => '2019-10-03', 5 => '2005-01-28', 6 => '2022-12-02', 7 => '2024-11-15', 8 => '1985-05-04'] as $idS => $dal) {
+    $db->exec("UPDATE soci SET data_associazione = '$dal' WHERE id_socio = $idS");
+    $db->exec("INSERT INTO soci_periodi_attivita (id_socio, anno_inizio, data_inizio, anno_fine, data_fine) VALUES ($idS, YEAR('$dal'), '$dal', " . ($idS === 8 ? "2012, '2012-12-31'" : 'NULL, NULL') . ')');
+}
 $db->exec("INSERT INTO soci_riservati (id_socio, email, numero_telefono) VALUES
   (1, 'marco.ferri@example.org', '333 0000001'), (2, 'anna.bianchi@example.org', '333 0000002'), (3, 'luca.verdi@example.org', NULL),
   (4, 'giulia.neri@example.org', NULL), (5, 'paolo.galli@example.org', NULL), (6, 'sara.conti@example.org', NULL)");

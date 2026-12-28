@@ -1,5 +1,16 @@
 # Cronologia
 
+## 0.40.0 — 2026-12-28
+
+- **Data precisa di ammissione e cessazione** nel libro degli associati, nella
+  scheda del socio e nei periodi di attività. Nello stesso campo si scrive
+  «12/03/2015» o, se il giorno non si sa, solo «2015».
+- Un socio nuovo è ammesso oggi, uno segnato non attivo cessa oggi, salvo
+  indicare un'altra data. Chi esce e rientra conserva tutte le sue date.
+- Sopra il libro soci, solo a schermo, c'è l'elenco di chi ha ancora
+  soltanto l'anno, con il collegamento alla scheda.
+- Database: `database/019_date_socio.sql`, si applica da sé.
+
 ## 0.39.0 — 2026-12-28
 
 - **Certificato medico nella scheda del socio**: la scadenza la scrive un

@@ -17,7 +17,7 @@ declare(strict_types=1);
  *                  nell'originale le teneva insieme il trigger, qui la
  *                  transazione, così un errore a metà non lascia un socio
  *                  attivo senza periodo aperto.
- *  Versione .....: 0.39.0
+ *  Versione .....: 0.40.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -32,6 +32,7 @@ declare(strict_types=1);
  *  0.28.0 2026-12-23  D.Candela  Tipologia di socio.
  *  0.37.0 2026-12-28  D.Candela  Contatto di emergenza tra i dati riservati.
  *  0.39.0 2026-12-28  D.Candela  Certificato medico nella scheda (R-CER-1…3).
+ *  0.40.0 2026-12-28  D.Candela  Date precise di ammissione e cessazione (R-SOCI-9, R-SOCI-10).
  * ============================================================================
  */
 
@@ -155,7 +156,7 @@ final class Soci
             throw new AuthEccezione('La pagina dei soci è riservata agli amministratori.');
         }
         return Db::riga(
-            'SELECT s.id_socio, s.codice_socio, s.nome, s.cognome, s.label_socio, s.anno_di_associazione, s.attivo, s.id_tipologia, t.nome AS tipologia,
+            'SELECT s.id_socio, s.codice_socio, s.nome, s.cognome, s.label_socio, s.anno_di_associazione, s.data_associazione, s.attivo, s.id_tipologia, t.nome AS tipologia,
                     u.ruolo, m.attivo AS magazziniere_attivo
                FROM soci s
                LEFT JOIN utenti u ON u.id_socio = s.id_socio
@@ -242,9 +243,17 @@ final class Soci
         return implode(', ', array_filter([Csv::data($r['data_di_nascita'] ?? null), trim($luogo)]));
     }
 
+    /** Il giorno, se si sa; altrimenti l'anno; altrimenti niente. */
+    public static function quando(?string $data, mixed $anno): string
+    {
+        return $data !== null && $data !== '' ? Csv::data($data) : (string) ($anno ?? '');
+    }
+
     /**
-     * R-STA-4: il libro degli associati, nell'ordine del codice socio. Le
-     * date sono anni, perché il gestionale tiene i periodi di attività per anno.
+     * R-STA-4: il libro degli associati, nell'ordine del codice socio.
+     * «ammesso» e «cessato» hanno il giorno dove si conosce, sennò l'anno;
+     * «periodi» c'è solo per chi è uscito e rientrato; «impreciso» segna chi
+     * ha una data ancora da completare.
      *
      * @return list<array<string,mixed>>
      */
@@ -252,15 +261,25 @@ final class Soci
     {
         Permessi::esigiAdmin();
         $dove = ['attivi' => 'WHERE s.attivo = 1', 'non-attivi' => 'WHERE s.attivo = 0'][$stato] ?? '';
-        return Db::righe("SELECT s.id_socio, s.codice_socio, s.nome, s.cognome, s.attivo, t.nome AS tipologia, r.data_di_nascita, r.luogo_nascita, r.provincia_nascita,
-                                 r.codice_fiscale, r.indirizzo, r.cap, r.comune, r.provincia, COALESCE(s.anno_di_associazione, MIN(p.anno_inizio)) AS ammesso,
-                                 CASE WHEN s.attivo = 0 THEN MAX(p.anno_fine) END AS cessato,
-                                 GROUP_CONCAT(CONCAT(p.anno_inizio, '–', COALESCE(p.anno_fine, '')) ORDER BY p.anno_inizio SEPARATOR ', ') AS periodi, COUNT(p.id_periodo) AS n_periodi
-                            FROM soci s LEFT JOIN soci_riservati r ON r.id_socio = s.id_socio LEFT JOIN tipologie_socio t ON t.id_tipologia = s.id_tipologia
-                            LEFT JOIN soci_periodi_attivita p ON p.id_socio = s.id_socio $dove
-                           GROUP BY s.id_socio, s.codice_socio, s.nome, s.cognome, s.attivo, s.anno_di_associazione, t.nome, r.data_di_nascita, r.luogo_nascita, r.provincia_nascita,
-                                    r.codice_fiscale, r.indirizzo, r.cap, r.comune, r.provincia
-                           ORDER BY s.codice_socio IS NULL, CHAR_LENGTH(s.codice_socio), s.codice_socio, s.cognome, s.nome");
+        $soci = Db::righe("SELECT s.id_socio, s.codice_socio, s.nome, s.cognome, s.attivo, s.anno_di_associazione, s.data_associazione, t.nome AS tipologia, r.data_di_nascita, r.luogo_nascita,
+                                  r.provincia_nascita, r.codice_fiscale, r.indirizzo, r.cap, r.comune, r.provincia
+                             FROM soci s LEFT JOIN soci_riservati r ON r.id_socio = s.id_socio LEFT JOIN tipologie_socio t ON t.id_tipologia = s.id_tipologia $dove
+                            ORDER BY s.codice_socio IS NULL, CHAR_LENGTH(s.codice_socio), s.codice_socio, s.cognome, s.nome");
+        $periodi = [];
+        foreach (Db::righe('SELECT * FROM soci_periodi_attivita ORDER BY id_socio, anno_inizio, data_inizio') as $p) {
+            $periodi[$p['id_socio']][] = $p;
+        }
+        foreach ($soci as &$s) {
+            $suoi = $periodi[$s['id_socio']] ?? [];
+            $primo = $suoi[0] ?? null;
+            $ultimo = $s['attivo'] || $suoi === [] ? null : $suoi[count($suoi) - 1];
+            $s['ammesso'] = $s['anno_di_associazione'] !== null ? self::quando($s['data_associazione'], $s['anno_di_associazione']) : self::quando($primo['data_inizio'] ?? null, $primo['anno_inizio'] ?? null);
+            $s['cessato'] = self::quando($ultimo['data_fine'] ?? null, $ultimo['anno_fine'] ?? null);
+            $s['periodi'] = count($suoi) < 2 ? [] : array_map(static fn(array $p): string => self::quando($p['data_inizio'], $p['anno_inizio']) . ' – ' . self::quando($p['data_fine'], $p['anno_fine']), $suoi);
+            $s['impreciso'] = strlen($s['ammesso']) < 10 || (!$s['attivo'] && strlen($s['cessato']) < 10);
+        }
+        unset($s);
+        return $soci;
     }
 
     /** Quanti soci attivi non hanno un certificato in corso di validità. */
@@ -276,7 +295,7 @@ final class Soci
     {
         Permessi::esigiAccesso();
         return Db::righe(
-            'SELECT id_periodo, anno_inizio, anno_fine, provvisorio FROM soci_periodi_attivita
+            'SELECT id_periodo, anno_inizio, anno_fine, data_inizio, data_fine, provvisorio FROM soci_periodi_attivita
               WHERE id_socio = ? ORDER BY anno_inizio',
             [$idSocio]
         );
@@ -404,7 +423,11 @@ final class Soci
         if (mb_strlen($nome) > 100 || mb_strlen($cognome) > 100) {
             throw new RegolaEccezione('Nome e cognome non possono superare i 100 caratteri.');
         }
-        $anno = self::annoFacoltativo($dati['anno_di_associazione'] ?? '', "L'anno di associazione");
+        [$anno, $ammesso] = self::annoOData($dati['anno_di_associazione'] ?? '', 'Associato dal');
+        $cessato = self::annoOData($dati['cessato_il'] ?? '', 'Cessato il');
+        if (($cessato[0] ?? 0) > (int) date('Y')) {
+            throw new RegolaEccezione('«Cessato il»: l\'anno è nel futuro.');
+        }
         $attivo = !empty($dati['attivo']);
         $codice = self::validaCodice($dati['codice_socio'] ?? '');
         $riservati = self::validaRiservati($dati, $cognome, $nome, $idSocio);
@@ -415,19 +438,19 @@ final class Soci
         }
 
         try {
-            return Db::transazione(static function () use ($idSocio, $nome, $cognome, $anno, $attivo, $riservati, $codice, $tipologia): int {
+            return Db::transazione(static function () use ($idSocio, $nome, $cognome, $anno, $ammesso, $cessato, $attivo, $riservati, $codice, $tipologia): int {
                 if ($idSocio === null) {
                     // R-SOCI-1: senza anno di associazione nasce non attivo.
                     if ($anno === null) {
                         $attivo = false;
                     }
-                    Db::esegui('INSERT INTO soci (codice_socio, nome, cognome, anno_di_associazione, attivo, id_tipologia) VALUES (?, ?, ?, ?, ?, ?)',
-                        [$codice, $nome, $cognome, $anno, (int) $attivo, $tipologia]);
+                    Db::esegui('INSERT INTO soci (codice_socio, nome, cognome, anno_di_associazione, data_associazione, attivo, id_tipologia) VALUES (?, ?, ?, ?, ?, ?, ?)',
+                        [$codice, $nome, $cognome, $anno, $ammesso, (int) $attivo, $tipologia]);
                     $id = (int) Db::pdo()->lastInsertId();
                     // R-SOCI-2, inserimento: un attivo con anno ha un periodo aperto da quell'anno.
                     if ($attivo && $anno !== null) {
-                        Db::esegui('INSERT INTO soci_periodi_attivita (id_socio, anno_inizio) VALUES (?, ?)',
-                            [$id, max($anno, self::ANNO_MINIMO)]);
+                        Db::esegui('INSERT INTO soci_periodi_attivita (id_socio, anno_inizio, data_inizio) VALUES (?, ?, ?)',
+                            [$id, $anno, $ammesso]);
                     }
                 } else {
                     $prima = Db::riga('SELECT attivo, anno_di_associazione FROM soci WHERE id_socio = ? FOR UPDATE', [$idSocio]);
@@ -441,10 +464,23 @@ final class Soci
                             throw new RegolaEccezione("L'anno di associazione ($anno) è posteriore al primo anno di attività ($primo): correggi prima i periodi di attività.");
                         }
                     }
-                    Db::esegui('UPDATE soci SET codice_socio = ?, nome = ?, cognome = ?, anno_di_associazione = ?, attivo = ?, id_tipologia = COALESCE(?, id_tipologia) WHERE id_socio = ?',
-                        [$codice, $nome, $cognome, $anno, (int) $attivo, $tipologia, $idSocio]);
+                    Db::esegui('UPDATE soci SET codice_socio = ?, nome = ?, cognome = ?, anno_di_associazione = ?, data_associazione = ?, attivo = ?, id_tipologia = COALESCE(?, id_tipologia) WHERE id_socio = ?',
+                        [$codice, $nome, $cognome, $anno, $ammesso, (int) $attivo, $tipologia, $idSocio]);
+                    // R-SOCI-9: la data di ammissione è anche l'inizio del primo periodo.
+                    if ($anno !== null) {
+                        $fine = Db::valore('SELECT data_fine FROM soci_periodi_attivita WHERE id_socio = ? AND anno_inizio = ? ORDER BY id_periodo LIMIT 1', [$idSocio, $anno]);
+                        if ($ammesso !== null && $fine !== null && $fine < $ammesso) {
+                            throw new RegolaEccezione('La data di ammissione viene dopo la cessazione (' . Csv::data($fine) . ').');
+                        }
+                        Db::esegui('UPDATE soci_periodi_attivita SET data_inizio = ? WHERE id_socio = ? AND anno_inizio = ? ORDER BY id_periodo LIMIT 1', [$ammesso, $idSocio, $anno]);
+                    }
+                    if ($attivo && $prima['attivo'] && $cessato[0] !== null) {
+                        throw new RegolaEccezione('Hai scritto la data di cessazione ma il socio è ancora attivo: metti «Attivo» su No.');
+                    }
                     if ($attivo !== (bool) $prima['attivo']) {
-                        self::cambiaStato($idSocio, $attivo);
+                        self::cambiaStato($idSocio, $attivo, $cessato[0] !== null ? $cessato : null);
+                    } elseif (!$attivo && $cessato[0] !== null) {
+                        self::chiudi($idSocio, $cessato);
                     }
                     $id = $idSocio;
                 }
@@ -559,15 +595,15 @@ final class Soci
     public static function salvaPeriodo(int $idSocio, ?int $idPeriodo, string $inizio, string $fine): void
     {
         Permessi::esigiAdmin();
-        $a = self::annoFacoltativo($inizio, "L'anno di inizio");
+        [$a, $dal] = self::annoOData($inizio, 'Dal');
         if ($a === null) {
-            throw new RegolaEccezione("L'anno di inizio è obbligatorio.");
+            throw new RegolaEccezione('L\'inizio del periodo è obbligatorio: la data, o almeno l\'anno.');
         }
-        $b = self::annoFacoltativo($fine, "L'anno di fine");
-        if ($b !== null && $b < $a) {
-            throw new RegolaEccezione("L'anno di fine non può precedere quello di inizio.");
+        [$b, $al] = self::annoOData($fine, 'Al');
+        if ($b !== null && ($b < $a || ($dal !== null && $al !== null && $al < $dal))) {
+            throw new RegolaEccezione('La fine del periodo non può precedere l\'inizio.');
         }
-        Db::transazione(static function () use ($idSocio, $idPeriodo, $a, $b): void {
+        Db::transazione(static function () use ($idSocio, $idPeriodo, $a, $b, $dal, $al): void {
             $assoc = Db::riga('SELECT anno_di_associazione FROM soci WHERE id_socio = ? FOR UPDATE', [$idSocio]);
             if ($assoc === null) {
                 throw new RegolaEccezione('Socio non trovato.');
@@ -586,14 +622,16 @@ final class Soci
                 }
             }
             if ($idPeriodo === null) {
-                Db::esegui('INSERT INTO soci_periodi_attivita (id_socio, anno_inizio, anno_fine) VALUES (?, ?, ?)', [$idSocio, $a, $b]);
+                Db::esegui('INSERT INTO soci_periodi_attivita (id_socio, anno_inizio, anno_fine, data_inizio, data_fine) VALUES (?, ?, ?, ?, ?)', [$idSocio, $a, $b, $dal, $al]);
             } else {
-                $n = Db::esegui('UPDATE soci_periodi_attivita SET anno_inizio = ?, anno_fine = ?, provvisorio = 0
-                                  WHERE id_periodo = ? AND id_socio = ?', [$a, $b, $idPeriodo, $idSocio])->rowCount();
+                $n = Db::esegui('UPDATE soci_periodi_attivita SET anno_inizio = ?, anno_fine = ?, data_inizio = ?, data_fine = ?, provvisorio = 0
+                                  WHERE id_periodo = ? AND id_socio = ?', [$a, $b, $dal, $al, $idPeriodo, $idSocio])->rowCount();
                 if ($n === 0 && Db::valore('SELECT 1 FROM soci_periodi_attivita WHERE id_periodo = ? AND id_socio = ?', [$idPeriodo, $idSocio]) === null) {
                     throw new RegolaEccezione('Periodo non trovato.');
                 }
             }
+            // R-SOCI-9, dall'altra parte: il primo periodo porta la data di ammissione.
+            Db::esegui('UPDATE soci SET data_associazione = ? WHERE id_socio = ? AND anno_di_associazione = ?', [$dal, $idSocio, $a]);
         });
     }
 
@@ -609,7 +647,7 @@ final class Soci
      * R-SOCI-2 (cambio di stato) e R-SOCI-5. Da chiamare dentro la
      * transazione, dopo aver scritto il nuovo valore di «attivo».
      */
-    private static function cambiaStato(int $idSocio, bool $attivo): void
+    private static function cambiaStato(int $idSocio, bool $attivo, ?array $cessato = null): void
     {
         $anno = (int) date('Y');
         if ($attivo) {
@@ -625,35 +663,84 @@ final class Soci
                 [$idSocio, $anno]
             );
             if ($chiusoQuestAnno !== null) {
-                Db::esegui('UPDATE soci_periodi_attivita SET anno_fine = NULL WHERE id_periodo = ?', [$chiusoQuestAnno]);
+                Db::esegui('UPDATE soci_periodi_attivita SET anno_fine = NULL, data_fine = NULL WHERE id_periodo = ?', [$chiusoQuestAnno]);
             } else {
-                Db::esegui('INSERT INTO soci_periodi_attivita (id_socio, anno_inizio) VALUES (?, ?)', [$idSocio, $anno]);
+                Db::esegui('INSERT INTO soci_periodi_attivita (id_socio, anno_inizio, data_inizio) VALUES (?, ?, CURDATE())', [$idSocio, $anno]);
             }
         } else {
-            Db::esegui('UPDATE soci_periodi_attivita SET anno_fine = GREATEST(anno_inizio, ?) WHERE id_socio = ? AND anno_fine IS NULL',
-                [$anno, $idSocio]);
+            if ($cessato !== null) {
+                self::chiudi($idSocio, $cessato);
+            } else {
+                // Senza indicazioni cessa oggi. (Un periodo che comincia l'anno prossimo si chiude in quell'anno.)
+                Db::esegui('UPDATE soci_periodi_attivita SET data_fine = IF(anno_inizio > ?, NULL, CURDATE()), anno_fine = GREATEST(anno_inizio, ?) WHERE id_socio = ? AND anno_fine IS NULL',
+                    [$anno, $anno, $idSocio]);
+            }
             // R-SOCI-5
             Db::esegui('UPDATE magazzinieri SET attivo = 0 WHERE id_socio = ? AND attivo = 1', [$idSocio]);
+        }
+    }
+
+
+    /**
+     * R-SOCI-10: la cessazione chiude il periodo in corso o, se il socio è già
+     * cessato, corregge l'ultimo. Senza periodi se ne crea uno dall'ammissione.
+     *
+     * @param array{0:?int,1:?string} $cessato
+     */
+    private static function chiudi(int $idSocio, array $cessato): void
+    {
+        [$anno, $giorno] = $cessato;
+        $p = Db::riga('SELECT * FROM soci_periodi_attivita WHERE id_socio = ? ORDER BY anno_fine IS NULL DESC, anno_inizio DESC LIMIT 1', [$idSocio]);
+        if ($p === null) {
+            $s = Db::riga('SELECT anno_di_associazione, data_associazione FROM soci WHERE id_socio = ?', [$idSocio]);
+            if ($s['anno_di_associazione'] === null) {
+                throw new RegolaEccezione('Per scrivere la cessazione serve anche da quando era socio.');
+            }
+            $p = ['id_periodo' => null, 'anno_inizio' => $s['anno_di_associazione'], 'data_inizio' => $s['data_associazione']];
+        }
+        if ($anno < (int) $p['anno_inizio'] || ($giorno !== null && $p['data_inizio'] !== null && $giorno < $p['data_inizio'])) {
+            throw new RegolaEccezione('La cessazione non può precedere l\'inizio del periodo (' . self::quando($p['data_inizio'], $p['anno_inizio']) . ').');
+        }
+        if ($p['id_periodo'] === null) {
+            Db::esegui('INSERT INTO soci_periodi_attivita (id_socio, anno_inizio, data_inizio, anno_fine, data_fine) VALUES (?, ?, ?, ?, ?)', [$idSocio, $p['anno_inizio'], $p['data_inizio'], $anno, $giorno]);
+        } else {
+            Db::esegui('UPDATE soci_periodi_attivita SET anno_fine = ?, data_fine = ? WHERE id_periodo = ?', [$anno, $giorno, $p['id_periodo']]);
         }
     }
 
     /** @return array<int,array<string,mixed>> */
     private static function periodiGrezzi(int $idSocio): array
     {
-        return Db::righe('SELECT id_periodo, anno_inizio, anno_fine FROM soci_periodi_attivita WHERE id_socio = ?', [$idSocio]);
+        return Db::righe('SELECT id_periodo, anno_inizio, anno_fine, data_inizio, data_fine FROM soci_periodi_attivita WHERE id_socio = ?', [$idSocio]);
     }
 
-    /** @throws RegolaEccezione */
-    private static function annoFacoltativo(mixed $valore, string $cosa): ?int
+    /**
+     * «12/03/2015» o solo «2015»: di molti soci di vecchia data il giorno non
+     * si sa più, e non deve impedire di registrarli.
+     *
+     * @return array{0:?int,1:?string} anno e, se c'è, giorno
+     */
+    private static function annoOData(mixed $valore, string $campo): array
     {
         $t = trim((string) $valore);
         if ($t === '') {
-            return null;
+            return [null, null];
         }
-        if (!ctype_digit($t) || (int) $t < self::ANNO_MINIMO || (int) $t > 9999) {
-            throw new RegolaEccezione("$cosa deve essere un intero di almeno " . self::ANNO_MINIMO . '.');
+        $anno = ctype_digit($t) ? (int) $t : 0;
+        $giorno = null;
+        if (preg_match('/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/', $t, $m) || preg_match('/^(?<a>\d{4})-(?<m>\d{2})-(?<g>\d{2})$/', $t, $m)) {
+            [$g, $mese, $a] = isset($m['a']) ? [(int) $m['g'], (int) $m['m'], (int) $m['a']] : [(int) $m[1], (int) $m[2], (int) $m[3]];
+            if (checkdate($mese, $g, $a)) {
+                [$anno, $giorno] = [$a, sprintf('%04d-%02d-%02d', $a, $mese, $g)];
+            }
         }
-        return (int) $t;
+        if ($anno < self::ANNO_MINIMO || $anno > 9999) {
+            throw new RegolaEccezione("«{$campo}»: scrivi la data (per esempio 12/03/2015) o almeno l'anno, dal " . self::ANNO_MINIMO . ' in poi.');
+        }
+        if ($giorno !== null && $giorno > date('Y-m-d')) {
+            throw new RegolaEccezione("«{$campo}»: la data è nel futuro.");
+        }
+        return [$anno, $giorno];
     }
 
     /** Codice socio: libero, corto, unico (l'unicità la garantisce l'indice). */

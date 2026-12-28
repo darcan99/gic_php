@@ -1645,7 +1645,18 @@ Prove: `prova-tesoriere.php` (36 verifiche).
 - **R-STA-1…4**: `Stampa.php` scrive testata, tabelle, firme e piè di pagina;
   le pagine `*-stampa.php` mettono solo i dati, letti dalle stesse classi
   della pagina a schermo, che decidono i permessi.
-- Il libro degli associati riporta gli anni di ammissione e cessazione, non i
-  giorni: il gestionale tiene i periodi di attività per anno.
 - Numero di pagina e data a piè di foglio usano i riquadri di margine CSS:
   funzionano con Chrome ed Edge recenti; dove mancano, il resto non cambia.
+
+## 45. Date di ammissione e cessazione (0.40.0)
+
+- Il giorno sta accanto all'anno (`soci.data_associazione`,
+  `soci_periodi_attivita.data_inizio` e `data_fine`): l'anno resta la base di
+  quote e statistiche, e chi ha solo quello non va corretto per forza. Un
+  vincolo impedisce che giorno e anno si contraddicano.
+- **R-SOCI-9**: la data di ammissione è anche l'inizio del primo periodo, da
+  qualunque delle due parti la si scriva.
+- **R-SOCI-10**: la cessazione chiude il periodo in corso; a socio già cessato
+  corregge l'ultimo; se manca la data, vale oggi.
+- **Limite noto**: chi cessa e rientra nello stesso anno riapre il periodo di
+  quell'anno, come prima, e la cessazione intermedia non resta.

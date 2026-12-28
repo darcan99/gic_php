@@ -6,12 +6,13 @@ declare(strict_types=1);
  * ============================================================================
  *  File .........: prove/prova-stampe.php
  *  Descrizione ..: Prova delle stampe (R-STA-1…4) e del certificato medico (R-CER-1…3), sui dati della demo.
- *  Versione .....: 0.39.0
+ *  Versione .....: 0.40.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.39.0 2026-12-28  D.Candela  Prima stesura.
+ *  0.40.0 2026-12-28  D.Candela  Libro soci con le date precise.
  * ============================================================================
  */
 require __DIR__ . '/comune.php';
@@ -140,9 +141,35 @@ try {
     echo "\n[Libro soci e contabilità]\n";
     $r = $admin->get('index.php?p=soci-libro');
     verifica(substr_count($r['corpo'], '<tr>') === (int) $uno('SELECT COUNT(*) FROM soci') + 1 && strpos($r['corpo'], 'Ferri Marco') < strpos($r['corpo'], 'Bianchi Anna') && str_contains(testo($r), 'FRRMRC75D12H501L'), 'libro soci: tutti, attivi e cessati, per codice', $esito);
-    $db->exec("INSERT INTO soci_periodi_attivita (id_socio, anno_inizio, anno_fine) VALUES (8, 1985, 1999), (8, 2005, 2012)");
-    $t = testo($admin->get('index.php?p=soci-libro&stato=non-attivi'));
-    verifica(str_contains($t, '1985–1999, 2005–2012 2012') && !str_contains($t, 'Bianchi Anna 15/'), 'chi è uscito e rientrato: tutti i periodi, e l\'anno in cui ha cessato', $esito, mb_substr($t, -500));
+    verifica(str_contains(testo($r), 'Giovane 02/12/2022') && preg_match('/Rinaldi Franco .*04\/05\/1985 31\/12\/2012/', testo($r)) === 1 && !str_contains($r['corpo'], 'da-completare'), 'giorno di ammissione e di cessazione; niente da completare', $esito);
+    $libro = static fn(): string => testo($admin->get('index.php?p=soci-libro'));
+    $per = static fn(int $s): string => (string) $db->query("SELECT GROUP_CONCAT(CONCAT_WS('/', anno_inizio, COALESCE(data_inizio, '-'), COALESCE(anno_fine, '-'), COALESCE(data_fine, '-')) ORDER BY anno_inizio SEPARATOR ' ') FROM soci_periodi_attivita WHERE id_socio = $s")->fetchColumn();
+    $salva = static function (int $s, array $d) use ($admin): string {
+        $campi = modulo($admin->get("index.php?p=socio-modulo&id=$s"), 'cessato_il');
+        $r = $admin->post("index.php?p=socio-modulo&id=$s", $d + $campi);
+        return $r['stato'] === 302 ? '' : (errore($r) ?: 'stato ' . $r['stato']);
+    };
+    $e = $salva(3, ['anno_di_associazione' => '2015']);
+    verifica($e === '' && $per(3) === '2015/-/-/-' && str_contains($libro(), 'Ordinario 2015') && str_contains($libro(), 'A 1 socio manca il giorno'), 'del giorno non si è sicuri: resta l\'anno, e il libro lo segnala', $esito, $e . ' ' . $per(3));
+    $e = $salva(3, ['anno_di_associazione' => '20/11/2015']);
+    verifica($e === '' && $per(3) === '2015/2015-11-20/-/-' && $uno('SELECT data_associazione FROM soci WHERE id_socio = 3') === '2015-11-20', 'scritto nella scheda, vale anche per il primo periodo', $esito, $e . ' ' . $per(3));
+    $r = $admin->post('index.php?p=socio&id=3', ['azione' => 'periodo', 'id_periodo' => (string) $uno('SELECT id_periodo FROM soci_periodi_attivita WHERE id_socio = 3'), 'anno_inizio' => '21/11/2015', 'anno_fine' => '']);
+    verifica($r['stato'] === 302 && $uno('SELECT data_associazione FROM soci WHERE id_socio = 3') === '2015-11-21', '...e al contrario, corretto nel periodo', $esito, errore($r));
+    $domani = date('d/m/Y', strtotime('+1 day'));
+    $e = [$salva(3, ['anno_di_associazione' => '31/02/2015']), $salva(3, ['anno_di_associazione' => $domani]), $salva(3, ['cessato_il' => '01/06/2020']), $salva(3, ['attivo' => '0', 'cessato_il' => '01/06/2014'])];
+    verifica(str_contains($e[0], '12/03/2015') && str_contains($e[1], 'futuro') && str_contains($e[2], 'ancora attivo') && str_contains($e[3], 'non può precedere') && $per(3) === '2015/2015-11-21/-/-', 'giorno inesistente, futuro, cessazione di un attivo o prima dell\'ammissione: respinti', $esito, json_encode($e, JSON_UNESCAPED_UNICODE) . $per(3));
+    $e = $salva(3, ['attivo' => '0', 'cessato_il' => '30/06/2020']);
+    verifica($e === '' && $per(3) === '2015/2015-11-21/2020/2020-06-30' && str_contains($libro(), '21/11/2015 30/06/2020'), 'cessato con la sua data: è nel libro', $esito, $e . ' ' . $per(3));
+    $e = $salva(3, ['cessato_il' => '01/07/2020']);
+    verifica($e === '' && $per(3) === '2015/2015-11-21/2020/2020-07-01', 'la data di cessazione si corregge dalla scheda', $esito, $e . ' ' . $per(3));
+    $e = $salva(3, ['attivo' => '1']);
+    $oggi = date('Y-m-d');
+    verifica($e === '' && $per(3) === "2015/2015-11-21/2020/2020-07-01 $Y/$oggi/-/-" && str_contains($libro(), '21/11/2015 – 01/07/2020 ' . date('d/m/Y') . ' –'), 'riammesso oggi: nel libro ci sono tutti e due i periodi', $esito, $e . ' ' . $per(3));
+    $admin->get('index.php?p=socio&id=5');
+    $r = $admin->post('index.php?p=socio&id=5', ['azione' => 'non-attivo']);
+    verifica($r['stato'] === 302 && $per(5) === "2005/2005-01-28/$Y/$oggi", 'segnato non attivo senza altro: cessa oggi', $esito, $per(5));
+    $e = $salva(5, ['attivo' => '1']);
+    verifica($e === '' && $per(5) === '2005/2005-01-28/-/-', 'segnato per sbaglio e riattivato: tutto come prima', $esito, $e . ' ' . $per(5));
     $r = $admin->get('index.php?p=elenco-stampa&cosa=prima-nota');
     preg_match_all('/<td class="stretta">(\d\d)\/(\d\d)\/(\d{4})/', $r['corpo'], $m, PREG_SET_ORDER);
     $date = array_map(static fn(array $x): string => "$x[3]-$x[2]-$x[1]", $m);

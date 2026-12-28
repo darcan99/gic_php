@@ -15,7 +15,7 @@ declare(strict_types=1);
  *
  *                  Uso:
  *                    php prove/prova-soci.php RADICE_WEB URL_RADICE DB_HOST DB_PORTA DB_UTENTE [DB_PASSWORD]
- *  Versione .....: 0.33.0
+ *  Versione .....: 0.40.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -24,6 +24,7 @@ declare(strict_types=1);
  *  0.15.0 2026-12-17  D.Candela  Il CSV dei soci ha il codice socio e, per gli admin, codice fiscale e residenza.
  *  0.25.0 2026-12-23  D.Candela  Frecce della scheda e CSV delle attività del socio.
  *  0.33.0 2026-12-23  D.Candela  Socio nuovo con il suo accesso.
+ *  0.40.0 2026-12-28  D.Candela  Data precisa di ammissione e cessazione.
  * ============================================================================
  */
 
@@ -86,7 +87,7 @@ try {
     $r = $admin->post('index.php?p=socio-modulo', ['cognome' => '  '] + $rossi);
     verifica(str_contains(testo($r), 'Il cognome è obbligatorio'), 'cognome di soli spazi: rifiutato', $esito);
     $r = $admin->post('index.php?p=socio-modulo', ['anno_di_associazione' => '1949'] + $rossi);
-    verifica(str_contains(testo($r), 'almeno 1950'), 'anno di associazione 1949: rifiutato', $esito);
+    verifica(str_contains(testo($r), 'dal 1950 in poi'), 'anno di associazione 1949: rifiutato', $esito);
     $r = $admin->post('index.php?p=socio-modulo', ['email' => 'non-email'] + $rossi);
     verifica(str_contains(testo($r), 'email non è valida'), 'email non valida: rifiutata', $esito);
     $r = $admin->post('index.php?p=socio-modulo', ['data_di_nascita' => '1980-02-30'] + $rossi);
@@ -179,7 +180,7 @@ try {
     $r = $admin->post($qui, ['azione' => 'periodo', 'anno_inizio' => '2008', 'anno_fine' => '2012']);
     verifica(str_contains(testo($r), 'Si sovrappone al periodo 2001 – 2010'), 'periodo sovrapposto: rifiutato, con il periodo in conflitto', $esito);
     $r = $admin->post($qui, ['azione' => 'periodo', 'anno_inizio' => '2015', 'anno_fine' => '2012']);
-    verifica(str_contains(testo($r), 'fine non può precedere'), 'fine prima dell\'inizio: rifiutato', $esito);
+    verifica(str_contains(testo($r), 'fine del periodo non può precedere'), 'fine prima dell\'inizio: rifiutato', $esito);
     $r = $admin->post($qui, ['azione' => 'periodo', 'anno_inizio' => '2015', 'anno_fine' => '']);
     verifica(str_contains(testo($r), 'Si sovrappone al periodo ' . $anno . ' – in corso'), 'secondo periodo aperto: rifiutato (si sovrappone a quello in corso)', $esito);
     $r = $admin->post($qui, ['azione' => 'periodo', 'anno_inizio' => '2014', 'anno_fine' => '2016']);
@@ -339,7 +340,7 @@ try {
     // ------------------------------------------------------------------
     echo "\nSocio nuovo con il suo accesso\n";
     $r = $admin->get('index.php?p=socio-modulo');
-    verifica(str_contains($r['corpo'], 'name="accesso"') && preg_match('/name="anno_di_associazione"[^>]*value="' . date('Y') . '"/s', $r['corpo']) === 1, 'il modulo propone l\'accesso e l\'anno in corso', $esito);
+    verifica(str_contains($r['corpo'], 'name="accesso"') && preg_match('/name="anno_di_associazione"[^>]*value="' . preg_quote(date('d/m/Y'), '/') . '"/s', $r['corpo']) === 1, 'il modulo propone l\'accesso e l\'anno in corso', $esito);
     $zeta = ['nome' => 'Zeno', 'cognome' => 'Zeta', 'anno_di_associazione' => date('Y'), 'attivo' => '1', 'email' => 'zeno@prova.it', 'numero_telefono' => '', 'data_di_nascita' => '', 'accesso' => '1', 'ruolo' => 'utente'];
     $quanti = static fn(): string => $uno("SELECT COUNT(*) FROM soci WHERE cognome = 'Zeta'") . ':' . $uno("SELECT COUNT(*) FROM utenti WHERE email = 'zeno@prova.it'");
     $r = $admin->post('index.php?p=socio-modulo', ['email' => ''] + $zeta);

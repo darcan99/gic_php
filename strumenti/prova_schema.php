@@ -13,7 +13,7 @@ declare(strict_types=1);
  *                  Uso (mai su un database di produzione):
  *                    php strumenti/prova_schema.php HOST PORTA UTENTE [PASSWORD]
  *                  L'utente deve poter creare ed eliminare database.
- *  Versione .....: 0.39.0
+ *  Versione .....: 0.40.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -35,6 +35,7 @@ declare(strict_types=1);
  *  0.37.0 2026-12-28  D.Candela  016_sicurezza.sql.
  *  0.38.0 2026-12-28  D.Candela  017_promemoria.sql.
  *  0.39.0 2026-12-28  D.Candela  018_certificato.sql.
+ *  0.40.0 2026-12-28  D.Candela  019_date_socio.sql.
  * ============================================================================
  */
 
@@ -474,6 +475,17 @@ try {
     }
     deve_valere($pdo, 'ancora 60 tabelle; di serie non è richiesto', "SELECT CONCAT((SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()), '-', (SELECT certificato_richiesto FROM configurazione_gruppo))", '60-0', $esito);
     deve_valere($pdo, 'nessun socio nasce con una scadenza', 'SELECT COUNT(*) FROM soci_riservati WHERE certificato_scadenza IS NOT NULL', '0', $esito);
+    echo "\nDate di ammissione e cessazione (019_date_socio.sql)\n";
+    $sql = preg_replace('/^\s*--.*$/m', '', file_get_contents(__DIR__ . '/../database/019_date_socio.sql'));
+    foreach (array_filter(array_map('trim', preg_split('/;\s*\R/', $sql))) as $istruzione) {
+        $pdo->query($istruzione)->fetchAll();
+    }
+    deve_valere($pdo, 'i soci di prima restano con il solo anno', 'SELECT COUNT(*) FROM soci WHERE data_associazione IS NOT NULL', '0', $esito);
+    deve_riuscire($pdo, 'un socio con il giorno', "INSERT INTO soci (id_socio, nome, cognome, anno_di_associazione, data_associazione) VALUES (900, 'Data', 'Prova', 2015, '2015-03-12')", $esito);
+    deve_fallire($pdo, 'giorno e anno discordi', 'UPDATE soci SET anno_di_associazione = 2014 WHERE id_socio = 900', $esito);
+    deve_riuscire($pdo, 'un periodo con le date', "INSERT INTO soci_periodi_attivita (id_socio, anno_inizio, data_inizio, anno_fine, data_fine) VALUES (900, 2015, '2015-03-12', 2015, '2015-10-01')", $esito);
+    deve_fallire($pdo, 'fine prima dell\'inizio', "UPDATE soci_periodi_attivita SET data_fine = '2015-01-01' WHERE id_socio = 900", $esito);
+    deve_fallire($pdo, 'data di fine senza anno', 'UPDATE soci_periodi_attivita SET anno_fine = NULL WHERE id_socio = 900', $esito);
 } finally {
     $pdo->exec("DROP DATABASE IF EXISTS `$nomeDb`");
 }

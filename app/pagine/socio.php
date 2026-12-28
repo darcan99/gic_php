@@ -17,7 +17,7 @@ declare(strict_types=1);
  *                  Niente finestre modali: i piccoli moduli si aprono con
  *                  <details>, che funziona senza JavaScript e con la CSP
  *                  che vieta gli script nella pagina.
- *  Versione .....: 0.39.0
+ *  Versione .....: 0.40.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -32,6 +32,7 @@ declare(strict_types=1);
  *  0.28.0 2026-12-23  D.Candela  Tipologia di socio.
  *  0.37.0 2026-12-28  D.Candela  Contatto di emergenza.
  *  0.39.0 2026-12-28  D.Candela  Certificato medico; stampa della scheda.
+ *  0.40.0 2026-12-28  D.Candela  Periodi di attività con la data precisa, dove si sa.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -154,7 +155,7 @@ $e = static fn($v): string => Testo::esc($v === null ? null : (string) $v);
       <?php if ($socio['codice_socio'] !== null): ?><span class="badge text-bg-primary" data-gic="codice-socio">n. <?= $e($socio['codice_socio']) ?></span><?php endif; ?>
       <?= $socio['attivo'] ? '<span class="badge text-bg-success">attivo</span>' : '<span class="badge text-bg-secondary">non attivo</span>' ?>
       <?php if ($socio['tipologia'] !== null): ?><span class="badge text-bg-light border" data-gic="tipologia"><?= $e(mb_strtolower($socio['tipologia'])) ?></span><?php endif; ?>
-      <?php if ($socio['anno_di_associazione'] !== null): ?><span class="badge text-bg-light border">socio dal <?= (int) $socio['anno_di_associazione'] ?></span><?php endif; ?>
+      <?php if ($socio['anno_di_associazione'] !== null): ?><span class="badge text-bg-light border">socio dal <?= Soci::quando($socio['data_associazione'], $socio['anno_di_associazione']) ?></span><?php endif; ?>
       <?php if ($admin && $socio['ruolo'] !== null): ?><span class="badge text-bg-light border">utenza: <?= $e(Utenti::RUOLI[$socio['ruolo']] ?? $socio['ruolo']) ?></span><?php endif; ?>
       <?php if ($admin && $socio['magazziniere_attivo'] !== null): ?><span class="badge text-bg-light border">magazziniere<?= $socio['magazziniere_attivo'] ? '' : ' (non attivo)' ?></span><?php endif; ?>
     </div>
@@ -336,7 +337,7 @@ $e = static fn($v): string => Testo::esc($v === null ? null : (string) $v);
     <?php endif; ?>
 
     <section class="card" data-gic="periodi">
-      <div class="card-header">Anni di attività</div>
+      <div class="card-header">Periodi di attività</div>
       <div class="card-body">
       <?php if ($periodi === []): ?>
         <p class="text-body-secondary small">Nessun periodo registrato.</p>
@@ -344,7 +345,7 @@ $e = static fn($v): string => Testo::esc($v === null ? null : (string) $v);
         <ul class="list-unstyled mb-2">
         <?php foreach ($periodi as $p): $ip = (int) $p['id_periodo']; ?>
           <li class="gic-periodo d-flex flex-wrap align-items-center gap-2 py-1 border-bottom" data-periodo="<?= $ip ?>">
-            <span class="fw-semibold"><?= (int) $p['anno_inizio'] ?> – <?= $p['anno_fine'] ?? 'in corso' ?></span>
+            <span class="fw-semibold"><?= Soci::quando($p['data_inizio'], $p['anno_inizio']) ?> – <?= Soci::quando($p['data_fine'], $p['anno_fine']) ?: 'in corso' ?></span>
             <?php if ($p['provvisorio']): ?><span class="badge text-bg-warning">da verificare</span><?php endif; ?>
             <?php if ($admin): ?>
             <details class="ms-auto">
@@ -353,8 +354,8 @@ $e = static fn($v): string => Testo::esc($v === null ? null : (string) $v);
                 <?= Auth::campoToken() ?>
                 <input type="hidden" name="azione" value="periodo">
                 <input type="hidden" name="id_periodo" value="<?= $ip ?>">
-                <input class="form-control form-control-sm" style="width: 6rem" name="anno_inizio" inputmode="numeric" aria-label="Primo anno" value="<?= (int) $p['anno_inizio'] ?>">
-                <input class="form-control form-control-sm" style="width: 6rem" name="anno_fine" inputmode="numeric" aria-label="Ultimo anno" placeholder="in corso" value="<?= $e($p['anno_fine']) ?>">
+                <input class="form-control form-control-sm" style="width: 7rem" name="anno_inizio" maxlength="10" aria-label="Dal" value="<?= Soci::quando($p['data_inizio'], $p['anno_inizio']) ?>">
+                <input class="form-control form-control-sm" style="width: 7rem" name="anno_fine" maxlength="10" aria-label="Al" placeholder="in corso" value="<?= Soci::quando($p['data_fine'], $p['anno_fine']) ?>">
                 <button class="btn btn-sm btn-primary" type="submit">Salva</button>
               </form>
               <form method="post" action="<?= $e($qui) ?>" class="mt-1">
@@ -369,7 +370,7 @@ $e = static fn($v): string => Testo::esc($v === null ? null : (string) $v);
         <?php endforeach; ?>
         </ul>
       <?php endif; ?>
-        <p class="small text-body-secondary mb-2">Gli anni tra un periodo e il successivo sono anni di inattività. I periodi si aggiornano da soli quando «Attivo» cambia; qui si correggono a mano.</p>
+        <p class="small text-body-secondary mb-2">Data precisa o, se non si sa, solo l'anno. I periodi si aggiornano da soli quando «Attivo» cambia; qui si correggono a mano.</p>
         <?php if ($incoerente): ?>
         <div class="alert alert-warning small py-2" data-gic="incoerente"><?= $socio['attivo']
             ? 'Il socio risulta attivo ma nessun periodo è «in corso».'
@@ -381,10 +382,10 @@ $e = static fn($v): string => Testo::esc($v === null ? null : (string) $v);
           <form method="post" action="<?= $e($qui) ?>" class="row g-2 mt-1">
             <?= Auth::campoToken() ?>
             <input type="hidden" name="azione" value="periodo">
-            <div class="col-6"><label class="form-label small" for="n-inizio">Primo anno</label>
-              <input class="form-control form-control-sm" id="n-inizio" name="anno_inizio" inputmode="numeric" required value="<?= date('Y') ?>"></div>
-            <div class="col-6"><label class="form-label small" for="n-fine">Ultimo anno</label>
-              <input class="form-control form-control-sm" id="n-fine" name="anno_fine" inputmode="numeric" placeholder="vuoto = ancora attivo"></div>
+            <div class="col-6"><label class="form-label small" for="n-inizio">Dal</label>
+              <input class="form-control form-control-sm" id="n-inizio" name="anno_inizio" maxlength="10" required value="<?= date('d/m/Y') ?>"></div>
+            <div class="col-6"><label class="form-label small" for="n-fine">Al</label>
+              <input class="form-control form-control-sm" id="n-fine" name="anno_fine" maxlength="10" placeholder="vuoto = ancora attivo"></div>
             <?php if ($socio['anno_di_associazione'] !== null): ?>
             <div class="col-12 form-text mt-0">Non prima dell'anno di associazione (<?= (int) $socio['anno_di_associazione'] ?>).</div>
             <?php endif; ?>
