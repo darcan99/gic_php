@@ -14,7 +14,7 @@ declare(strict_types=1);
  *                  corso gestisce il suo corso; gli istruttori del corso lo
  *                  vedono per intero e segnano le presenze; gli altri soci
  *                  vedono i corsi e il calendario, non gli allievi.
- *  Versione .....: 0.37.0
+ *  Versione .....: 0.39.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -24,6 +24,7 @@ declare(strict_types=1);
  *  0.32.0 2026-12-23  D.Candela  Esiti di fine corso in blocco (R-SCU-12).
  *  0.34.0 2026-12-23  D.Candela  Attività creata dalla lezione (R-SCU-13).
  *  0.37.0 2026-12-28  D.Candela  Il genitore dell'allievo diventa il contatto di emergenza del socio.
+ *  0.39.0 2026-12-28  D.Candela  Il certificato medico del socio è quello della sua scheda.
  * ============================================================================
  */
 
@@ -439,6 +440,7 @@ final class Scuola
                 'indirizzo' => $a['indirizzo'] ?? '', 'cap' => $a['cap'] ?? '', 'comune' => $a['comune'] ?? '', 'provincia' => $a['provincia'] ?? '',
                 // Il genitore già scritto nella scheda dell'allievo è il suo contatto di emergenza.
                 'emergenza_nome' => ($a['genitore_telefono'] ?? '') !== '' ? $a['genitore'] ?? '' : '', 'emergenza_telefono' => $a['genitore_telefono'] ?? '',
+                'certificato_scadenza' => (string) Db::valore('SELECT MAX(certificato_scadenza) FROM corsi_iscritti WHERE id_allievo = ?', [$id]),
             ]);
             Db::esegui('UPDATE allievi SET id_socio = ? WHERE id_allievo = ?', [$socio, $id]);
             return $socio;
@@ -450,7 +452,7 @@ final class Scuola
     private const SQL_ISCRITTI = "SELECT i.*, COALESCE(CONCAT(a.cognome, ' ', a.nome), CONCAT(s.cognome, ' ', s.nome)) AS nome,
             COALESCE(a.data_nascita, r.data_di_nascita) AS data_nascita, COALESCE(a.codice_fiscale, r.codice_fiscale) AS codice_fiscale,
             COALESCE(a.email, r.email) AS email, COALESCE(a.telefono, r.numero_telefono) AS telefono, a.genitore, a.genitore_telefono,
-            s.codice_socio, a.id_socio AS diventato_socio,
+            s.codice_socio, a.id_socio AS diventato_socio, r.certificato_scadenza AS certificato_socio,
             (SELECT COUNT(*) FROM corsi_presenze p WHERE p.id_iscritto = i.id_iscritto) AS presenze,
             (SELECT COALESCE(SUM(rc.importo), 0) FROM corsi_pagamenti cp JOIN ricevute rc ON rc.id_ricevuta = cp.id_ricevuta
               WHERE cp.id_iscritto = i.id_iscritto AND rc.annullata = 0) AS pagato
@@ -532,6 +534,9 @@ final class Scuola
     private static function completa(array $r, array $corso, int $svolte): array
     {
         $r['minore'] = $r['data_nascita'] !== null && (new DateTimeImmutable((string) $r['data_nascita']))->diff(new DateTimeImmutable((string) $corso['data_inizio']))->y < 18;
+        // R-CER-1: per un socio vale anche il certificato della scheda.
+        $r['certificato_scadenza'] = max($r['certificato_scadenza'], $r['certificato_socio']);
+        unset($r['certificato_socio']);
         $r['svolte'] = $svolte;
         $r['frequenza'] = $svolte > 0 ? (int) round(100 * (int) $r['presenze'] / $svolte) : null;
         $r['mancanti'] = self::requisitiMancanti($r, $corso);
@@ -625,7 +630,12 @@ final class Scuola
         }
         $v['esito'] = $esito !== '' ? $esito : ($v['ritirato_il'] !== null ? 'ritirato' : null);
         $v['note'] = Campi::testo($d['note'] ?? '', 5000, 'Note');
-        Db::esegui('UPDATE corsi_iscritti SET ' . implode(', ', array_map(static fn($c) => "$c = ?", array_keys($v))) . ' WHERE id_iscritto = ?', [...array_values($v), $i['id_iscritto']]);
+        Db::transazione(static function () use ($v, $i): void {
+            Db::esegui('UPDATE corsi_iscritti SET ' . implode(', ', array_map(static fn($c) => "$c = ?", array_keys($v))) . ' WHERE id_iscritto = ?', [...array_values($v), $i['id_iscritto']]);
+            if ($i['id_socio'] !== null) {
+                Soci::allineaCertificato((int) $i['id_socio'], $v['certificato_scadenza']);
+            }
+        });
     }
 
     /**
@@ -749,7 +759,7 @@ final class Scuola
     public static function lezioni(string $corso): array
     {
         return Db::righe("SELECT l.*, (SELECT COUNT(*) FROM corsi_presenze p WHERE p.id_lezione = l.id_lezione) AS presenti,
-                (SELECT GROUP_CONCAT(s.label_socio ORDER BY s.label_socio SEPARATOR ', ') FROM corsi_lezioni_istruttori li JOIN soci s ON s.id_socio = li.id_socio
+                (SELECT GROUP_CONCAT(s.label_socio ORDER BY s.label_socio SEPARATOR '; ') FROM corsi_lezioni_istruttori li JOIN soci s ON s.id_socio = li.id_socio
                   WHERE li.id_lezione = l.id_lezione) AS istruttori, a.topos_attivita
               FROM corsi_lezioni l LEFT JOIN attivita a ON a.id_attivita = l.id_attivita WHERE l.id_corso = ? ORDER BY l.data, l.ora", [$corso]);
     }

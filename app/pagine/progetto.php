@@ -12,13 +12,14 @@ declare(strict_types=1);
  *                  tolto qualcuno da un'uscita, chi non è in altre uscite
  *                  si propone per la rimozione dal progetto. La proposta
  *                  viaggia in sessione dalla pagina dell'uscita a questa.
- *  Versione .....: 0.23.0
+ *  Versione .....: 0.39.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.6.0  2026-12-16  D.Candela  Prima stesura.
  *  0.23.0 2026-12-23  D.Candela  I pulsanti di modifica solo a chi può (R-REL-1); si tolgono solo i partecipanti proposti.
+ *  0.39.0 2026-12-28  D.Candela  Pulsante «Stampa».
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -91,6 +92,7 @@ $tab = static fn(string $k, string $testo): string => '<li class="nav-item"><a c
     <a class="btn btn-primary btn-sm" href="index.php?p=uscita&amp;progetto=<?= $c ?>&amp;modifica=1"><i class="bi bi-plus-lg" aria-hidden="true"></i> Registra uscita</a>
     <?php if ($puoModificare): ?><a class="btn btn-outline-primary btn-sm" href="index.php?p=progetto-modulo&amp;id=<?= $c ?>"><i class="bi bi-pencil" aria-hidden="true"></i> Modifica</a><?php endif; ?>
     <a class="btn btn-outline-secondary btn-sm" href="index.php?p=progetto-modulo&amp;clona=<?= $c ?>"><i class="bi bi-copy" aria-hidden="true"></i> Clona</a>
+    <?= Stampa::pulsante('scheda-stampa', ['cosa' => 'progetto', 'id' => $id]) ?>
     <?php if ($puoModificare): ?>
     <details class="text-start"<?= $proponiChiusura ? ' open' : '' ?>>
       <summary class="btn btn-outline-danger btn-sm"><i class="bi bi-trash" aria-hidden="true"></i> Elimina</summary>

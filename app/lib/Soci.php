@@ -17,7 +17,7 @@ declare(strict_types=1);
  *                  nell'originale le teneva insieme il trigger, qui la
  *                  transazione, così un errore a metà non lascia un socio
  *                  attivo senza periodo aperto.
- *  Versione .....: 0.37.0
+ *  Versione .....: 0.39.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -31,6 +31,7 @@ declare(strict_types=1);
  *  0.25.0 2026-12-23  D.Candela  vicini() per le frecce della scheda, storico() con i filtri in comune fra scheda e CSV.
  *  0.28.0 2026-12-23  D.Candela  Tipologia di socio.
  *  0.37.0 2026-12-28  D.Candela  Contatto di emergenza tra i dati riservati.
+ *  0.39.0 2026-12-28  D.Candela  Certificato medico nella scheda (R-CER-1…3).
  * ============================================================================
  */
 
@@ -41,7 +42,8 @@ final class Soci
 
     /** I dati riservati che si scrivono dal modulo (cf_forzato e foto a parte). */
     public const CAMPI_RISERVATI = ['email', 'numero_telefono', 'data_di_nascita', 'sesso', 'luogo_nascita', 'provincia_nascita',
-                                    'codice_fiscale', 'indirizzo', 'cap', 'comune', 'provincia', 'emergenza_nome', 'emergenza_telefono'];
+                                    'codice_fiscale', 'indirizzo', 'cap', 'comune', 'provincia', 'emergenza_nome', 'emergenza_telefono', 'certificato_scadenza'];
+    public const CERTIFICATO = ['' => 'Tutti', 'manca' => 'Manca o scaduto', 'valido' => 'Valido'];
     public const FOTO_MAX_BYTE = 8 * 1024 * 1024;
 
     // ------------------------------------------------------------ lettura
@@ -74,7 +76,7 @@ final class Soci
      * admin, che sono gli unici a vederli nell'elenco: altrimenti un
      * utente potrebbe scoprire di chi è un numero cercandolo.
      *
-     * @param array{testo?:string,stato?:string,anno?:string} $filtri
+     * @param array{testo?:string,stato?:string,anno?:string,certificato?:string} $filtri
      * @return array<int,array<string,mixed>>
      */
     public static function elenco(array $filtri = []): array
@@ -116,13 +118,20 @@ final class Soci
 
         $colonne = 's.id_socio, s.codice_socio, s.nome, s.cognome, s.label_socio, s.anno_di_associazione, s.attivo';
         if ($admin) {
-            $colonne .= ', r.email, r.numero_telefono, r.data_di_nascita, r.codice_fiscale, r.comune, r.provincia, u.ruolo';
+            $colonne .= ', r.email, r.numero_telefono, r.data_di_nascita, r.codice_fiscale, r.comune, r.provincia, u.ruolo, ce.scade AS certificato';
+            $certificato = $filtri['certificato'] ?? '';
+            if ($certificato === 'manca') {
+                $dove[] = '(ce.scade IS NULL OR ce.scade < CURDATE())';
+            } elseif ($certificato === 'valido') {
+                $dove[] = 'ce.scade >= CURDATE()';
+            }
         }
         return Db::righe(
             "SELECT $colonne
                FROM soci s
                LEFT JOIN soci_riservati r ON r.id_socio = s.id_socio
                LEFT JOIN utenti u ON u.id_socio = s.id_socio"
+            . ($admin ? ' LEFT JOIN ' . self::sqlCertificati() . ' ce ON ce.id_socio = s.id_socio' : '')
             . ($dove !== [] ? ' WHERE ' . implode(' AND ', $dove) : '')
             . ' ORDER BY s.label_socio',
             $par
@@ -180,11 +189,86 @@ final class Soci
         }
         $r = Db::riga('SELECT ' . implode(', ', self::CAMPI_RISERVATI) . ', cf_forzato, foto_file FROM soci_riservati WHERE id_socio = ?', [$idSocio])
             ?? array_fill_keys([...self::CAMPI_RISERVATI, 'cf_forzato', 'foto_file'], null);
+        if ($livello === 'tutto') {
+            $r['certificato_scadenza'] = self::certificato($idSocio);
+        }
         if ($livello === 'contatti') {
             // Agli altri soci solo i contatti: mai nascita, residenza, codice fiscale, foto.
             $r = ['email' => $r['email'], 'numero_telefono' => $r['numero_telefono']] + array_fill_keys(array_diff([...self::CAMPI_RISERVATI, 'cf_forzato', 'foto_file'], ['email', 'numero_telefono']), null);
         }
         return ['livello' => $livello] + $r;
+    }
+
+    /**
+     * R-CER-1: la scadenza del certificato medico di un socio è una sola, la
+     * più lontana fra quella della scheda e quelle date per i corsi: chi l'ha
+     * portato per il corso non lo ridice. È facoltativo; se la configurazione
+     * lo richiede (R-CER-2) si segnala a chi manca, ma non blocca niente.
+     */
+    public static function sqlCertificati(): string
+    {
+        return '(SELECT c.id_socio, MAX(c.scade) AS scade FROM (
+                    SELECT id_socio, certificato_scadenza AS scade FROM soci_riservati WHERE certificato_scadenza IS NOT NULL
+                    UNION ALL
+                    SELECT id_socio, certificato_scadenza FROM corsi_iscritti WHERE id_socio IS NOT NULL AND certificato_scadenza IS NOT NULL) c
+                 GROUP BY c.id_socio)';
+    }
+
+    /** Solo per chi ha già controllato di poterlo mostrare: è un dato sanitario. */
+    public static function certificato(int $idSocio): ?string
+    {
+        $d = Db::valore('SELECT scade FROM ' . self::sqlCertificati() . ' ce WHERE ce.id_socio = ?', [$idSocio]);
+        return is_string($d) ? $d : null;
+    }
+
+    /** R-CER-3: scritto in un posto vale dappertutto, anche quando si corregge all'indietro. */
+    public static function allineaCertificato(int $idSocio, ?string $scadenza): void
+    {
+        Db::esegui('INSERT INTO soci_riservati (id_socio, certificato_scadenza) VALUES (?, ?) ON DUPLICATE KEY UPDATE certificato_scadenza = VALUES(certificato_scadenza)', [$idSocio, $scadenza]);
+        Db::esegui('UPDATE corsi_iscritti SET certificato_scadenza = ? WHERE id_socio = ? AND certificato_scadenza > ?', [$scadenza, $idSocio, $scadenza ?? '1000-01-01']);
+    }
+
+    /** «Via, CAP Comune (PR)». @param array<string,mixed> $r */
+    public static function residenza(array $r): string
+    {
+        $comune = trim(($r['cap'] ?? '') . ' ' . ($r['comune'] ?? '') . (($r['provincia'] ?? '') !== '' ? ' (' . $r['provincia'] . ')' : ''));
+        return implode(', ', array_filter([(string) ($r['indirizzo'] ?? ''), $comune]));
+    }
+
+    /** «data, Luogo (PR)». @param array<string,mixed> $r */
+    public static function nascita(array $r): string
+    {
+        $luogo = (string) ($r['luogo_nascita'] ?? '') . (($r['provincia_nascita'] ?? '') !== '' ? ' (' . $r['provincia_nascita'] . ')' : '');
+        return implode(', ', array_filter([Csv::data($r['data_di_nascita'] ?? null), trim($luogo)]));
+    }
+
+    /**
+     * R-STA-4: il libro degli associati, nell'ordine del codice socio. Le
+     * date sono anni, perché il gestionale tiene i periodi di attività per anno.
+     *
+     * @return list<array<string,mixed>>
+     */
+    public static function libro(string $stato = 'tutti'): array
+    {
+        Permessi::esigiAdmin();
+        $dove = ['attivi' => 'WHERE s.attivo = 1', 'non-attivi' => 'WHERE s.attivo = 0'][$stato] ?? '';
+        return Db::righe("SELECT s.id_socio, s.codice_socio, s.nome, s.cognome, s.attivo, t.nome AS tipologia, r.data_di_nascita, r.luogo_nascita, r.provincia_nascita,
+                                 r.codice_fiscale, r.indirizzo, r.cap, r.comune, r.provincia, COALESCE(s.anno_di_associazione, MIN(p.anno_inizio)) AS ammesso,
+                                 CASE WHEN s.attivo = 0 THEN MAX(p.anno_fine) END AS cessato,
+                                 GROUP_CONCAT(CONCAT(p.anno_inizio, '–', COALESCE(p.anno_fine, '')) ORDER BY p.anno_inizio SEPARATOR ', ') AS periodi, COUNT(p.id_periodo) AS n_periodi
+                            FROM soci s LEFT JOIN soci_riservati r ON r.id_socio = s.id_socio LEFT JOIN tipologie_socio t ON t.id_tipologia = s.id_tipologia
+                            LEFT JOIN soci_periodi_attivita p ON p.id_socio = s.id_socio $dove
+                           GROUP BY s.id_socio, s.codice_socio, s.nome, s.cognome, s.attivo, s.anno_di_associazione, t.nome, r.data_di_nascita, r.luogo_nascita, r.provincia_nascita,
+                                    r.codice_fiscale, r.indirizzo, r.cap, r.comune, r.provincia
+                           ORDER BY s.codice_socio IS NULL, CHAR_LENGTH(s.codice_socio), s.codice_socio, s.cognome, s.nome");
+    }
+
+    /** Quanti soci attivi non hanno un certificato in corso di validità. */
+    public static function senzaCertificato(): int
+    {
+        Permessi::esigiAdmin();
+        return (int) Db::valore('SELECT COUNT(*) FROM soci s LEFT JOIN ' . self::sqlCertificati() . ' ce ON ce.id_socio = s.id_socio
+                                  WHERE s.attivo = 1 AND (ce.scade IS NULL OR ce.scade < CURDATE())');
     }
 
     /** @return array<int,array<string,mixed>> */
@@ -638,6 +722,15 @@ final class Soci
                 throw new RegolaEccezione('La data di nascita non è valida.');
             }
         }
+        if (!Permessi::isAdmin()) {
+            // Il certificato lo registra chi lo riceve, non il socio.
+            $r['certificato_scadenza'] = (string) ($idSocio === null ? '' : self::certificato($idSocio));
+        } elseif ($r['certificato_scadenza'] !== '') {
+            Campi::data($r['certificato_scadenza'], 'La scadenza del certificato medico non è valida.');
+            if ($r['certificato_scadenza'] < '2000-01-01' || $r['certificato_scadenza'] > date('Y-m-d', strtotime('+5 years'))) {
+                throw new RegolaEccezione('La scadenza del certificato medico non torna: controlla l\'anno.');
+            }
+        }
         if ($r['sesso'] !== '' && !in_array($r['sesso'], ['M', 'F'], true)) {
             throw new RegolaEccezione('Il sesso è M o F.');
         }
@@ -694,6 +787,7 @@ final class Soci
              ON DUPLICATE KEY UPDATE ' . implode(', ', array_map(static fn(string $c): string => "$c = VALUES($c)", $campi)),
             [$idSocio, ...array_map(static fn(string $c) => $c === 'cf_forzato' ? (int) $r[$c] : $r[$c], $campi)]
         );
+        self::allineaCertificato($idSocio, $r['certificato_scadenza']);
     }
 
     // ---------------------------------------------------------------- foto

@@ -224,7 +224,7 @@ try {
         'attestati per gli idonei, non per chi si è ritirato', $esito);
     verifica($luca->get('index.php?p=attestato&corso=' . $c)['stato'] === 403 && $sara->get('index.php?p=attestato&iscritto=' . $i2)['stato'] === 403, 'li stampano solo admin e direttore', $esito);
     $r = $luca->get('index.php?p=corso-registro&id=' . $c);
-    verifica($r['stato'] === 200 && str_contains($r['corpo'], 'data-gic="registro"') && substr_count($r['corpo'], '●') === 4, 'il registro delle presenze per gli istruttori', $esito);
+    verifica($r['stato'] === 200 && str_contains($r['corpo'], 'data-gic="registro"') && substr_count($r['corpo'], '<td class="num">●') === 4, 'il registro delle presenze per gli istruttori', $esito);
     verifica($sara->get('index.php?p=corso-registro&id=' . $c)['stato'] === 403, '...non per gli allievi', $esito);
 
     // ------------------------------------------------------------------

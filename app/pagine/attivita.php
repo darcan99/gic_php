@@ -9,12 +9,13 @@ declare(strict_types=1);
  *                  anno e tipo, dalla più recente. Come Attivita.tsx
  *                  dell'originale. I filtri stanno nell'indirizzo, così il
  *                  CSV esporta esattamente quello che si vede.
- *  Versione .....: 0.6.0
+ *  Versione .....: 0.39.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.6.0  2026-12-16  D.Candela  Prima stesura.
+ *  0.39.0 2026-12-28  D.Candela  Pulsante «Stampa».
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -34,6 +35,7 @@ $query = http_build_query(array_filter($filtri, 'strlen'));
   <h1 class="h3 mb-0">Attività <span class="badge text-bg-light border fs-6" data-gic="conteggio"><?= count($elenco) ?></span></h1>
   <div class="d-flex gap-2">
     <a class="btn btn-outline-secondary btn-sm" href="index.php?p=attivita-csv<?= $query !== '' ? '&amp;' . $e($query) : '' ?>"><i class="bi bi-filetype-csv" aria-hidden="true"></i> Esporta CSV</a>
+    <?= Stampa::pulsante('elenco-stampa', ['cosa' => 'attivita'] + $filtri) ?>
     <a class="btn btn-primary btn-sm" href="index.php?p=attivita-modulo"><i class="bi bi-plus-lg" aria-hidden="true"></i> Nuova attività</a>
   </div>
 </div>

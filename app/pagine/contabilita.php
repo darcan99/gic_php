@@ -8,7 +8,7 @@ declare(strict_types=1);
  *  Descrizione ..: Prima nota dell'anno: saldi dei conti, movimenti con
  *                  filtri e totali, accesso a ricevute, conti, Modello D.
  *                  Solo per gli amministratori.
- *  Versione .....: 0.28.0
+ *  Versione .....: 0.39.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -18,6 +18,7 @@ declare(strict_types=1);
  *  0.16.0 2026-12-17  D.Candela  In lettura per i soci: niente pulsanti di modifica, la ricevuta si apre solo se è la propria.
  *  0.24.0 2026-12-23  D.Candela  Pulsanti di gestione anche al tesoriere (R-TES-1).
  *  0.28.0 2026-12-23  D.Candela  Pulsante delle quote associative.
+ *  0.39.0 2026-12-28  D.Candela  Pulsante «Stampa».
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -47,6 +48,7 @@ foreach ($movimenti as $m) {
     <?php if ($contabile): ?><a class="btn btn-outline-secondary btn-sm" href="index.php?p=contabilita-conti"><i class="bi bi-wallet2" aria-hidden="true"></i> Conti</a>
     <a class="btn btn-outline-secondary btn-sm" href="index.php?p=contabilita-impostazioni"><i class="bi bi-gear" aria-hidden="true"></i> Impostazioni</a><?php endif; ?>
     <a class="btn btn-outline-secondary btn-sm" href="index.php?p=contabilita-csv<?= $qf !== '' ? '&amp;' . $e($qf) : '' ?>"><i class="bi bi-filetype-csv" aria-hidden="true"></i> Esporta CSV</a>
+    <?= Stampa::pulsante('elenco-stampa', ['cosa' => 'prima-nota'] + $f) ?>
   </div>
 </div>
 

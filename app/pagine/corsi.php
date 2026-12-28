@@ -7,12 +7,13 @@ declare(strict_types=1);
  *  File .........: app/pagine/corsi.php
  *  Descrizione ..: I corsi della scuola di speleologia, per anno e stato.
  *                  Li vedono tutti i soci; il corso nuovo lo crea l'admin.
- *  Versione .....: 0.20.0
+ *  Versione .....: 0.39.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.20.0 2026-12-17  D.Candela  Prima stesura.
+ *  0.39.0 2026-12-28  D.Candela  Pulsante «Stampa».
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -27,6 +28,7 @@ $colore = ['preparazione' => 'text-bg-light border', 'iscrizioni' => 'text-bg-su
   <h1 class="h3 mb-0">Corsi della scuola</h1>
   <div class="d-flex gap-2">
     <a class="btn btn-outline-secondary" href="index.php?p=istruttori"><i class="bi bi-person-check" aria-hidden="true"></i> Istruttori</a>
+    <?= Stampa::pulsante('elenco-stampa', ['cosa' => 'corsi', 'anno' => $anno, 'stato' => $stato], 'Stampa', 'btn btn-outline-secondary') ?>
     <?php if (Permessi::isAdmin()): ?>
     <a class="btn btn-primary" href="index.php?p=corso-modulo"><i class="bi bi-plus-lg" aria-hidden="true"></i> Nuovo corso</a>
     <?php endif; ?>

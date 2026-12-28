@@ -17,7 +17,7 @@ declare(strict_types=1);
  *                  Niente finestre modali: i piccoli moduli si aprono con
  *                  <details>, che funziona senza JavaScript e con la CSP
  *                  che vieta gli script nella pagina.
- *  Versione .....: 0.37.0
+ *  Versione .....: 0.39.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -31,6 +31,7 @@ declare(strict_types=1);
  *  0.25.0 2026-12-23  D.Candela  Frecce al socio precedente e successivo; CSV di attività e uscite.
  *  0.28.0 2026-12-23  D.Candela  Tipologia di socio.
  *  0.37.0 2026-12-28  D.Candela  Contatto di emergenza.
+ *  0.39.0 2026-12-28  D.Candela  Certificato medico; stampa della scheda.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -161,6 +162,7 @@ $e = static fn($v): string => Testo::esc($v === null ? null : (string) $v);
   </div>
   <?php if (Tesserini::puoStampare($id)): ?>
   <div class="d-flex flex-wrap gap-2">
+    <?= Stampa::pulsante('socio-stampa', ['id' => $id], 'Scheda') ?>
     <a class="btn btn-outline-secondary btn-sm" href="index.php?p=tesserino&amp;socio=<?= $id ?>" target="_blank" data-gic="tesserino"><i class="bi bi-person-vcard" aria-hidden="true"></i> Tesserino</a>
   <?php if ($admin): ?>
     <a class="btn btn-outline-primary btn-sm" href="index.php?p=socio-modulo&amp;id=<?= $id ?>"><i class="bi bi-pencil" aria-hidden="true"></i> Modifica</a>
@@ -214,7 +216,9 @@ $e = static fn($v): string => Testo::esc($v === null ? null : (string) $v);
           <dt class="col-5">Telefono</dt><dd class="col-7"><?= $e($ris['numero_telefono']) ?: '—' ?></dd>
           <?php if ($ris['livello'] === 'tutto'):
               $nascita = trim(Csv::data($ris['data_di_nascita']) . ($ris['luogo_nascita'] !== null ? ' a ' . $ris['luogo_nascita'] . ($ris['provincia_nascita'] !== null ? ' (' . $ris['provincia_nascita'] . ')' : '') : ''));
-              $residenza = trim(implode(', ', array_filter([$ris['indirizzo'], trim(($ris['cap'] ?? '') . ' ' . ($ris['comune'] ?? '') . ($ris['provincia'] !== null ? ' (' . $ris['provincia'] . ')' : ''))]))); ?>
+              $residenza = Soci::residenza($ris); ?>
+          <dt class="col-5">Certificato medico</dt><dd class="col-7" data-gic="certificato"><?php $cm = $ris['certificato_scadenza']; $cmR = !empty(Configurazione::gruppo()['certificato_richiesto']);
+              echo $cm === null ? ($cmR ? '<span class="badge text-bg-warning">manca</span>' : '—') : ($cm < date('Y-m-d') ? '<span class="badge text-bg-danger">scaduto il ' . Viste::data($cm) . '</span>' : 'fino al ' . Viste::data($cm)); ?></dd>
           <dt class="col-5">Emergenza</dt><dd class="col-7" data-gic="emergenza"><?= $e(trim($ris['emergenza_nome'] . ' ' . $ris['emergenza_telefono'])) ?: '—' ?></dd>
           <dt class="col-5">Nascita</dt><dd class="col-7"><?= $e($nascita) ?: '—' ?><?= $ris['sesso'] !== null ? ' <span class="text-body-secondary">· ' . $e($ris['sesso']) . '</span>' : '' ?></dd>
           <dt class="col-5">Codice fiscale</dt><dd class="col-7 font-monospace" data-gic="cf"><?= $e($ris['codice_fiscale']) ?: '—' ?>

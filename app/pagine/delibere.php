@@ -7,12 +7,13 @@ declare(strict_types=1);
  *  File .........: app/pagine/delibere.php
  *  Descrizione ..: Registro delle delibere dei verbali chiusi, per libro e
  *                  anno. Tutti leggono.
- *  Versione .....: 0.13.0
+ *  Versione .....: 0.39.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.13.0 2026-12-17  D.Candela  Prima stesura.
+ *  0.39.0 2026-12-28  D.Candela  Pulsante «Stampa».
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -23,7 +24,10 @@ $delibere = Riunioni::delibere($f);
 $organi = Organi::organi();
 ?>
 <nav class="small mb-2"><a href="index.php?p=riunioni">Assemblee e riunioni</a></nav>
-<h1 class="h3 mb-3">Registro delle delibere</h1>
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+  <h1 class="h3 mb-0">Registro delle delibere</h1>
+  <?= Stampa::pulsante('delibere-stampa', ['libro' => $f['libro'], 'anno' => $f['anno']], 'Stampa il registro') ?>
+</div>
 <form method="get" action="index.php" class="row g-2 align-items-end mb-3">
   <input type="hidden" name="p" value="delibere">
   <div class="col-sm-5 col-md-4"><label class="form-label small" for="libro">Libro</label>

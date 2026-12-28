@@ -8,7 +8,7 @@ declare(strict_types=1);
  *  Descrizione ..: Pagina iniziale. Per ora dice chi sei e cosa puoi fare
  *                  nel magazzino (F-04): è anche il modo di controllare a
  *                  colpo d'occhio che i permessi siano quelli attesi.
- *  Versione .....: 0.29.0
+ *  Versione .....: 0.39.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -21,6 +21,7 @@ declare(strict_types=1);
  *  0.20.0 2026-12-17  D.Candela  Avviso agli admin per le qualifiche degli istruttori scadute o in scadenza.
  *  0.24.0 2026-12-23  D.Candela  Si vede se l'utente gestisce la contabilità.
  *  0.29.0 2026-12-23  D.Candela  Cose da fare, appuntamenti, situazione in breve, la mia situazione, materiale, ultime attività, azioni rapide.
+ *  0.39.0 2026-12-28  D.Candela  Certificato medico della scheda; «manca» se è richiesto.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -98,8 +99,9 @@ $ultime = Home::ultime();
       <li class="list-group-item d-flex justify-content-between gap-2"><span>Tessera <?= $e($t['sigla']) ?><?= $t['numero_tessera'] !== null ? ' <span class="small text-body-secondary">n. ' . $e($t['numero_tessera']) . '</span>' : '' ?></span>
         <?= (int) $t['anno'] >= $anno ? '<span class="badge text-bg-success align-self-center">' . (int) $t['anno'] . '</span>' : '<span class="badge text-bg-warning align-self-center">ferma al ' . (int) $t['anno'] . '</span>' ?></li>
       <?php endforeach; ?>
-      <?php if ($mia['certificato'] !== null): $scaduto = $mia['certificato'] < date('Y-m-d'); ?>
-      <li class="list-group-item d-flex justify-content-between gap-2"><span>Certificato medico <span class="small text-body-secondary">(dai corsi)</span></span><span class="badge <?= $scaduto ? 'text-bg-danger' : 'text-bg-success' ?> align-self-center"><?= $scaduto ? 'scaduto il ' : 'fino al ' ?><?= Viste::data($mia['certificato']) ?></span></li>
+      <?php if ($mia['certificato'] !== null || !empty(Configurazione::gruppo()['certificato_richiesto'])): $cm = $mia['certificato']; ?>
+      <li class="list-group-item d-flex justify-content-between gap-2" data-gic="mia-certificato"><span>Certificato medico</span>
+        <span class="badge <?= $cm === null || $cm < date('Y-m-d') ? 'text-bg-danger' : 'text-bg-success' ?> align-self-center"><?= $cm === null ? 'da portare' : ($cm < date('Y-m-d') ? 'scaduto il ' : 'fino al ') . Viste::data($cm) ?></span></li>
       <?php endif; ?>
       <?php foreach ($mia['rimborsi'] as $n): ?>
       <li class="list-group-item d-flex justify-content-between gap-2"><a href="index.php?p=rimborso&amp;id=<?= $e(rawurlencode($n['id_nota'])) ?>">Rimborso del <?= Viste::data($n['data']) ?>, € <?= Contabilita::euro($n['totale']) ?></a>

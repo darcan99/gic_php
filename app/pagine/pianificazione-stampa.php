@@ -11,21 +11,19 @@ declare(strict_types=1);
  *                        periodo, A4 orizzontale;
  *                    ?id=  scheda di un'uscita, A4 verticale, con le caselle
  *                        da spuntare a mano per preparare il materiale.
- *  Versione .....: 0.36.0
+ *  Versione .....: 0.39.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.9.0  2026-12-16  D.Candela  Prima stesura.
  *  0.36.0 2026-12-28  D.Candela  Ritrovo e rientro previsto.
+ *  0.39.0 2026-12-28  D.Candela  Modello comune delle stampe.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
 
 $e = static fn($v): string => Testo::esc($v === null ? null : (string) $v);
-$gruppo = Configurazione::gruppo();
-$blu = preg_match('/^#[0-9A-Fa-f]{6}$/', (string) ($gruppo['colore_blu_logo'] ?? '')) ? $gruppo['colore_blu_logo'] : '#1F3A5F';
-$oggi = date('d/m/Y');
 $id = is_string($_GET['id'] ?? null) ? $_GET['id'] : null;
 
 if ($id !== null) {
@@ -37,7 +35,7 @@ if ($id !== null) {
     }
     $materiale = Pianificazione::materiale($id);
     $titoloPagina = $v['topos'] ?: ($v['descrizione'] ?: ($v['tipo'] ?: 'Uscita'));
-    $sotto = Pianificazione::periodo($v['data_inizio'], $v['data_fine']) . ' · ' . Pianificazione::STATI[$v['stato']] . ' · generato il ' . $oggi;
+    $sotto = Pianificazione::periodo($v['data_inizio'], $v['data_fine']) . ' · ' . Pianificazione::STATI[$v['stato']];
     $ritorno = 'index.php?p=pianificazione-scheda&id=' . rawurlencode($id);
     $verticale = true;
 } else {
@@ -48,26 +46,12 @@ if ($id !== null) {
     }
     $voci = Pianificazione::programma($da, $a, ($_GET['senza_data'] ?? '') === '1', ($_GET['annullate'] ?? '') === '1');
     $titoloPagina = 'Programma attività';
-    $sotto = 'Dal ' . Viste::data($da) . ' al ' . Viste::data($a) . ' · generato il ' . $oggi;
+    $sotto = 'Dal ' . Viste::data($da) . ' al ' . Viste::data($a);
     $ritorno = 'index.php?p=pianificazione';
     $verticale = false;
 }
-?><!doctype html>
-<html lang="it">
-<head>
-<meta charset="utf-8">
-<title><?= $e($titoloPagina) ?> · <?= $e($gruppo['nome_app'] ?? 'Gestionale') ?></title>
-<link rel="stylesheet" href="assets/css/stampa.css?v=<?= $e(GIC_VERSIONE) ?>">
-<style>:root{--gic-blu:<?= $blu ?>;}<?= $verticale ? '@page{size:A4 portrait;}' : '' ?></style>
-<script src="assets/js/stampa.js?v=<?= $e(GIC_VERSIONE) ?>" defer></script>
-</head>
-<body>
-<div class="comandi"><button type="button" data-gic="stampa">Stampa o salva in PDF</button> <a href="<?= $e($ritorno) ?>">Torna alla pianificazione</a></div>
-<header>
-  <img src="<?= $e(Configurazione::urlLogo('stampa')) ?>" alt="" class="logo">
-  <h1><?= $e($titoloPagina) ?></h1>
-  <p><?= $e($gruppo['nome_gruppo'] ?? '') ?> · <?= $e($sotto) ?></p>
-</header>
+Stampa::apri($titoloPagina, ['largo' => !$verticale, 'sotto' => [$sotto], 'torna' => $ritorno, 'indietro' => 'Torna alla pianificazione']);
+?>
 
 <?php if ($id === null): ?>
 <?php if ($voci === []): ?><p>Nessuna uscita in programma nel periodo scelto.</p><?php else: ?>
@@ -94,7 +78,7 @@ if ($id !== null) {
       'Coordinate' => $v['coordinate'] !== null ? $v['coordinate'] . ($v['tipo_coordinate'] ? ' (' . $v['tipo_coordinate'] . ')' : '') : null,
       'Perché è interessante' => $v['perche_interessante'], 'Note' => $v['note'], 'Segnalata da' => $v['segnalata_da'], 'Allegati' => $v['link_allegati'],
   ] as $nome => $valore): if ($valore === null || $valore === '') { continue; } ?>
-  <dt><?= $nome ?></dt><dd><?= $e($valore) ?></dd>
+  <dt><?= $nome ?></dt><dd><?= nl2br($e($valore)) ?></dd>
   <?php endforeach; ?>
 </dl>
 <h2>Materiale da preparare</h2>
@@ -111,8 +95,7 @@ if ($id !== null) {
 <?php endif; ?>
 <?php if ($v['materiale_extra'] !== null): ?>
 <h2>Altro materiale (non a magazzino)</h2>
-<p style="white-space: pre-wrap"><?= $e($v['materiale_extra']) ?></p>
+<p><?= nl2br($e($v['materiale_extra'])) ?></p>
 <?php endif; ?>
 <?php endif; ?>
-</body>
-</html>
+<?php Stampa::chiudi(); ?>

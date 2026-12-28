@@ -8,12 +8,13 @@ declare(strict_types=1);
  *  Descrizione ..: Gli allievi esterni della scuola (chi non è socio), con
  *                  i corsi frequentati. Admin e direttori li vedono tutti,
  *                  gli istruttori solo quelli dei loro corsi (R-SCU-2).
- *  Versione .....: 0.20.0
+ *  Versione .....: 0.39.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.20.0 2026-12-17  D.Candela  Prima stesura.
+ *  0.39.0 2026-12-28  D.Candela  Pulsante «Stampa».
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -24,7 +25,10 @@ $e = static fn($v): string => Testo::esc($v === null ? null : (string) $v);
 ?>
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
   <h1 class="h3 mb-0">Allievi</h1>
+  <div class="d-flex flex-wrap gap-2">
+  <?= Stampa::pulsante('elenco-stampa', ['cosa' => 'allievi', 'q' => $testo], 'Stampa', 'btn btn-outline-secondary') ?>
   <?php if (Permessi::isAdmin() || Scuola::eDirettore()): ?><a class="btn btn-primary" href="index.php?p=allievo-modulo"><i class="bi bi-person-plus" aria-hidden="true"></i> Nuovo allievo</a><?php endif; ?>
+  </div>
 </div>
 <p class="small text-body-secondary">Chi segue un corso senza essere socio. I soci si iscrivono ai corsi direttamente dalla scheda del corso.</p>
 <form method="get" action="index.php" class="d-flex gap-2 mb-3" style="max-width: 32rem" role="search">

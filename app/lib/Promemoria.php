@@ -6,12 +6,13 @@ declare(strict_types=1);
  * ============================================================================
  *  File .........: app/lib/Promemoria.php
  *  Descrizione ..: Promemoria automatici via email. Regole R-PRO-1…6.
- *  Versione .....: 0.38.0
+ *  Versione .....: 0.39.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.38.0 2026-12-28  D.Candela  Prima stesura.
+ *  0.39.0 2026-12-28  D.Candela  Il certificato dei soci si legge anche dalla scheda.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -229,8 +230,7 @@ final class Promemoria
         $contatti = self::contatti();
         $voci = [];
         $testo = static fn(string $data): string => "il tuo certificato medico scade il " . Viste::data($data) . ".\n\nQuando l'hai rinnovato, portacelo o mandacelo.";
-        foreach (Db::righe('SELECT id_socio, MAX(certificato_scadenza) AS scade FROM corsi_iscritti WHERE id_socio IS NOT NULL
-                             GROUP BY id_socio HAVING scade BETWEEN ? AND ? + INTERVAL 30 DAY', [$giorno, $giorno]) as $c) {
+        foreach (Db::righe('SELECT id_socio, scade FROM ' . Soci::sqlCertificati() . ' ce WHERE scade BETWEEN ? AND ? + INTERVAL 30 DAY', [$giorno, $giorno]) as $c) {
             if (isset($contatti[(int) $c['id_socio']])) {
                 $voci[] = $contatti[(int) $c['id_socio']] + ['chiave' => "certificato:{$c['scade']}:{$c['id_socio']}", 'volte' => 1, 'oggetto' => 'Certificato medico in scadenza', 'testo' => $testo($c['scade'])];
             }

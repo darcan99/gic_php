@@ -250,7 +250,7 @@ try {
     verifica(str_contains(testo($r), "Nel $P la variazione di cassa e banca differisce dall'avanzo complessivo di") && !str_contains(testo($r), "Nel $Y la variazione"),
         'quadratura: torna quest\'anno; l\'anno prima no, per i saldi iniziali', $esito);
     $r = $admin->get("index.php?p=contabilita-rendiconto-stampa&anno=$Y");
-    verifica(str_contains(testo($r), "Rendiconto per cassa — esercizio $Y") && str_contains($r['corpo'], 'data-gic="riepilogo"') && !str_contains($r['corpo'], 'p=contabilita&amp;anno='), 'stampa del Modello D, senza link', $esito);
+    verifica(str_contains(testo($r), "Rendiconto per cassa $Y") && str_contains($r['corpo'], 'data-gic="riepilogo"') && !str_contains($r['corpo'], 'p=contabilita&amp;anno='), 'stampa del Modello D, senza link', $esito);
 
     echo "\n6. Annullamento e registro\n";
     $r = $admin->post("index.php?p=ricevuta&id=$r1", ['motivo' => '']);

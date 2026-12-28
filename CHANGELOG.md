@@ -1,5 +1,22 @@
 # Cronologia
 
+## 0.39.0 — 2026-12-28
+
+- **Certificato medico nella scheda del socio**: la scadenza la scrive un
+  amministratore, il socio la vede. È facoltativo; in Configurazione si può
+  chiedere a tutti, e allora la home e l'elenco soci segnalano a chi manca,
+  senza bloccare niente. Vale anche quello già portato per un corso.
+- **Tutte le stampe su un unico modello**: carta intestata, titolo, tabelle,
+  firme con i nomi di chi è in carica, piè di pagina con data e numero di
+  pagina. Le firme non finiscono mai da sole su un foglio.
+- **Stampe nuove**: libro degli associati, organi in carica e storico delle
+  cariche, registro delle delibere, foglio delle presenze per assemblee e
+  riunioni, scheda del socio, dati associativi, relazioni di attività, uscite
+  e progetti, prima nota, registro delle ricevute, quote, e gli altri elenchi.
+  Il pulsante «Stampa» è nella loro pagina e tiene i filtri scelti.
+- Il verbale riporta l'ordine del giorno e i voti di ogni delibera.
+- Database: `database/018_certificato.sql`, si applica da sé.
+
 ## 0.38.0 — 2026-12-28
 
 - **Promemoria automatici via email**: quota non pagata, tessera da

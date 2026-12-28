@@ -9,12 +9,13 @@ declare(strict_types=1);
  *                  (85,6 × 54 mm), dieci per foglio A4, da stampare o
  *                  salvare in PDF. Il socio stampa il proprio, l'admin
  *                  quello di chiunque o tutti insieme (R-TESSERINO-1).
- *  Versione .....: 0.18.0
+ *  Versione .....: 0.39.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.18.0 2026-12-17  D.Candela  Prima stesura.
+ *  0.39.0 2026-12-28  D.Candela  Modello comune delle stampe.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -42,21 +43,9 @@ $gruppo = Configurazione::gruppo();
 $presidente = Tesserini::presidente($anno);
 $logo = Configurazione::urlLogo('stampa');
 $e = static fn($v): string => Testo::esc($v === null ? null : (string) $v);
-$blu = preg_match('/^#[0-9A-Fa-f]{6}$/', (string) ($gruppo['colore_blu_logo'] ?? '')) ? $gruppo['colore_blu_logo'] : '#1F3A5F';
-$ritorno = $blocco ? 'index.php?p=soci' : 'index.php?p=socio&amp;id=' . ($ids[0] ?? 0);
+$ritorno = $blocco ? 'index.php?p=soci' : 'index.php?p=socio&id=' . ($ids[0] ?? 0);
 $query = static fn(array $extra): string => 'index.php?' . http_build_query($extra + ['p' => 'tesserino', 'anno' => $anno]);
-?><!doctype html>
-<html lang="it">
-<head>
-<meta charset="utf-8">
-<title>Tesserini <?= $anno ?> · <?= $e($gruppo['nome_app'] ?? 'Gestionale') ?></title>
-<link rel="stylesheet" href="assets/css/stampa.css?v=<?= $e(GIC_VERSIONE) ?>">
-<style>:root{--gic-blu:<?= $blu ?>;}</style>
-<script src="assets/js/stampa.js?v=<?= $e(GIC_VERSIONE) ?>" defer></script>
-</head>
-<body class="tesserini">
-<div class="comandi">
-  <button type="button" data-gic="stampa">Stampa o salva in PDF</button> <a href="<?= $ritorno ?>">Torna indietro</a>
+ob_start(); ?>
   <?php if ($admin): ?>
   <form method="get" action="index.php" class="scelta">
     <input type="hidden" name="p" value="tesserino">
@@ -69,11 +58,12 @@ $query = static fn(array $extra): string => 'index.php?' . http_build_query($ext
   </form>
   <?php endif; ?>
   <p><?= count($tesserini) ?> tesserini<?= $presidente === null ? ' · nessun presidente in carica: la firma resta vuota (Organi sociali)' : '' ?>. In stampa scegli «dimensioni reali» (100%) e ritaglia lungo i bordi.</p>
-</div>
+<?php
+Stampa::apri("Tesserini $anno", ['foglio' => false, 'classe' => 'tesserini', 'main' => 'fogli', 'torna' => $ritorno, 'avvisi' => (string) ob_get_clean()]);
+?>
 <?php if ($tesserini === []): ?>
 <p data-gic="nessun-tesserino">Nessun socio da stampare con questa scelta.</p>
 <?php endif; ?>
-<main class="fogli">
 <?php foreach ($tesserini as $t): ?>
   <section class="tesserino" data-socio="<?= (int) $t['id_socio'] ?>">
     <div class="t-testa">
@@ -93,6 +83,4 @@ $query = static fn(array $extra): string => 'index.php?' . http_build_query($ext
     <div class="t-firma"><span>Il Presidente</span><b><?= $e($presidente ?? '') ?></b></div>
   </section>
 <?php endforeach; ?>
-</main>
-</body>
-</html>
+<?php Stampa::chiudi(); ?>

@@ -7,7 +7,7 @@ declare(strict_types=1);
  *  File .........: app/pagine/ricevute.php
  *  Descrizione ..: Registro delle ricevute di un anno, in ordine di numero,
  *                  annullate comprese (il numero resta).
- *  Versione .....: 0.24.0
+ *  Versione .....: 0.39.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -15,6 +15,7 @@ declare(strict_types=1);
  *  0.10.0  2026-12-17  D.Candela  Prima stesura.
  *  0.16.0 2026-12-17  D.Candela  I soci vedono le proprie ricevute, senza esportazione né emissione.
  *  0.24.0 2026-12-23  D.Candela  Pulsanti di gestione anche al tesoriere (R-TES-1).
+ *  0.39.0 2026-12-28  D.Candela  Pulsante «Stampa».
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -32,6 +33,7 @@ $totale = array_sum(array_map(static fn($r): float => $r['annullata'] ? 0.0 : (f
   <?php if ($contabile): ?>
   <div class="d-flex gap-2">
     <a class="btn btn-outline-secondary btn-sm" href="index.php?p=ricevute-csv&amp;<?= $e($qf) ?>"><i class="bi bi-filetype-csv" aria-hidden="true"></i> Esporta CSV</a>
+    <?= Stampa::pulsante('elenco-stampa', ['cosa' => 'ricevute'] + $f) ?>
     <a class="btn btn-primary btn-sm" href="index.php?p=ricevuta-modulo"><i class="bi bi-plus-lg" aria-hidden="true"></i> Nuova ricevuta</a>
   </div>
   <?php endif; ?>

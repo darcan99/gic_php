@@ -9,13 +9,14 @@ declare(strict_types=1);
  *                  destra, ricerca per testo, anno e collegamento. Tutti i
  *                  soci consultano ciò che è per i soci; gli admin
  *                  caricano, organizzano e scaricano tutto in ZIP.
- *  Versione .....: 0.21.0
+ *  Versione .....: 0.39.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.19.0 2026-12-17  D.Candela  Prima stesura.
  *  0.21.0 2026-12-17  D.Candela  Per gli admin, il collegamento alla copia su Google Drive.
+ *  0.39.0 2026-12-28  D.Candela  Pulsante «Stampa».
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -39,6 +40,7 @@ $url = static fn(array $extra): string => 'index.php?' . http_build_query(array_
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
   <h1 class="h3 mb-0">Archivio documenti</h1>
   <div class="d-flex flex-wrap gap-2">
+    <?= Stampa::pulsante('elenco-stampa', ['cosa' => 'archivio'] + $filtri, 'Stampa l\'indice', 'btn btn-outline-secondary') ?>
     <?php if ($admin): ?>
     <a class="btn btn-outline-secondary" href="index.php?p=archivio-zip" data-gic="zip"><i class="bi bi-file-earmark-zip" aria-hidden="true"></i> Scarica tutto (ZIP)</a>
     <a class="btn btn-outline-secondary" href="index.php?p=archivio-cartelle"><i class="bi bi-folder-plus" aria-hidden="true"></i> Cartelle</a>

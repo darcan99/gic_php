@@ -8,13 +8,14 @@ declare(strict_types=1);
  *  Descrizione ..: Organi sociali: chi è in carica oggi (il direttivo per
  *                  primo) e lo storico delle cariche. Tutti leggono; gli
  *                  admin inseriscono, chiudono e correggono le cariche.
- *  Versione .....: 0.24.0
+ *  Versione .....: 0.39.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.13.0 2026-12-17  D.Candela  Prima stesura.
  *  0.24.0 2026-12-23  D.Candela  Si vede chi gestisce la contabilità.
+ *  0.39.0 2026-12-28  D.Candela  Pulsante «Stampa».
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -29,12 +30,13 @@ $organi = Organi::organi();
 ?>
 <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
   <h1 class="h3 mb-0">Organi sociali</h1>
-  <?php if ($admin): ?>
   <div class="d-flex flex-wrap gap-2">
+    <?= Stampa::pulsante('organi-stampa', [], 'Stampa gli organi') ?>
+  <?php if ($admin): ?>
     <a class="btn btn-primary btn-sm" href="index.php?p=carica-modulo"><i class="bi bi-plus-lg" aria-hidden="true"></i> Nuova carica</a>
     <a class="btn btn-outline-secondary btn-sm" href="index.php?p=organi-configura"><i class="bi bi-sliders" aria-hidden="true"></i> Organi, ruoli e regole</a>
-  </div>
   <?php endif; ?>
+  </div>
 </div>
 
 <h2 class="h5">In carica oggi</h2>
@@ -68,6 +70,7 @@ $organi = Organi::organi();
     <select class="form-select" id="organo" name="organo"><option value="0">Tutti</option>
       <?php foreach ($organi as $o): ?><option value="<?= (int) $o['id_organo'] ?>"<?= (int) $o['id_organo'] === $organo ? ' selected' : '' ?>><?= $e($o['nome']) ?></option><?php endforeach; ?></select></div>
   <div class="col-sm-3 col-md-2"><button class="btn btn-secondary w-100" type="submit">Filtra</button></div>
+  <?php if ($storico !== []): ?><div class="col-sm-auto"><?= Stampa::pulsante('organi-stampa', ['cosa' => 'storico', 'organo' => $organo], 'Stampa lo storico', 'btn btn-outline-secondary') ?></div><?php endif; ?>
 </form>
 <?php if ($storico === []): ?>
 <p class="text-body-secondary small">Nessuna carica.</p>

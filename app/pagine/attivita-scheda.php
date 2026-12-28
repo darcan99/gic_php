@@ -13,13 +13,14 @@ declare(strict_types=1);
  *                  La scelta del progetto esistente è un elenco con i
  *                  gruppi «Aperti» e «Chiusi» al posto del filtro a tre
  *                  bottoni dell'originale.
- *  Versione .....: 0.23.0
+ *  Versione .....: 0.39.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.6.0  2026-12-16  D.Candela  Prima stesura.
  *  0.23.0 2026-12-23  D.Candela  Modifica, Trasforma ed Elimina solo a chi può (R-REL-1).
+ *  0.39.0 2026-12-28  D.Candela  Pulsante «Stampa».
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -78,6 +79,7 @@ $titoloProposto = $a['topos_attivita'] ?: ($a['tipo_attivita'] ?: '');
 <div class="d-flex flex-wrap align-items-start gap-2 mb-3">
   <?php if ($puoModificare): ?><a class="btn btn-outline-primary btn-sm" href="index.php?p=attivita-modulo&amp;id=<?= $c ?>"><i class="bi bi-pencil" aria-hidden="true"></i> Modifica</a><?php endif; ?>
   <a class="btn btn-outline-secondary btn-sm" href="index.php?p=attivita-modulo&amp;clona=<?= $c ?>"><i class="bi bi-copy" aria-hidden="true"></i> Clona</a>
+  <?= Stampa::pulsante('scheda-stampa', ['id' => $id]) ?>
   <?php if ($puoModificare): ?>
   <details class="text-start">
     <summary class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-right-square" aria-hidden="true"></i> Trasforma in uscita di progetto</summary>

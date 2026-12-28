@@ -10,7 +10,7 @@ declare(strict_types=1);
  *
  *                  Ogni sezione ha il suo modulo e la sua «azione»; dopo il
  *                  salvataggio si torna alla stessa sezione (ancora #…).
- *  Versione .....: 0.38.0
+ *  Versione .....: 0.39.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -29,6 +29,7 @@ declare(strict_types=1);
  *  0.28.0 2026-12-23  D.Candela  I dati dell'associazione hanno la loro pagina.
  *  0.35.0 2026-12-23  D.Candela  Collegamento al controllo del server.
  *  0.38.0 2026-12-28  D.Candela  Promemoria automatici.
+ *  0.39.0 2026-12-28  D.Candela  Interruttore del certificato medico.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -82,7 +83,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 Auth::messaggio('successo', $testo('tipo') === 'stampa' ? 'Le stampe useranno di nuovo il logo dell\'app.' : 'Logo predefinito ripristinato.');
                 break;
             case 'interruttore':
-                $sezione = $testo('chiave') === 'relazioni_solo_proprie' ? 'relazioni' : 'soci';
+                $sezione = ['relazioni_solo_proprie' => 'relazioni', 'certificato_richiesto' => 'certificato'][$testo('chiave')] ?? 'soci';
                 Configurazione::impostaInterruttore($testo('chiave'), $testo('acceso') === '1');
                 Auth::messaggio('successo', 'Impostazione salvata.');
                 break;
@@ -290,6 +291,20 @@ $intestazione = static fn(string $icona, string $titolo, string $testo): string 
       class="btn btn-sm text-nowrap <?= $acceso ? 'btn-success' : 'btn-outline-secondary' ?>"><?= $acceso ? 'Accesa' : 'Spenta' ?></button>
   </form>
   <?php endforeach; ?>
+</section>
+
+<section id="certificato" class="card card-body mb-4">
+  <?= $intestazione('bi-heart-pulse', 'Certificato medico dei soci', 'La scadenza si scrive nella scheda del socio ed è sempre facoltativa. La vedono solo il socio e gli admin.') ?>
+  <?= $avviso('certificato') ?>
+  <?php $acceso = !empty($gruppo['certificato_richiesto']); ?>
+  <form method="post" action="index.php?p=configurazione" class="d-flex justify-content-between align-items-start gap-3 border-top pt-3 pb-2" data-interruttore="certificato_richiesto">
+    <?= Auth::campoToken() ?>
+    <input type="hidden" name="azione" value="interruttore"><input type="hidden" name="chiave" value="certificato_richiesto">
+    <input type="hidden" name="acceso" value="<?= $acceso ? '0' : '1' ?>">
+    <div><div class="fw-semibold">Lo chiediamo a tutti i soci</div><p class="small text-secondary mb-0">Se accesa, a chi manca o è scaduto si dice nella pagina iniziale, e gli admin hanno l'elenco fra le cose da fare. Non blocca mai niente.</p></div>
+    <button type="submit" role="switch" aria-checked="<?= $acceso ? 'true' : 'false' ?>" aria-label="Lo chiediamo a tutti i soci"
+      class="btn btn-sm text-nowrap <?= $acceso ? 'btn-success' : 'btn-outline-secondary' ?>"><?= $acceso ? 'Accesa' : 'Spenta' ?></button>
+  </form>
 </section>
 
 <?php $ci = is_array($bozzaConti) && $sezioneErrore === 'contabilita' ? $bozzaConti + Ricevute::impostazioni() : Ricevute::impostazioni(); ?>

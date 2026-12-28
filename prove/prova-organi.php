@@ -153,7 +153,7 @@ try {
     $r = $anna->get('index.php?p=riunione-stampa&id=' . rawurlencode($a1) . '&cosa=verbale');
     verifica($r['stato'] === 404, '...né la stampa della bozza', $esito, (string) $r['stato']);
     $r = $anna->get('index.php?p=riunione-stampa&id=' . rawurlencode($a1) . '&cosa=convocazione');
-    verifica(str_contains(testo($r), 'in prima convocazione') && str_contains(testo($r), 'al più 1 deleghe') && str_contains(testo($r), 'Rendiconto'), 'avviso di convocazione stampabile', $esito);
+    verifica(str_contains(testo($r), 'in prima convocazione') && str_contains(testo($r), 'al più una delega') && str_contains(testo($r), 'Rendiconto'), 'avviso di convocazione stampabile', $esito);
     $r = $anna->post('index.php?p=riunione&id=' . rawurlencode($a1), ['azione' => 'annulla']);
     verifica($r['stato'] === 403 && $uno("SELECT stato FROM riunioni WHERE id_riunione = '$a1'") === 'convocata', 'un socio non annulla', $esito, (string) $r['stato']);
     $c2 = $conv;

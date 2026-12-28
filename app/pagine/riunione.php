@@ -10,7 +10,7 @@ declare(strict_types=1);
  *                  admin registrano presenze e deleghe (con il numero
  *                  legale), scrivono il verbale con le delibere, lo
  *                  chiudono e registrano le cariche elette.
- *  Versione .....: 0.19.0
+ *  Versione .....: 0.39.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -18,6 +18,7 @@ declare(strict_types=1);
  *  0.13.0 2026-12-17  D.Candela  Prima stesura.
  *  0.14.0 2026-12-17  D.Candela  Invio della convocazione per email, con chi l'ha ricevuta e chi non ha l'indirizzo.
  *  0.19.0 2026-12-17  D.Candela  Riquadro «Documenti» collegati alla riunione (verbale firmato, allegati).
+ *  0.39.0 2026-12-28  D.Candela  Pulsante «Stampa».
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -116,6 +117,7 @@ $eletti = Db::righe('SELECT c.nome_socio, r.nome AS ruolo, o.nome AS organo FROM
 
 <div class="d-flex flex-wrap gap-2 align-items-start my-3">
   <a class="btn btn-sm btn-outline-secondary" href="index.php?p=riunione-stampa&amp;id=<?= $c ?>&amp;cosa=convocazione" target="_blank"><i class="bi bi-printer" aria-hidden="true"></i> Avviso di convocazione</a>
+  <?php if ($admin && $r['stato'] !== 'annullata'): ?><?= Stampa::pulsante('riunione-stampa', ['id' => $id, 'cosa' => 'presenze'], 'Foglio presenze', 'btn btn-sm btn-outline-secondary') ?><?php endif; ?>
   <?php if ($r['chiusa'] || ($admin && $r['stato'] !== 'annullata')): ?>
   <a class="btn btn-sm btn-outline-secondary" href="index.php?p=riunione-stampa&amp;id=<?= $c ?>&amp;cosa=verbale" target="_blank"><i class="bi bi-file-earmark-text" aria-hidden="true"></i> <?= $r['chiusa'] ? 'Verbale' : 'Bozza del verbale' ?></a>
   <?php endif; ?>

@@ -253,7 +253,7 @@ try {
     $r = $admin->get('index.php?p=rimborsi&stato=approvata');
     verifica(substr_count($r['corpo'], 'data-nota=') === 1 && preg_match('/Verdi, Luca<\/a><\/td>\s*<td class="text-end fw-semibold">€ 35,00/', $r['corpo']) === 1, 'filtro per stato; debito verso il socio', $esito);
     $r = $admin->get("index.php?p=rimborso-stampa&id=$n1");
-    verifica(str_contains(testo($r), 'Bianchi, Anna') && str_contains(testo($r), 'Corda 50 m — in magazzino: CRD-50 × 1') && str_contains(testo($r), '129,90') && str_contains(testo($r), 'Firma del socio'),
+    verifica(str_contains(testo($r), 'Bianchi, Anna') && str_contains(testo($r), 'Corda 50 m — in magazzino: CRD-50 × 1') && str_contains(testo($r), '129,90') && str_contains(testo($r), 'Visto, si rimborsi'),
         'stampa da firmare', $esito);
     $r = $anna->get("index.php?p=rimborso-stampa&id=$n1");
     verifica($r['stato'] === 200, '...la stampa anche il socio', $esito);

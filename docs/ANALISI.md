@@ -1632,4 +1632,20 @@ Prove: `prova-tesoriere.php` (36 verifiche).
   impedire le ripetizioni, anche se un giro si interrompe a metà.
 - Una copia ripristinata in un'altra cartella resta muta: manderebbe email
   vere ai soci veri.
-- Il certificato medico si conosce solo per chi ha fatto un corso.
+- Il certificato medico si conosceva solo per chi ha fatto un corso: dalla
+  0.39.0 sta anche nella scheda (§44).
+
+## 44. Certificato medico e stampe (0.39.0)
+
+- **R-CER-1**: di ogni socio conta la scadenza più lontana fra scheda e corsi.
+  **R-CER-2**: è facoltativo; se richiesto si segnala, non blocca.
+  **R-CER-3**: corretto in un posto, vale dappertutto. È un dato sanitario: lo
+  vedono solo il socio e gli amministratori (per gli iscritti, anche chi
+  dirige il corso).
+- **R-STA-1…4**: `Stampa.php` scrive testata, tabelle, firme e piè di pagina;
+  le pagine `*-stampa.php` mettono solo i dati, letti dalle stesse classi
+  della pagina a schermo, che decidono i permessi.
+- Il libro degli associati riporta gli anni di ammissione e cessazione, non i
+  giorni: il gestionale tiene i periodi di attività per anno.
+- Numero di pagina e data a piè di foglio usano i riquadri di margine CSS:
+  funzionano con Chrome ed Edge recenti; dove mancano, il resto non cambia.

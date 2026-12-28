@@ -8,7 +8,7 @@ declare(strict_types=1);
  *  Descrizione ..: Quello che si vede nella pagina iniziale: cose da fare,
  *                  prossimi appuntamenti, situazione in breve, situazione e
  *                  materiale di chi è collegato, ultime attività (R-HOME-1…3).
- *  Versione .....: 0.38.0
+ *  Versione .....: 0.39.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -17,6 +17,7 @@ declare(strict_types=1);
  *  0.32.0 2026-12-23  D.Candela  Tra le cose da fare, gli esiti dei corsi finiti.
  *  0.36.0 2026-12-28  D.Candela  Ora del ritrovo e «partecipi» tra gli appuntamenti.
  *  0.38.0 2026-12-28  D.Candela  Promemoria non partiti tra le cose da fare.
+ *  0.39.0 2026-12-28  D.Candela  Certificato medico dalla scheda del socio; avviso se è richiesto.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -80,6 +81,9 @@ final class Home
             $metti('verbali', (int) Db::valore("SELECT COUNT(*) FROM riunioni WHERE stato <> 'annullata' AND verbale_chiuso_il IS NULL AND COALESCE(seconda_convocazione, prima_convocazione) < CURDATE()"),
                 'verbale da completare', 'verbali da completare', 'index.php?p=riunioni', 'bi-calendar-event');
             $metti('avviso-qualifiche', Scuola::qualificheDaRinnovare(), 'qualifica di istruttore scaduta o in scadenza', 'qualifiche di istruttori scadute o in scadenza', 'index.php?p=istruttori', 'bi-person-check');
+            if (!empty(Configurazione::gruppo()['certificato_richiesto'])) {
+                $metti('certificati', Soci::senzaCertificato(), 'socio senza certificato medico valido', 'soci senza certificato medico valido', 'index.php?p=soci&certificato=manca', 'bi-heart-pulse');
+            }
             $posta = Posta::impostazioni();
             if (Promemoria::fermi($posta) || (Promemoria::accesi($posta) && $posta['pro_esito'] !== null)) {
                 $cose[] = ['chiave' => 'promemoria', 'testo' => 'Promemoria via email da controllare', 'url' => 'index.php?p=configurazione#promemoria', 'icona' => 'bi-envelope-exclamation'];
@@ -167,11 +171,10 @@ final class Home
                 $tessere[$t['sigla']] ??= $t;
             }
         }
-        $certificato = Db::valore('SELECT MAX(certificato_scadenza) FROM corsi_iscritti WHERE id_socio = ?', [$io]);
         return [
             'quota'       => Quote::mia($anno),
             'tessere'     => array_values($tessere),
-            'certificato' => is_string($certificato) ? $certificato : null,
+            'certificato' => Soci::certificato($io),
             'rimborsi'    => Db::righe("SELECT n.id_nota, n.data, n.stato, (SELECT SUM(r.importo) FROM note_spese_righe r WHERE r.id_nota = n.id_nota) AS totale
                                           FROM note_spese n WHERE n.id_socio = ? AND n.stato IN ('presentata', 'approvata') ORDER BY n.data", [$io]),
         ];

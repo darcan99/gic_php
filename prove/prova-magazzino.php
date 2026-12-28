@@ -291,8 +291,8 @@ try {
     verifica(str_contains($r['corpo'], 'MSCALLPSG2020;Moschettone alluminio HMS (Pera) con ghiera 2020;Petzl;Attache;4;0;4'), 'CSV: riga completa', $esito);
 
     $r = $admin->get('index.php?p=magazzino-stampa');
-    verifica($r['stato'] === 200 && str_contains($r['corpo'], 'Giacenza materiale speleo') && substr_count($r['corpo'], '<tr>') === 5,
-        'stampa della giacenza: 4 righe più l\'intestazione', $esito);
+    verifica($r['stato'] === 200 && str_contains($r['corpo'], 'Giacenza del materiale') && substr_count($r['corpo'], '<tr>') === 5 && str_contains($r['corpo'], '<tr class="totale">'),
+        'stampa della giacenza: 4 righe, l\'intestazione e il totale', $esito);
     verifica(!str_contains($r['corpo'], 'gic-barra') && str_contains($r['corpo'], 'assets/js/stampa.js'), '...senza il menu, con lo script di stampa in un file (CSP)', $esito);
 
     // ------------------------------------------------------------------

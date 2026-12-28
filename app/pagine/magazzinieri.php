@@ -10,12 +10,13 @@ declare(strict_types=1);
  *
  *                  Un magazziniere si sceglie fra i soci attivi che non lo
  *                  sono già (nemmeno da non attivi: quelli si riattivano).
- *  Versione .....: 0.4.0
+ *  Versione .....: 0.39.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.4.0  2026-12-16  D.Candela  Prima stesura.
+ *  0.39.0 2026-12-28  D.Candela  Pulsante «Stampa».
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -110,7 +111,7 @@ $azioneForm = static fn(string $azione, int $id, string $etichetta, string $clas
       <?php endforeach; ?>
     </div>
   </div>
-  <div class="col-md-2"><button class="btn btn-secondary w-100" type="submit">Filtra</button></div>
+  <div class="col-md-2 d-flex gap-2"><button class="btn btn-secondary flex-grow-1" type="submit">Filtra</button><?= Stampa::pulsante('elenco-stampa', ['cosa' => 'magazzinieri'] + $filtri, 'Stampa', 'btn btn-outline-secondary text-nowrap') ?></div>
 </form>
 
 <?php if ($elenco === []): ?>

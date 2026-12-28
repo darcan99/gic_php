@@ -9,13 +9,14 @@ declare(strict_types=1);
  *                  codice fiscale, residenza), uguali nel modulo dell'admin
  *                  e in «Modifica i miei dati». Si include con
  *                  $valori (campo => testo) e $prefisso (per gli id).
- *  Versione .....: 0.37.0
+ *  Versione .....: 0.39.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.15.0 2026-12-17  D.Candela  Prima stesura.
  *  0.37.0 2026-12-28  D.Candela  Contatto di emergenza.
+ *  0.39.0 2026-12-28  D.Candela  Scadenza del certificato medico, per gli admin.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -56,6 +57,9 @@ $cvId = static fn(string $c): string => $prefisso . '-' . $c;
   <div class="col-4 col-sm-2"><label class="form-label" for="<?= $cvId('prov') ?>">Prov.</label>
     <input class="form-control text-uppercase" id="<?= $cvId('prov') ?>" name="provincia" maxlength="2" placeholder="EE estero" value="<?= $cvValore('provincia') ?>"></div>
   <?php if (Permessi::isAdmin()): ?>
+  <div class="col-sm-6"><label class="form-label" for="<?= $cvId('cert') ?>">Certificato medico valido fino al</label>
+    <input class="form-control" type="date" id="<?= $cvId('cert') ?>" name="certificato_scadenza" value="<?= $cvValore('certificato_scadenza') ?>"></div>
+  <div class="col-sm-6 form-text align-self-end">Facoltativo: scrivi la scadenza quando il socio lo porta. Vale anche per i corsi. Il documento va nell'archivio, collegato al socio.</div>
   <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" id="<?= $cvId('forza') ?>" name="forza_cf" value="1"<?= !empty($valori['forza_cf']) ? ' checked' : '' ?>>
     <label class="form-check-label small" for="<?= $cvId('forza') ?>">Accetta comunque il codice fiscale se non torna con nome, cognome, data di nascita o sesso, o se è provvisorio (11 cifre)</label></div></div>
   <?php endif; ?>

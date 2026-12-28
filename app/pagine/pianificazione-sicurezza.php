@@ -6,12 +6,13 @@ declare(strict_types=1);
  * ============================================================================
  *  File .........: app/pagine/pianificazione-sicurezza.php
  *  Descrizione ..: Scheda di sicurezza dell'uscita, da stampare e lasciare a chi aspetta notizie.
- *  Versione .....: 0.37.0
+ *  Versione .....: 0.39.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.37.0 2026-12-28  D.Candela  Prima stesura.
+ *  0.39.0 2026-12-28  D.Candela  Modello comune delle stampe.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -25,8 +26,6 @@ if ($v === null) {
     return;
 }
 $persone = Sicurezza::persone($id);
-$gruppo = Configurazione::gruppo();
-$blu = preg_match('/^#[0-9A-Fa-f]{6}$/', (string) ($gruppo['colore_blu_logo'] ?? '')) ? $gruppo['colore_blu_logo'] : '#1F3A5F';
 $rientro = Sicurezza::rientro($v);
 $allarme = Sicurezza::allarme($v);
 $quando = static fn(?DateTimeImmutable $d): string => $d === null ? '' : 'ore ' . $d->format('H:i') . ' del ' . Viste::data($d->format('Y-m-d'));
@@ -36,27 +35,11 @@ $mancano = array_column(array_filter($persone, static fn(array $p): bool => $p['
 $titolo = $v['topos'] ?: ($v['descrizione'] ?: ($v['tipo'] ?: 'Uscita'));
 $mappa = Pianificazione::linkMappa($v['tipo_coordinate'], $v['coordinate']);
 header('Cache-Control: no-store');
-?><!doctype html>
-<html lang="it">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Scheda di sicurezza · <?= $e($titolo) ?></title>
-<link rel="stylesheet" href="assets/css/stampa.css?v=<?= $e(GIC_VERSIONE) ?>">
-<style>:root{--gic-blu:<?= $blu ?>;}@page{size:A4 portrait;}</style>
-<script src="assets/js/stampa.js?v=<?= $e(GIC_VERSIONE) ?>" defer></script>
-</head>
-<body>
-<div class="comandi">
-  <button type="button" data-gic="stampa">Stampa o salva in PDF</button> <a href="index.php?p=pianificazione-scheda&amp;id=<?= $e(rawurlencode($id)) ?>">Torna all'uscita</a>
-  <p>Lasciala a chi aspetta vostre notizie. Contiene numeri privati: a uscita finita va distrutta.</p>
-  <?php if ($mancano !== []): ?><p class="text-danger" data-gic="mancano">Senza contatto di emergenza: <?= $e(implode('; ', $mancano)) ?>. Ognuno può scriverlo nella propria scheda socio.</p><?php endif; ?>
-</div>
-<header>
-  <img src="<?= $e(Configurazione::urlLogo('stampa')) ?>" alt="" class="logo">
-  <h1>Scheda di sicurezza: <?= $e($titolo) ?></h1>
-  <p><?= $e($gruppo['nome_gruppo'] ?? '') ?> · <?= $e(Pianificazione::periodo($v['data_inizio'], $v['data_fine'])) ?><?= $v['stato'] === 'annullata' ? ' · <b>ANNULLATA</b>' : '' ?> · stampata il <?= date('d/m/Y') ?></p>
-</header>
+Stampa::apri('Scheda di sicurezza', ['sotto' => [$titolo . ' · ' . Pianificazione::periodo($v['data_inizio'], $v['data_fine']) . ($v['stato'] === 'annullata' ? ' · ANNULLATA' : '')],
+    'torna' => 'index.php?p=pianificazione-scheda&id=' . rawurlencode($id), 'indietro' => 'Torna all\'uscita',
+    'avvisi' => '<p>Lasciala a chi aspetta vostre notizie. Contiene numeri privati: a uscita finita va distrutta.</p>'
+        . ($mancano !== [] ? '<p class="text-danger" data-gic="mancano">Senza contatto di emergenza: ' . $e(implode('; ', $mancano)) . '. Ognuno può scriverlo nella propria scheda socio.</p>' : '')]);
+?>
 
 <div class="allarme" data-gic="allarme">
   <p>Se non hai notizie entro: <b><?= $oPenna($quando($allarme)) ?></b></p>
@@ -89,5 +72,4 @@ header('Cache-Control: no-store');
   </tbody>
 </table>
 <?php endif; ?>
-</body>
-</html>
+<?php Stampa::chiudi(); ?>

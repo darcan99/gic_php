@@ -7,12 +7,13 @@ declare(strict_types=1);
  *  File .........: app/pagine/riunioni.php
  *  Descrizione ..: Assemblee e riunioni degli organi: le prossime in
  *                  evidenza, poi l'elenco con i filtri. Tutti leggono.
- *  Versione .....: 0.13.0
+ *  Versione .....: 0.39.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.13.0 2026-12-17  D.Candela  Prima stesura.
+ *  0.39.0 2026-12-28  D.Candela  Pulsante «Stampa».
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -31,6 +32,7 @@ $quando = static fn(string $dt): string => Viste::data(substr($dt, 0, 10)) . ' o
   <div class="d-flex flex-wrap gap-2">
     <?php if ($admin): ?><a class="btn btn-primary btn-sm" href="index.php?p=riunione-modulo"><i class="bi bi-plus-lg" aria-hidden="true"></i> Nuova convocazione</a><?php endif; ?>
     <a class="btn btn-outline-secondary btn-sm" href="index.php?p=delibere"><i class="bi bi-journal-check" aria-hidden="true"></i> Registro delle delibere</a>
+    <?= Stampa::pulsante('elenco-stampa', ['cosa' => 'riunioni'] + $f) ?>
   </div>
 </div>
 

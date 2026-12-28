@@ -9,12 +9,13 @@ declare(strict_types=1);
  *                  ente, data e scadenza, con l'avviso per quelle scadute
  *                  o in scadenza entro 90 giorni (R-SCU-10). Lo leggono
  *                  tutti i soci; lo aggiorna l'admin.
- *  Versione .....: 0.20.0
+ *  Versione .....: 0.39.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.20.0 2026-12-17  D.Candela  Prima stesura.
+ *  0.39.0 2026-12-28  D.Candela  Pulsante «Stampa».
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -64,7 +65,10 @@ $e = static fn($v): string => Testo::esc($v === null ? null : (string) $v);
 $segno = ['scaduta' => '<span class="badge text-bg-danger" data-gic="scaduta">scaduta</span>', 'in-scadenza' => '<span class="badge text-bg-warning" data-gic="in-scadenza">in scadenza</span>', 'valida' => ''];
 $daRinnovare = count(array_filter($qualifiche, static fn($q) => $q['stato'] !== 'valida' && $q['attivo']));
 ?>
-<h1 class="h3 mb-3">Istruttori e qualifiche</h1>
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+  <h1 class="h3 mb-0">Istruttori e qualifiche</h1>
+  <?= Stampa::pulsante('elenco-stampa', ['cosa' => 'istruttori']) ?>
+</div>
 <?php if ($errore !== ''): ?><div class="alert alert-danger" role="alert" data-gic="errore"><?= $e($errore) ?></div><?php endif; ?>
 <?php if ($daRinnovare > 0): ?><div class="alert alert-warning" data-gic="avviso-qualifiche"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> <?= $daRinnovare ?> qualifiche di soci attivi sono scadute o scadono entro <?= Scuola::GIORNI_AVVISO_QUALIFICA ?> giorni.</div><?php endif; ?>
 

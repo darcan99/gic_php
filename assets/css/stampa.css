@@ -1,64 +1,123 @@
 /* ============================================================================
  *  GIC-PHP — Gestionale per gruppi speleologici
  *  File .........: assets/css/stampa.css
- *  Descrizione ..: Pagine da stampare (giacenza): A4 orizzontale, righe
- *                  sottili, intestazione della tabella ripetuta su ogni foglio.
- *  Versione .....: 0.37.0
+ *  Descrizione ..: Il modello comune delle stampe (vedi app/lib/Stampa.php):
+ *                  carta intestata, titolo, tabelle, campi, firme. Formato,
+ *                  margini e piè di pagina li scrive Stampa::apri().
+ *  Versione .....: 0.39.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ============================================================================ */
 
-@page { size: A4 landscape; margin: 15mm; }
-body { font-family: Helvetica, Arial, sans-serif; font-size: 9pt; color: #222; margin: 1.5rem; }
-header { border-bottom: 2px solid var(--gic-blu, #1F3A5F); margin-bottom: 1rem; }
-h1 { color: var(--gic-blu, #1F3A5F); font-size: 16pt; margin: 0 0 .2rem; }
-header p { color: #555; margin: 0 0 .5rem; }
-header .logo { float: right; height: 48px; width: auto; margin-left: 1rem; }
-header::after { content: ""; display: block; clear: both; }
-table { width: 100%; border-collapse: collapse; }
-thead { display: table-header-group; }
-th { color: #999; text-align: left; font-weight: bold; padding: 4px 6px; }
-td { border-bottom: 1px solid #ddd; padding: 4px 6px; }
-tr { page-break-inside: avoid; }
-.num { text-align: center; }
-.comandi { margin-bottom: 1rem; }
-@media print { body { margin: 0; } .comandi { display: none; } }
+/* Il piè di pagina: dove il browser non lo sa scrivere, mette il suo. */
+@page { font-family: "Segoe UI", Helvetica, Arial, sans-serif; font-size: 7.5pt; color: #666; }
 
-/* 0.7.0 — rendiconto: sezioni, riquadri del riepilogo e barre. */
-h2 { color: var(--gic-blu, #1F3A5F); font-size: 12pt; margin: 1.2rem 0 .4rem; page-break-after: avoid; }
-.filtri { font-style: italic; }
-.riquadri { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-.riquadri div { border: 1px solid #ccc; border-radius: 4px; padding: 4px 8px; }
-.riquadri b { display: block; font-size: 13pt; color: var(--gic-blu, #1F3A5F); }
+* { box-sizing: border-box; }
+body { font-family: "Segoe UI", Helvetica, Arial, sans-serif; font-size: 10pt; line-height: 1.4; color: #1c1c1c; margin: 0; }
+body.largo { font-size: 9pt; }
+a { color: inherit; }
+
+/* Sullo schermo si vede il foglio com'è. */
+.comandi { padding: .8rem 1rem; background: #fff; border-bottom: 1px solid #d5d9de; font-size: 11pt; }
+.comandi button { font: inherit; padding: .4rem .9rem; margin-right: .6rem; color: #fff; background: var(--gic-blu, #1F3A5F); border: 0; border-radius: .3rem; cursor: pointer; }
+.comandi a { color: var(--gic-blu, #1F3A5F); }
+.comandi p { margin: .5rem 0 0; font-size: 10pt; }
+@media screen {
+  body { background: #e9ecef; }
+  .foglio { background: #fff; width: 210mm; max-width: 100%; min-height: 297mm; margin: 1rem auto; padding: 14mm; box-shadow: 0 1px 6px rgba(0, 0, 0, .25); overflow-x: auto; }
+  .largo .foglio { width: 297mm; min-height: 210mm; }
+  .documento + .documento { border-top: 1px dashed #aab; margin-top: 14mm; padding-top: 14mm; }
+}
+@media screen and (max-width: 700px) { .foglio { padding: 5mm; margin: 0; } }
+@media print { .comandi { display: none; } }
+
+/* Carta intestata e titolo */
+.testata { display: flex; align-items: center; gap: 5mm; padding-bottom: 3mm; border-bottom: .5mm solid var(--gic-blu, #1F3A5F); }
+.testata .logo { height: 16mm; width: auto; max-width: 45mm; object-fit: contain; }
+.testata strong { display: block; font-size: 13pt; line-height: 1.2; color: var(--gic-blu, #1F3A5F); }
+.testata span { display: block; font-size: 8.5pt; color: #555; }
+.titolo { margin: 7mm 0 6mm; text-align: center; }
+.titolo h1 { margin: 0; font-size: 17pt; line-height: 1.2; color: #1c1c1c; }
+.titolo p { margin: 1mm 0 0; color: #555; }
+.largo .titolo { margin: 5mm 0 4mm; }
+h2 { margin: 6mm 0 2mm; font-size: 12pt; color: var(--gic-blu, #1F3A5F); break-after: avoid; }
+h3 { margin: 4mm 0 1mm; font-size: 10.5pt; break-after: avoid; }
+p { margin: 0 0 2mm; orphans: 3; widows: 3; }
+.documento + .documento { break-before: page; }
+
+/* Tabelle: la testa si ripete su ogni foglio, le righe non si spezzano. */
+table { width: 100%; border-collapse: collapse; margin-bottom: 4mm; }
+thead { display: table-header-group; }
+th { text-align: left; vertical-align: bottom; font-size: .88em; font-weight: 600; color: var(--gic-blu, #1F3A5F); padding: 1.2mm 2mm; border-bottom: .4mm solid var(--gic-blu, #1F3A5F); }
+td { vertical-align: top; padding: 1.3mm 2mm; border-bottom: .2mm solid #d4d8dd; overflow-wrap: break-word; }
+th:first-child, td:first-child { padding-left: 0; }
+th:last-child, td:last-child { padding-right: 0; }
+tr { break-inside: avoid; }
+.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.centro { text-align: center; }
+.stretta { white-space: nowrap; width: 1%; }
+.cf { font-family: Consolas, "Courier New", monospace; font-size: .92em; white-space: nowrap; }
+tr.totale { break-before: avoid; }
+tr.gruppo { break-after: avoid; }
+tr.totale td { font-weight: bold; border-top: .4mm solid var(--gic-blu, #1F3A5F); border-bottom: 0; }
+tr.gruppo td { font-weight: bold; color: var(--gic-blu, #1F3A5F); padding-top: 3mm; }
+tr.annullata td { color: #888; text-decoration: line-through; }
+.piccolo { font-size: .88em; color: #555; }
+.vuoto { text-align: center; color: #555; padding: 6mm 0; }
+.text-danger { color: #b00020; }
+
+/* Campi, testi, firme */
+dl.campi { display: grid; grid-template-columns: 45mm 1fr; margin: 0 0 4mm; }
+dl.campi dt, dl.campi dd { padding: 1.3mm 0; border-bottom: .2mm solid #d4d8dd; break-inside: avoid; }
+dl.campi dt { font-weight: 600; color: var(--gic-blu, #1F3A5F); padding-right: 3mm; }
+dl.campi dd { margin: 0; overflow-wrap: anywhere; }
+.corpo { line-height: 1.55; text-align: justify; hyphens: auto; }
+ol.odg { margin: 0 0 4mm; padding-left: 7mm; line-height: 1.6; }
+ul.nomi { columns: 3; column-gap: 6mm; list-style: none; margin: 0 0 3mm; padding: 0; font-size: .92em; }
+ul.nomi li { break-inside: avoid; }
+.delibera { margin: 2mm 0 4mm; padding: 2mm 4mm; border-left: 1mm solid var(--gic-blu, #1F3A5F); background: #f4f6f8; break-inside: avoid; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+.delibera p { margin: 0; }
+.delibera .esito { font-weight: 600; margin-bottom: 1mm; }
+.riquadro { border: .3mm solid #99a; border-radius: 1mm; padding: 3mm 4mm; margin: 4mm 0; break-inside: avoid; }
+.taglio { border-top: .3mm dashed #777; margin-top: 9mm; padding-top: 4mm; break-inside: avoid; line-height: 2; }
+.bozza { color: #b00020; font-weight: bold; }
+.timbro { border: .5mm solid #b00020; color: #b00020; font-weight: bold; padding: 1.5mm 3mm; display: inline-block; }
+.firme { display: flex; justify-content: space-between; gap: 12mm; margin-top: 12mm; break-inside: avoid; break-before: avoid; }
+.firme .firma { flex: 0 1 65mm; text-align: center; }
+.firme .firma:only-child { margin-left: auto; }
+.firma span { display: block; }
+.firma i { display: block; height: 13mm; border-bottom: .3mm solid #333; }
+.firma b { display: block; margin-top: 1mm; font-weight: normal; font-size: .92em; min-height: 1.4em; }
+table.a-mano td { height: 9mm; vertical-align: middle; }
+table.a-mano td.scrivi { border-bottom: .3mm solid #777; }
+.a-penna { display: inline-block; min-width: 28mm; width: 80%; height: 1em; border-bottom: .3mm dotted #666; }
+.riga { display: inline-block; width: 55mm; border-bottom: .3mm solid #666; height: 1em; }
+.casella { display: inline-block; width: 3.2mm; height: 3.2mm; border: .3mm solid var(--gic-blu, #1F3A5F); }
+
+/* Rendiconto delle attività: riepilogo e barre */
+.riquadri { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3mm; margin-bottom: 4mm; }
+.riquadri div { border: .3mm solid #c5cad1; border-radius: 1mm; padding: 2mm 3mm; break-inside: avoid; font-size: .92em; color: #555; }
+.riquadri b { display: block; font-size: 14pt; line-height: 1.2; color: var(--gic-blu, #1F3A5F); }
 .barra { display: inline-flex; height: 9pt; vertical-align: middle; border: 1px solid #bbb; border-radius: 2px; overflow: hidden; min-width: 2px; }
 .barra .a { background: #FFF1A8; } .barra .u { background: #BBD6F2; }
 .barra .a, .barra .u { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-section { page-break-inside: auto; }
 
-/* 0.9.0 — pianificazione: programma (righe annullate) e scheda verticale. */
-tr.annullata td { color: #999; font-style: italic; }
-dl.campi { display: grid; grid-template-columns: 11rem 1fr; margin: 0 0 1rem; }
-dl.campi dt { font-weight: bold; color: var(--gic-blu, #1F3A5F); padding: 3px 0; border-bottom: 1px solid #ddd; }
-dl.campi dd { margin: 0; padding: 3px 0; border-bottom: 1px solid #ddd; white-space: pre-wrap; }
-.casella { display: inline-block; width: 10px; height: 10px; border: 1px solid var(--gic-blu, #1F3A5F); }
-
-/* 0.10.0 — contabilità: Modello D e ricevute. */
-table.modello-d { margin-bottom: .8rem; }
-table.modello-d .num { text-align: right; width: 6.5rem; }
-table.modello-d tr.sezione td { font-weight: bold; color: var(--gic-blu, #1F3A5F); padding-top: 8px; }
-table.modello-d tr.totale td { font-weight: bold; border-top: 1px solid #999; }
+/* Modello D e ricevute */
+table.modello-d { font-size: 9pt; }
+table.modello-d .num { width: 26mm; }
+table.modello-d tr.sezione td { font-weight: bold; color: var(--gic-blu, #1F3A5F); padding-top: 3mm; }
+table.modello-d tr.totale td { border-top: .2mm solid #777; border-bottom: .2mm solid #d4d8dd; }
 table.modello-d tr.avanzo td { font-style: italic; font-weight: bold; }
-table.modello-d tr.voce td:first-child { padding-left: 14px; }
-.text-danger { color: #b00020; }
-body.ricevuta { max-width: 17cm; }
-.titolo-ricevuta { font-size: 15pt; margin-top: 1.5rem; }
-.corpo { line-height: 1.6; }
+table.modello-d tr.voce td:first-child { padding-left: 4mm; }
+.importo { font-size: 15pt; font-weight: bold; }
+.annullata .corpo { text-decoration: line-through; color: #777; }
 .bollo { font-size: 9pt; }
-.bollo.marca { border: 1px dashed #999; display: inline-block; padding: 1.2cm .6cm; }
-.firma { margin-top: 2rem; margin-left: auto; width: 7cm; text-align: center; }
-.riga-firma { border-bottom: 1px solid #333; height: 1.5cm; }
-.timbro { border: 2px solid #b00020; color: #b00020; font-weight: bold; padding: 4px 8px; display: inline-block; }
-body.annullata .corpo { text-decoration: line-through; color: #777; }
+.bollo.marca { border: .3mm dashed #999; display: inline-block; padding: 12mm 6mm; }
+
+/* Scheda di sicurezza */
+.allarme { border: .6mm solid #b00020; border-radius: 1.5mm; padding: 2mm 5mm; margin-bottom: 5mm; font-size: 11pt; break-inside: avoid; }
+.allarme p { margin: 1.5mm 0; }
+.allarme ol { margin: 1.5mm 0; padding-left: 6mm; }
 
 /* 0.18.0 — tesserini: formato carta di credito (ISO/IEC 7810 ID-1,
    85,6 × 54 mm), due colonne per cinque righe su A4 verticale. */
@@ -101,11 +160,19 @@ body.attestati { page: attestati; font-size: 12pt; }
 .a-firme { display: flex; justify-content: space-between; width: 100%; margin-top: 8mm; }
 .a-firme > div { width: 70mm; }
 .a-firme span { font-size: 10pt; }
-.a-firme .riga-firma { height: 14mm; }
-table.registro th, table.registro td.num { text-align: center; }
-table.registro th { font-size: 7pt; color: #555; }
-/* 0.37.0 — scheda di sicurezza: riquadro dell'allarme e righe da riempire a penna. */
-.allarme { border: 2px solid #b00020; border-radius: 4px; padding: 6px 12px; margin-bottom: 1rem; font-size: 11pt; }
-.allarme p { margin: .3rem 0; }
-.allarme ol { margin: .3rem 0; padding-left: 1.4rem; }
-.a-penna { display: inline-block; min-width: 7rem; width: 80%; height: 1em; border-bottom: 1px dotted #666; }
+.a-firme .riga-firma { height: 14mm; border-bottom: .3mm solid #333; margin-bottom: 1mm; }
+table.registro th.num, table.registro td.num { text-align: center; padding-left: 1mm; padding-right: 1mm; }
+body.tesserini { line-height: normal; }
+@media screen {
+  .tesserino, .attestato { background: #fff; }
+  .fogli { width: 180mm; margin: 1rem auto; }
+  .attestati main { width: 273mm; max-width: 100%; margin: 1rem auto; }
+}
+
+/* 0.39.0 — scheda del socio e gruppi da non dividere */
+.foto-socio { float: right; width: 28mm; height: 36mm; object-fit: cover; border: .2mm solid #bbb; margin: 0 0 3mm 6mm; }
+.unito { break-inside: avoid; }
+.meta { width: 45%; }
+.larga { width: 30%; }
+th.cf { font-family: inherit; }
+th.scrivi { width: 32%; }

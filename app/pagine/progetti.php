@@ -7,12 +7,13 @@ declare(strict_types=1);
  *  File .........: app/pagine/progetti.php
  *  Descrizione ..: Elenco dei progetti con filtri per stato (di serie gli
  *                  aperti), anno e tipo, e ricerca. Come Progetti.tsx.
- *  Versione .....: 0.6.0
+ *  Versione .....: 0.39.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.6.0  2026-12-16  D.Candela  Prima stesura.
+ *  0.39.0 2026-12-28  D.Candela  Pulsante «Stampa».
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -35,6 +36,7 @@ $filtrato = $filtri['testo'] . $filtri['anno'] . $filtri['tipo'] !== '' || $filt
   <h1 class="h3 mb-0">Progetti <span class="badge text-bg-light border fs-6" data-gic="conteggio"><?= count($elenco) ?></span></h1>
   <div class="d-flex gap-2">
     <a class="btn btn-outline-secondary btn-sm" href="index.php?p=progetti-csv&amp;<?= $e($query) ?>"><i class="bi bi-filetype-csv" aria-hidden="true"></i> Esporta CSV</a>
+    <?= Stampa::pulsante('elenco-stampa', ['cosa' => 'progetti'] + $filtri) ?>
     <a class="btn btn-primary btn-sm" href="index.php?p=progetto-modulo"><i class="bi bi-plus-lg" aria-hidden="true"></i> Nuovo progetto</a>
   </div>
 </div>

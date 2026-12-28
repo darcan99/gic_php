@@ -14,13 +14,14 @@ declare(strict_types=1);
  *                  partecipanti nuovi e lo dice; R-USC-2 propone di
  *                  togliere dal progetto chi non è più in nessuna uscita
  *                  (la conferma è nella pagina del progetto).
- *  Versione .....: 0.23.0
+ *  Versione .....: 0.39.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.6.0  2026-12-16  D.Candela  Prima stesura.
  *  0.23.0 2026-12-23  D.Candela  Modifica ed Elimina solo a chi può (R-REL-1).
+ *  0.39.0 2026-12-28  D.Candela  Pulsante «Stampa».
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -117,8 +118,9 @@ $e = [Viste::class, 'esc'];
   </div>
   <?= Viste::frecce(Progetti::usciteVicine($id, $idProgetto), 'index.php?p=uscita&id=', 'id_uscita', 'data_uscita') ?>
 </div>
-<?php if ($puoModificare): ?>
 <div class="d-flex flex-wrap align-items-start gap-2 mb-3">
+  <?= Stampa::pulsante('scheda-stampa', ['cosa' => 'uscita', 'id' => $id]) ?>
+<?php if ($puoModificare): ?>
   <a class="btn btn-outline-primary btn-sm" href="index.php?p=uscita&amp;id=<?= $e(rawurlencode($id)) ?>&amp;modifica=1"><i class="bi bi-pencil" aria-hidden="true"></i> Modifica</a>
   <details class="text-start">
     <summary class="btn btn-outline-danger btn-sm"><i class="bi bi-trash" aria-hidden="true"></i> Elimina</summary>
@@ -129,8 +131,8 @@ $e = [Viste::class, 'esc'];
       <button class="btn btn-danger btn-sm" type="submit">Elimina definitivamente</button>
     </form>
   </details>
-</div>
 <?php endif; ?>
+</div>
 <dl class="row" style="max-width: 56rem">
   <dt class="col-sm-3">Data</dt><dd class="col-sm-9"><?= Viste::data($u['data_uscita']) ?></dd>
   <dt class="col-sm-3">Tipo</dt><dd class="col-sm-9"><?= $e($u['tipo_uscita']) ?: '—' ?></dd>

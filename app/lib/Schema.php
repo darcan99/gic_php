@@ -9,7 +9,7 @@ declare(strict_types=1);
  *                  aggiorna quelli già installati. La usa l'installazione dal
  *                  browser, per chi non ha accesso a phpMyAdmin o alla riga
  *                  di comando, e index.php a ogni richiesta (aggiorna()).
- *  Versione .....: 0.38.0
+ *  Versione .....: 0.39.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -33,6 +33,7 @@ declare(strict_types=1);
  *  0.36.0 2026-12-28  D.Candela  015_adesioni.sql: iscrizioni alle uscite e inviti.
  *  0.37.0 2026-12-28  D.Candela  016_sicurezza.sql: scheda di sicurezza.
  *  0.38.0 2026-12-28  D.Candela  017_promemoria.sql: promemoria automatici.
+ *  0.39.0 2026-12-28  D.Candela  018_certificato.sql.
  * ============================================================================
  */
 
@@ -63,6 +64,7 @@ final class Schema
         '015_adesioni.sql'    => 'pianificazione.invito_rev',
         '016_sicurezza.sql'   => 'pianificazione.allarme_ore',
         '017_promemoria.sql'  => 'email_impostazioni.pro_ultimo',
+        '018_certificato.sql' => 'configurazione_gruppo.certificato_richiesto',
     ];
 
     /** Quante tabelle ha già il database collegato. */

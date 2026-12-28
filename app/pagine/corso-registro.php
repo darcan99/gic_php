@@ -9,12 +9,13 @@ declare(strict_types=1);
  *                  lezioni per colonne, con le presenze segnate, la
  *                  frequenza e i requisiti; in fondo istruttori per lezione.
  *                  Lo vedono direttore e istruttori.
- *  Versione .....: 0.20.0
+ *  Versione .....: 0.39.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.20.0 2026-12-17  D.Candela  Prima stesura.
+ *  0.39.0 2026-12-28  D.Candela  Modello comune delle stampe.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -29,26 +30,12 @@ $presenze = [];
 foreach (Db::righe('SELECT p.id_lezione, p.id_iscritto FROM corsi_presenze p JOIN corsi_lezioni l ON l.id_lezione = p.id_lezione WHERE l.id_corso = ?', [$corso['id_corso']]) as $p) {
     $presenze[$p['id_iscritto']][$p['id_lezione']] = true;
 }
-$gruppo = Configurazione::gruppo();
 $e = static fn($v): string => Testo::esc($v === null ? null : (string) $v);
-$blu = preg_match('/^#[0-9A-Fa-f]{6}$/', (string) ($gruppo['colore_blu_logo'] ?? '')) ? $gruppo['colore_blu_logo'] : '#1F3A5F';
 $sigla = ['teoria' => 'T', 'palestra' => 'P', 'grotta' => 'G', 'altro' => 'A'];
-?><!doctype html>
-<html lang="it">
-<head>
-<meta charset="utf-8">
-<title>Registro — <?= $e($corso['titolo']) ?></title>
-<link rel="stylesheet" href="assets/css/stampa.css?v=<?= $e(GIC_VERSIONE) ?>">
-<style>:root{--gic-blu:<?= $blu ?>;}</style>
-<script src="assets/js/stampa.js?v=<?= $e(GIC_VERSIONE) ?>" defer></script>
-</head>
-<body>
-<div class="comandi"><button type="button" data-gic="stampa">Stampa o salva in PDF</button> <a href="index.php?p=corso&amp;id=<?= $e(rawurlencode($corso['id_corso'])) ?>">Torna al corso</a></div>
-<header>
-  <img src="<?= $e(Configurazione::urlLogo('stampa')) ?>" alt="" class="logo">
-  <h1>Registro — <?= $e($corso['titolo']) ?></h1>
-  <p><?= $e($gruppo['nome_gruppo'] ?? '') ?> · direttore <?= $e($corso['direttore'] ?? '—') ?> · dal <?= $e(Csv::data($corso['data_inizio'])) ?><?= $corso['data_fine'] !== null ? ' al ' . $e(Csv::data($corso['data_fine'])) : '' ?> · frequenza minima <?= (int) $corso['presenze_minime'] ?>%</p>
-</header>
+Stampa::apri('Registro del corso', ['largo' => true, 'sotto' => [$corso['titolo'], 'dal ' . Csv::data($corso['data_inizio']) . ($corso['data_fine'] !== null ? ' al ' . Csv::data($corso['data_fine']) : '')
+    . ' · direttore: ' . ($corso['direttore'] ?? '—') . ' · frequenza minima ' . (int) $corso['presenze_minime'] . '%'],
+    'torna' => 'index.php?p=corso&id=' . rawurlencode($corso['id_corso']), 'indietro' => 'Torna al corso']);
+?>
 <table class="registro" data-gic="registro">
   <thead><tr><th>Allievo</th>
     <?php foreach ($lezioni as $n => $l): ?><th class="num" title="<?= $e($l['titolo']) ?>"><?= $n + 1 ?><br><?= $sigla[$l['tipo']] ?><br><?= $e(date('d/m', strtotime((string) $l['data']))) ?></th><?php endforeach; ?>
@@ -61,14 +48,11 @@ $sigla = ['teoria' => 'T', 'palestra' => 'P', 'grotta' => 'G', 'altro' => 'A'];
   <?php endforeach; ?>
   </tbody>
 </table>
+<p class="piccolo">● presente · A assente · T teoria · P palestra · G grotta</p>
 <h2>Lezioni e uscite</h2>
-<table>
-  <thead><tr><th class="num">N.</th><th>Data</th><th>Tipo</th><th>Argomento o meta</th><th>Istruttori presenti</th></tr></thead>
-  <tbody>
-  <?php foreach ($lezioni as $n => $l): ?>
-    <tr><td class="num"><?= $n + 1 ?></td><td><?= $e(Csv::data($l['data'])) ?></td><td><?= $e(Scuola::TIPI_LEZIONE[$l['tipo']]) ?></td><td><?= $e($l['titolo']) ?><?= $l['luogo'] !== null ? ' — ' . $e($l['luogo']) : '' ?></td><td><?= $e($l['istruttori']) ?></td></tr>
-  <?php endforeach; ?>
-  </tbody>
-</table>
-</body>
-</html>
+<?php
+echo Stampa::tabella(['N.' => 'stretta', 'Data' => 'stretta', 'Tipo' => 'stretta', 'Argomento o meta' => '', 'Istruttori presenti' => ''],
+    array_map(static fn(array $l, int $n): array => [$n + 1, Csv::data($l['data']), Scuola::TIPI_LEZIONE[$l['tipo']], $l['titolo'] . ($l['luogo'] !== null ? ' — ' . $l['luogo'] : ''), $l['istruttori']], $lezioni, array_keys($lezioni)),
+    ['vuoto' => 'Nessuna lezione in calendario.']);
+echo Stampa::firme(['Il Direttore del corso' => $corso['direttore']]);
+Stampa::chiudi();

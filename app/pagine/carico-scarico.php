@@ -10,13 +10,14 @@ declare(strict_types=1);
  *                  tutti; registra, modifica ed elimina chi ha il permesso
  *                  «carico_scarico». Il CSV (carico-scarico-csv)
  *                  usa gli stessi filtri e le colonne dell'originale.
- *  Versione .....: 0.17.0
+ *  Versione .....: 0.39.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.4.0  2026-12-16  D.Candela  Prima stesura.
  *  0.17.0 2026-12-17  D.Candela  Motivo degli scarichi: colonna, filtro e riepilogo per anno.
+ *  0.39.0 2026-12-28  D.Candela  Pulsante «Stampa».
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -39,6 +40,7 @@ $csv = 'index.php?' . http_build_query(['p' => 'carico-scarico-csv'] + array_fil
   <h1 class="h3 mb-0">Movimenti di magazzino</h1>
   <div class="d-flex gap-2">
     <a class="btn btn-outline-secondary" href="<?= $e($csv) ?>"><i class="bi bi-filetype-csv" aria-hidden="true"></i> Esporta CSV</a>
+    <?= Stampa::pulsante('elenco-stampa', ['cosa' => 'carico-scarico'] + $filtri, 'Stampa', 'btn btn-outline-secondary') ?>
     <?php if ($puo): ?>
     <a class="btn btn-primary" href="index.php?p=movimento"><i class="bi bi-box-arrow-in-down" aria-hidden="true"></i> Registra movimento</a>
     <?php endif; ?>

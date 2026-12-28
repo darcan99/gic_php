@@ -11,7 +11,7 @@ declare(strict_types=1);
  *
  *                  Pagine via querystring e non URL riscritti: niente
  *                  mod_rewrite, quindi funziona su qualunque hosting.
- *  Versione .....: 0.38.0
+ *  Versione .....: 0.39.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -42,6 +42,7 @@ declare(strict_types=1);
  *  0.36.0 2026-12-28  D.Candela  Rotta pianificazione-ics.
  *  0.37.0 2026-12-28  D.Candela  Rotta pianificazione-sicurezza.
  *  0.38.0 2026-12-28  D.Candela  Promemoria automatici.
+ *  0.39.0 2026-12-28  D.Candela  Rotte delle stampe nuove.
  * ============================================================================
  */
 
@@ -120,6 +121,13 @@ $pagine = [
     'ricevuta'        => ['file' => 'ricevuta.php',        'accesso' => 'utente',  'titolo' => 'Ricevuta', 'menu' => 'contabilita'],
     'ricevuta-modulo' => ['file' => 'ricevuta-modulo.php', 'accesso' => 'contabile',  'titolo' => 'Nuova ricevuta', 'menu' => 'contabilita'],
     'ricevuta-stampa' => ['file' => 'ricevuta-stampa.php', 'accesso' => 'utente',  'titolo' => 'Ricevuta', 'grezza' => true],
+    'elenco-stampa' => ['file' => 'elenco-stampa.php', 'accesso' => 'utente', 'titolo' => 'Elenco', 'grezza' => true],
+    'soci-libro' => ['file' => 'soci-libro.php', 'accesso' => 'admin', 'titolo' => 'Libro degli associati', 'grezza' => true],
+    'socio-stampa' => ['file' => 'socio-stampa.php', 'accesso' => 'utente', 'titolo' => 'Socio', 'grezza' => true],
+    'organi-stampa' => ['file' => 'organi-stampa.php', 'accesso' => 'utente', 'titolo' => 'Organi sociali', 'grezza' => true],
+    'delibere-stampa' => ['file' => 'delibere-stampa.php', 'accesso' => 'utente', 'titolo' => 'Delibere', 'grezza' => true],
+    'associazione-stampa' => ['file' => 'associazione-stampa.php', 'accesso' => 'utente', 'titolo' => 'Dati associativi', 'grezza' => true],
+    'scheda-stampa' => ['file' => 'scheda-stampa.php', 'accesso' => 'utente', 'titolo' => 'Scheda', 'grezza' => true],
     'quote'           => ['file' => 'quote.php',           'accesso' => 'contabile', 'titolo' => 'Quote associative'],
     'associazione'    => ['file' => 'associazione.php',    'accesso' => 'utente', 'titolo' => 'Dati associativi'],
     'associazione-modulo' => ['file' => 'associazione-modulo.php', 'accesso' => 'contabile', 'titolo' => 'Dati dell\'associazione', 'menu' => 'associazione'],

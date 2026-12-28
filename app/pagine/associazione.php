@@ -8,12 +8,13 @@ declare(strict_types=1);
  *  Descrizione ..: Dati associativi: anagrafica dell'associazione, affiliazioni
  *                  ad altri enti, tipologie di socio con la quota. La leggono
  *                  tutti i soci; la modifica chi gestisce la contabilità.
- *  Versione .....: 0.28.0
+ *  Versione .....: 0.39.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.28.0 2026-12-23  D.Candela  Prima stesura.
+ *  0.39.0 2026-12-28  D.Candela  Pulsante «Stampa».
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -63,7 +64,10 @@ $righe = array_filter([
 ]);
 $badge = ['pagata' => ['text-bg-success', 'Pagata'], 'da_pagare' => ['text-bg-warning', 'Da pagare'], 'gratuita' => ['text-bg-light border', 'Senza costo'], 'no' => ['text-bg-light border', '—']];
 ?>
-<h1 class="h3 mb-3">Dati associativi</h1>
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+  <h1 class="h3 mb-0">Dati associativi</h1>
+  <?= Stampa::pulsante('associazione-stampa') ?>
+</div>
 <?php if ($errore !== ''): ?><div class="alert alert-danger" role="alert" data-gic="errore"><?= $e($errore) ?></div><?php endif; ?>
 
 <section class="card mb-4" style="max-width: 60rem" data-gic="dati">

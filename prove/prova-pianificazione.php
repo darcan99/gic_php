@@ -252,7 +252,7 @@ try {
     $admin->post('index.php?p=pianificazione-modulo&id=pr-1', ['data_inizio' => $domani, 'topos' => 'Nel periodo', 'righe' => [['codice_articolo' => 'CASCO-02', 'quantita' => '1']], 'materiale_extra' => 'corde di Anna'] + $vuoto);
     $r = $admin->get('index.php?p=pianificazione-stampa&id=pr-1');
     verifica(str_contains(testo($r), 'Materiale da preparare') && str_contains($r['corpo'], 'class="casella"') && str_contains(testo($r), 'corde di Anna')
-          && str_contains($r['corpo'], '@page{size:A4 portrait;}'), 'scheda da stampare, verticale, con le caselle del materiale', $esito);
+          && str_contains($r['corpo'], '@page{size:A4 portrait;'), 'scheda da stampare, verticale, con le caselle del materiale', $esito);
     $r = $admin->get('index.php?p=rendiconto&anno=' . date('Y', strtotime($domani)) . '&mese=' . (int) date('n', strtotime($domani)) . '&giorno=' . $domani);
     verifica(str_contains($r['corpo'], 'href="index.php?p=pianificazione-scheda&amp;id=pr-1"'), 'dal calendario del rendiconto si apre la voce', $esito);
 } finally {

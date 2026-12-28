@@ -7,13 +7,14 @@ declare(strict_types=1);
  *  File .........: app/pagine/rimborsi.php
  *  Descrizione ..: Note spese: il socio vede le sue, l'admin tutte, con
  *                  quanto si deve a ogni socio.
- *  Versione .....: 0.24.0
+ *  Versione .....: 0.39.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.11.0 2026-12-17  D.Candela  Prima stesura.
  *  0.24.0 2026-12-23  D.Candela  Pulsanti di gestione anche al tesoriere (R-TES-1).
+ *  0.39.0 2026-12-28  D.Candela  Pulsante «Stampa».
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -31,7 +32,10 @@ $debiti = $contabile ? Rimborsi::debitiPerSocio() : [];
 ?>
 <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
   <h1 class="h3 mb-0">Rimborsi spese</h1>
+  <div class="d-flex flex-wrap gap-2">
+  <?= Stampa::pulsante('elenco-stampa', ['cosa' => 'rimborsi'] + $f) ?>
   <a class="btn btn-primary btn-sm" href="index.php?p=rimborso-modulo"><i class="bi bi-plus-lg" aria-hidden="true"></i> Nuova nota spese</a>
+  </div>
 </div>
 <p class="text-secondary small"><?= $contabile
     ? 'Le note inserite dai soci vanno approvate; quelle che inserisci tu sono già approvate. Il rimborso registra le uscite nella prima nota e carica in magazzino il materiale acquistato.'

@@ -7,12 +7,13 @@ declare(strict_types=1);
  *  File .........: app/pagine/quote.php
  *  Descrizione ..: Quote associative dell'anno: chi ha pagato, chi no, e
  *                  l'incasso di più quote insieme con le ricevute (R-QUO-3).
- *  Versione .....: 0.28.0
+ *  Versione .....: 0.39.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.28.0 2026-12-23  D.Candela  Prima stesura.
+ *  0.39.0 2026-12-28  D.Candela  Pulsante «Stampa».
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -64,10 +65,11 @@ $sel = static fn($a, $b): string => (string) $a === (string) $b ? ' selected' : 
 <nav class="small mb-2"><a href="index.php?p=contabilita">Contabilità</a></nav>
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
   <h1 class="h3 mb-0">Quote associative <?= $anno ?></h1>
+  <div class="d-flex flex-wrap gap-2"><?= Stampa::pulsante('elenco-stampa', ['cosa' => 'quote', 'anno' => $anno]) ?>
   <div class="btn-group" role="group" aria-label="Anno">
     <a class="btn btn-sm btn-outline-secondary" href="index.php?p=quote&amp;anno=<?= $anno - 1 ?>"><i class="bi bi-chevron-left" aria-hidden="true"></i> <?= $anno - 1 ?></a>
     <?php if ($anno <= $corrente): ?><a class="btn btn-sm btn-outline-secondary" href="index.php?p=quote&amp;anno=<?= $anno + 1 ?>"><?= $anno + 1 ?> <i class="bi bi-chevron-right" aria-hidden="true"></i></a><?php endif; ?>
-  </div>
+  </div></div>
 </div>
 <p data-gic="conteggi"><strong><?= $conta['pagata'] ?></strong> pagate (€ <?= Contabilita::euro($incassato) ?>) · <strong><?= $conta['da_pagare'] ?></strong> da pagare<?= $conta['non_dovuta'] > 0 ? ' · ' . $conta['non_dovuta'] . ' non dovute' : '' ?>
   <?= $conta['senza_ricevuta'] > 0 ? ' · ' . $conta['senza_ricevuta'] . ' senza ricevuta' : '' ?></p>

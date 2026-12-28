@@ -10,12 +10,13 @@ declare(strict_types=1);
  *                  gli idonei del corso (?corso=). Lo stampano admin e
  *                  direttore, e solo per chi ha esito «idoneo» (R-SCU-11).
  *                  Firme del direttore e del presidente in carica.
- *  Versione .....: 0.20.0
+ *  Versione .....: 0.39.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
  *  CRONOLOGIA
  *  0.20.0 2026-12-17  D.Candela  Prima stesura.
+ *  0.39.0 2026-12-28  D.Candela  Modello comune delle stampe.
  * ============================================================================
  */
 defined('GIC_ROOT') or exit;
@@ -36,20 +37,10 @@ $gruppo = Configurazione::gruppo();
 $fine = (string) ($corso['data_fine'] ?? $corso['data_inizio']);
 $presidente = Tesserini::presidente((int) substr($fine, 0, 4));
 $e = static fn($v): string => Testo::esc($v === null ? null : (string) $v);
-$blu = preg_match('/^#[0-9A-Fa-f]{6}$/', (string) ($gruppo['colore_blu_logo'] ?? '')) ? $gruppo['colore_blu_logo'] : '#1F3A5F';
 $ore = (int) Db::valore('SELECT COUNT(*) FROM corsi_lezioni WHERE id_corso = ? AND presenze_segnate = 1', [$corso['id_corso']]);
-?><!doctype html>
-<html lang="it">
-<head>
-<meta charset="utf-8">
-<title>Attestati — <?= $e($corso['titolo']) ?></title>
-<link rel="stylesheet" href="assets/css/stampa.css?v=<?= $e(GIC_VERSIONE) ?>">
-<style>:root{--gic-blu:<?= $blu ?>;}</style>
-<script src="assets/js/stampa.js?v=<?= $e(GIC_VERSIONE) ?>" defer></script>
-</head>
-<body class="attestati">
-<div class="comandi"><button type="button" data-gic="stampa">Stampa o salva in PDF</button> <a href="index.php?p=corso&amp;id=<?= $e(rawurlencode($corso['id_corso'])) ?>">Torna al corso</a>
-  <p><?= count($iscritti) ?> attestati<?= $presidente === null ? ' · nessun presidente in carica: la firma resta vuota (Organi sociali)' : '' ?>.</p></div>
+Stampa::apri('Attestati — ' . $corso['titolo'], ['foglio' => false, 'classe' => 'attestati', 'torna' => 'index.php?p=corso&id=' . rawurlencode($corso['id_corso']), 'indietro' => 'Torna al corso',
+    'avvisi' => '<p>' . count($iscritti) . ' attestati' . ($presidente === null ? ' · nessun presidente in carica: la firma resta vuota (Organi sociali)' : '') . '.</p>']);
+?>
 <?php if ($iscritti === []): ?><p data-gic="nessun-attestato">Nessun iscritto con esito «idoneo».</p><?php endif; ?>
 <?php foreach ($iscritti as $x): ?>
 <section class="attestato" data-iscritto="<?= $e($x['id_iscritto']) ?>">
@@ -71,5 +62,4 @@ $ore = (int) Db::valore('SELECT COUNT(*) FROM corsi_lezioni WHERE id_corso = ? A
   <p class="a-piccolo"><?= $e(Csv::data($fine)) ?></p>
 </section>
 <?php endforeach; ?>
-</body>
-</html>
+<?php Stampa::chiudi(); ?>

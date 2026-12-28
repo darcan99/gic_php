@@ -138,7 +138,7 @@ try {
     $r = $admin->get('index.php?p=soci-csv&stato=tutti');
     verifica(str_contains($r['intestazioni'], 'Content-Type: text/csv') && str_contains($r['intestazioni'], 'filename="gic_soci_'),
         'CSV: tipo e nome del file', $esito);
-    verifica(str_starts_with($r['corpo'], "\u{FEFF}Codice socio;Cognome;Nome;Anno di associazione;Attivo;Email;Telefono;Data di nascita;Codice fiscale;Comune;Provincia\r\n"),
+    verifica(str_starts_with($r['corpo'], "\u{FEFF}Codice socio;Cognome;Nome;Anno di associazione;Attivo;Email;Telefono;Data di nascita;Codice fiscale;Comune;Provincia;Certificato medico fino al\r\n"),
         'CSV: BOM, punto e virgola, colonne riservate per l\'admin', $esito, substr($r['corpo'], 0, 120));
     verifica(str_contains($r['corpo'], "Rossi;Mario;2001;Sì;mario@prova.it;+39 333 1234567;17/05/1980"), 'CSV: riga di Rossi con data all\'italiana', $esito);
     verifica(str_contains($r['corpo'], "Bianchi;Anna;;No;anna@prova.it;;"), 'CSV: rispetta il filtro (qui «tutti»)', $esito);

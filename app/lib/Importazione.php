@@ -32,7 +32,7 @@ declare(strict_types=1);
  *                  copia di sicurezza dei dati attuali; tutto in una
  *                  transazione con le chiavi esterne attive, quindi un
  *                  errore lascia i dati com'erano.
- *  Versione .....: 0.28.0
+ *  Versione .....: 0.39.0
  *  Sviluppatore .: Dario Candela <darcan99@gmail.com>
  *  Licenza ......: GNU AGPL v3.0 — vedi LICENSE
  * ----------------------------------------------------------------------------
@@ -48,6 +48,7 @@ declare(strict_types=1);
  *  0.21.0 2026-12-17  D.Candela  Le tabelle dello specchio su Drive non si importano.
  *  0.23.0 2026-12-23  D.Candela  Si importa anche l'impostazione su chi modifica le relazioni.
  *  0.28.0 2026-12-23  D.Candela  Tipologie di socio, affiliazioni e materiale previsto.
+ *  0.39.0 2026-12-28  D.Candela  Interruttore del certificato medico.
  * ============================================================================
  */
 
@@ -592,7 +593,7 @@ final class Importazione
                     $valori[] = $c === 'nome_gruppo' ? mb_substr(trim($v), 0, 200) : $v;
                 }
             }
-            foreach (['pagina_soci_utenti', 'contatti_soci_utenti', 'relazioni_solo_proprie'] as $c) {
+            foreach (['pagina_soci_utenti', 'contatti_soci_utenti', 'relazioni_solo_proprie', 'certificato_richiesto'] as $c) {
                 if (isset($g[$c])) {
                     $campi[] = "$c = ?";
                     $valori[] = self::valore($g[$c], 'tinyint') ? 1 : 0;
